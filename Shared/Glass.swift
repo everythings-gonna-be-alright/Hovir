@@ -1,0 +1,64 @@
+import SwiftUI
+import UIKit
+
+// Liquid Glass on iOS 26+, materials / bordered styles before it. One place for the fallbacks
+// keeps the views free of #available noise.
+
+extension View {
+    @ViewBuilder
+    func glass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive), in: shape)
+        } else if let tint {
+            self.background(tint.gradient, in: shape)
+        } else {
+            self.background(.regularMaterial, in: shape)
+        }
+    }
+
+    @available(iOS 26, *)
+    private static func makeGlass(tint: Color?, interactive: Bool) -> Glass {
+        var g = Glass.regular
+        if let tint { g = g.tint(tint) }
+        return interactive ? g.interactive() : g
+    }
+
+    @ViewBuilder
+    func glassButtonStyle(prominent: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            if prominent { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.glass) }
+        } else {
+            if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
+        }
+    }
+
+    /// Lets glass shapes inside one GlassGroup morph into each other when they appear/disappear.
+    @ViewBuilder
+    func glassID(_ id: String, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 26, *) { self.glassEffectID(id, in: namespace) } else { self }
+    }
+
+    /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
+    @ViewBuilder
+    func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {
+        if #available(iOS 26.1, *) {
+            self.tabViewBottomAccessory(isEnabled: isEnabled, content: content)
+        } else {
+            self
+        }
+    }
+}
+
+/// GlassEffectContainer where it exists (glass shapes blend and morph together), a plain group before.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}

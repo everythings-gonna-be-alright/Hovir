@@ -1,0 +1,359 @@
+import AVFoundation
+import Foundation
+
+/// The app side of dictation. A "session" keeps the mic engine running (in the background too, via the
+/// `audio` background mode) so the keyboard can start/stop utterances without bringing the app forward:
+/// iOS only lets an app *start* recording while it is in the foreground.
+final class DictationService: ObservableObject {
+    static let shared = DictationService()
+
+    enum State: String { case off, idle, listening, finishing }
+
+    @Published private(set) var state: State = .off
+    @Published private(set) var committed = ""
+    @Published private(set) var partial = ""
+    @Published private(set) var language = ""
+    @Published private(set) var lastError: String?
+    @Published private(set) var level: Float = 0
+    /// recent levels for the waveform, newest last
+    @Published private(set) var levels: [Float] = []
+    /// Shared with the keyboard (App Group file): either side can change it.
+    @Published var langs: String {
+        didSet { if Bridge.langs != langs { Bridge.langs = langs } }
+    }
+
+    /// Two-way translation pair, shared with the keyboard: "" = off.
+    @Published var translatePair: String {
+        didSet { if Bridge.translatePair != translatePair { Bridge.translatePair = translatePair } }
+    }
+
+    /// Called on main when an utterance with text finishes: (text, language, seconds, utterance number,
+    /// from the keyboard). Keyboard utterances are typed as said: no translation, no speech.
+    var onFinished: ((String, String, TimeInterval, Int, Bool) -> Void)?
+    /// the current utterance was started by the keyboard (Darwin note / URL / intent), not the app's mic button
+    private(set) var fromKeyboard = false
+    private var nextFromApp = false
+
+    /// End an idle session after this many minutes (Settings; 0 = never, the default: every end means
+    /// the keyboard has to bounce through the app again).
+    private var idleTimeout: TimeInterval? {
+        let minutes = UserDefaults.standard.object(forKey: "idleMinutes") as? Int ?? 0  // Never; no longer offered in Settings
+        return minutes > 0 ? TimeInterval(minutes * 60) : nil
+    }
+
+    private var utteranceStarted = Date()
+    private var lastMeter: TimeInterval = 0  // audio thread only
+
+    private let audio = AudioCapture()
+    private let queue = DispatchQueue(label: "hovir.asr", qos: .userInitiated)
+    private var recognizer: Recognizer?  // queue only
+    private var recording = false        // queue only
+    private var fromKeyboardOnQueue = false  // queue only
+    private var utterance: Int
+    private var listenWhenReady = false
+    /// false: opened by the app's own mic button, so the mic is released once that utterance ends
+    /// (other audio isn't held up). true: opened for the keyboard (URL, Control Center, Siri) and kept.
+    private var keepSession = true
+    private var heartbeat: Timer?
+    private var lastActivity = Date()
+    private let darwin = DarwinObserver()
+
+    private init() {
+        langs = Bridge.langs
+        translatePair = Bridge.translatePair
+        utterance = Bridge.load().utterance
+        darwin.observe(.start) { [weak self] in self?.startListening() }
+        darwin.observe(.stop) { [weak self] in self?.stopListening() }
+        darwin.observe(.end) { [weak self] in self?.endSession() }
+        audio.onSamples = { [weak self] pcm in
+            guard let self else { return }
+            self.queue.async { self.feed(pcm) }
+            self.meter(pcm)
+        }
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            // a call or Siri takes the mic: the engine is dead, end cleanly
+            if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
+                self?.endSession()
+            }
+        }
+        publish()
+    }
+
+    // MARK: session
+
+    func startSession(listen: Bool = false, keep: Bool = true) {
+        if keep { keepSession = true }
+        listenWhenReady = listenWhenReady || listen
+        guard state == .off else {
+            if listenWhenReady { listenWhenReady = false; startListening() }
+            return
+        }
+        AVAudioApplication.requestRecordPermission { granted in
+            DispatchQueue.main.async {
+                granted ? self.openSession() : self.fail("Microphone access is off: Settings > Hovir > Microphone")
+            }
+        }
+    }
+
+    /// StartSessionIntent path: may run with the app in the background. The Live Activity goes up first,
+    /// because iOS only allows background recording from an AudioRecordingIntent while one is showing.
+    func startSessionFromIntent() async throws {
+        SessionActivity.shared.sync("idle")
+        keepSession = true
+        guard state == .off else { return }
+        // can't prompt from the background: permission comes from onboarding
+        guard await AVAudioApplication.requestRecordPermission() else {
+            SessionActivity.shared.sync("off")
+            throw SessionError(message: "Open Hovir once and allow the microphone.")
+        }
+        openSession()
+        if state == .off { throw SessionError(message: lastError ?? "Couldn't start the microphone.") }
+    }
+
+    struct SessionError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    private func openSession() {
+        guard state == .off else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            // mixWithOthers: don't stop the user's music just because a session is open.
+            // allowBluetoothA2DP without allowBluetooth: headphones keep high-quality playback and the
+            // phone's own mic records; HFP would drop AirPods to call-quality mono for the whole session.
+            // defaultToSpeaker: playAndRecord would otherwise send other apps' audio to the earpiece.
+            try session.setCategory(.playAndRecord, mode: .default,
+                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
+            try session.setActive(true)
+            try audio.start()
+        } catch {
+            fail("Audio: \(error.localizedDescription)")
+            return
+        }
+        queue.async {
+            guard self.recognizer == nil else { return }
+            do {
+                self.recognizer = try Recognizer()
+            } catch {
+                DispatchQueue.main.async {
+                    self.fail(error.localizedDescription)
+                    self.endSession()
+                }
+            }
+        }
+        state = .idle
+        lastError = nil
+        lastActivity = Date()
+        heartbeat = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
+        publish()
+        if listenWhenReady {
+            listenWhenReady = false
+            startListening()
+        }
+    }
+
+    func endSession() {
+        if state == .listening { stopListening() }
+        heartbeat?.invalidate()
+        heartbeat = nil
+        audio.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        state = .off
+        publish()
+    }
+
+    // MARK: utterances
+
+    func startListening() {
+        // .finishing: the previous utterance's last words are still on their way; don't mix them in
+        guard state == .idle else { return }
+        Task { @MainActor in Speaker.shared.stop() }
+        #if DEBUG
+        if !testingFile, let wav = ProcessInfo.processInfo.environment["HOVIR_TEST_WAV"] {
+            queue.async { DispatchQueue.main.async { self.runFileTest(wav) } }  // after the model loads
+            return
+        }
+        #endif
+        utterance += 1
+        fromKeyboard = !nextFromApp
+        nextFromApp = false
+        committed = ""
+        partial = ""
+        levels = []
+        state = .listening
+        lastActivity = Date()
+        utteranceStarted = Date()
+        let number = utterance, keyboard = fromKeyboard
+        onMain { PhraseFeed.shared.begin(utterance: number, translate: !keyboard) }
+        // the keyboard may have changed the language since; it applies from this utterance on
+        if langs != Bridge.langs { langs = Bridge.langs }
+        let langs = self.langs, keyboardUtterance = fromKeyboard
+        queue.async {
+            self.fromKeyboardOnQueue = keyboardUtterance
+            self.recognizer?.begin(langs: Bridge.recognizerLangs(langs, translating: !self.fromKeyboardOnQueue))
+            self.recording = true
+        }
+        publish()
+    }
+
+    func stopListening() {
+        guard state == .listening else { return }
+        state = .finishing
+        publish()
+        queue.async {
+            self.recording = false
+            let events = self.recognizer?.finish() ?? []
+            DispatchQueue.main.async {
+                self.apply(events)
+                self.partial = ""
+                MainActor.assumeIsolated { PhraseFeed.shared.partial("") }  // main: inside main.async
+                self.level = 0
+                // endSession() may have run meanwhile: stay off, or the session (and Live Activity) comes back
+                if self.state == .finishing { self.state = .idle }
+                self.lastActivity = Date()
+                self.publish()
+                if !self.committed.isEmpty {
+                    self.onFinished?(self.committed, self.language, Date().timeIntervalSince(self.utteranceStarted), self.utterance, self.fromKeyboard)
+                }
+                if !self.keepSession && self.state == .idle { self.endSession() }
+            }
+        }
+    }
+
+    /// Picks up a language chosen in the keyboard while the app was in the background.
+    func reloadLangs() {
+        if langs != Bridge.langs { langs = Bridge.langs }
+        if translatePair != Bridge.translatePair { translatePair = Bridge.translatePair }
+    }
+
+    /// Clears the on-screen transcript (not history). Only between utterances.
+    func clearTranscript() {
+        guard state == .idle || state == .off else { return }
+        committed = ""
+        partial = ""
+    }
+
+    func toggleListening() {
+        switch state {
+        case .off:
+            nextFromApp = true
+            startSession(listen: true, keep: false)
+            keepSession = false
+        case .idle:
+            nextFromApp = true
+            startListening()
+        case .listening: stopListening()
+        case .finishing: break
+        }
+    }
+
+    #if DEBUG
+    private var testingFile = false
+
+    /// Test hook: plays a 16 kHz float WAV through the same push/finish path as the mic
+    /// (simulator mics are unreliable). Run with env HOVIR_TEST_WAV=/path/to.wav.
+    func runFileTest(_ path: String) {
+        guard let file = try? AVAudioFile(forReading: URL(fileURLWithPath: path)),
+              let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buf)) != nil, let ch = buf.floatChannelData else { return fail("test wav unreadable") }
+        let pcm = Array(UnsafeBufferPointer(start: ch[0], count: Int(buf.frameLength)))
+        testingFile = true
+        startListening()
+        testingFile = false
+        for i in stride(from: 0, to: pcm.count, by: 1600) {
+            let chunk = Array(pcm[i..<min(i + 1600, pcm.count)])
+            queue.async { self.feed(chunk) }
+        }
+        queue.async { DispatchQueue.main.async { self.stopListening() } }
+    }
+    #endif
+
+    // MARK: plumbing
+
+    /// On `queue`. Audio outside an utterance is dropped.
+    private func feed(_ pcm: [Float]) {
+        guard recording, let r = recognizer else { return }
+        let events = r.push(pcm)
+        guard !events.isEmpty else { return }
+        let lang = r.currentLanguage
+        DispatchQueue.main.async {
+            self.apply(events)
+            if let lang { self.language = lang }
+            self.publish()
+        }
+    }
+
+    /// Main thread. The flat transcript (state.json, for the keyboard) and the app's phrase feed.
+    private func apply(_ events: [Recognizer.Event]) {
+        MainActor.assumeIsolated {
+            let feed = PhraseFeed.shared
+            for event in events {
+                switch event {
+                case .commit(let words):
+                    committed = Self.join(committed, words.joined(separator: " "))
+                    partial = ""
+                    feed.commit(words.joined(separator: " "), detected: language)
+                case .partial(let words):
+                    partial = words.joined(separator: " ")
+                    feed.partial(partial)
+                case .language(let code):
+                    language = code
+                case .endOfTurn(let p):
+                    feed.endOfTurn(p)
+                }
+            }
+        }
+    }
+
+    /// startListening can come from an App Intent off the main thread; the feed is main-only.
+    private func onMain(_ f: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread { MainActor.assumeIsolated(f) } else { DispatchQueue.main.async { MainActor.assumeIsolated(f) } }
+    }
+
+    private static func join(_ a: String, _ b: String) -> String {
+        a.isEmpty ? b : b.isEmpty ? a : a + " " + b
+    }
+
+    /// Audio thread. RMS -> 0...1 over -55...-10 dBFS, ~12 updates a second, only while listening.
+    private func meter(_ pcm: [Float]) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastMeter > 0.08, !pcm.isEmpty else { return }
+        lastMeter = now
+        var sum: Float = 0
+        for s in pcm { sum += s * s }
+        let db = 20 * log10(max(sqrt(sum / Float(pcm.count)), 1e-6))
+        let value = max(0, min(1, (db + 55) / 45))
+        DispatchQueue.main.async {
+            guard self.state == .listening else { return }
+            self.level = value
+            self.levels.append(value)
+            if self.levels.count > 48 { self.levels.removeFirst(self.levels.count - 48) }
+            self.publish()
+        }
+    }
+
+    private func tick() {
+        if state == .idle, let timeout = idleTimeout, Date().timeIntervalSince(lastActivity) > timeout {
+            endSession()
+            return
+        }
+        publish()
+    }
+
+    private func fail(_ message: String) {
+        lastError = message
+        publish()
+    }
+
+    private func publish() {
+        SessionActivity.shared.sync(state.rawValue)
+        Bridge.save(SharedState(
+            state: state.rawValue, heartbeat: Date().timeIntervalSince1970, utterance: utterance,
+            committed: committed, partial: partial, lang: language, error: lastError, level: level))
+        Bridge.post(.update)
+    }
+}

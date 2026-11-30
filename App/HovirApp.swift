@@ -1,0 +1,174 @@
+import SwiftUI
+
+@main
+struct HovirApp: App {
+    @StateObject private var service = DictationService.shared
+    @StateObject private var history = HistoryStore.shared
+
+    init() {
+        #if DEBUG
+        // the keyboard's touch log (App Group) -> Documents, where devicectl can read it
+        if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
+            let src = group.appendingPathComponent("keyboard-touch.log")
+            let dst = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("keyboard-touch.log")
+            try? FileManager.default.removeItem(at: dst)
+            try? FileManager.default.copyItem(at: src, to: dst)
+        }
+        #endif
+        Speaker.shared.engine = { NaturalVoice.shared.speak($0, lang: $1) }
+        Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
+        DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard in
+            Task { @MainActor in
+                let feed = PhraseFeed.shared
+                // speak as soon as each phrase has its first translation (the mic is already closed here, so the
+                // voice isn't transcribed back); proofreading finishes afterwards for the screen and History
+                let full = Task { await feed.endUtterance(utterance) }
+                if Bridge.speakTranslation, !fromKeyboard {
+                    let quick = await feed.translatedPhrases(utterance)
+                    let translations = quick.compactMap(\.translation)
+                    if !translations.isEmpty {
+                        let targets = Set(quick.compactMap(\.target))
+                        Speaker.shared.speak(translations.joined(separator: " "), lang: targets.count == 1 ? targets.first : nil)
+                    }
+                }
+                let phrases = await full.value
+                #if DEBUG
+                for p in phrases {
+                    FileHandle.standardError.write(Data("HovirPhrase [\(p.lang)] raw=\(p.raw) | text=\(p.text) | \(p.target ?? "-")=\(p.translation ?? "-")\n".utf8))
+                }
+                #endif
+                let fixed = phrases.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
+                let translations = phrases.compactMap(\.translation)
+                let translation = translations.isEmpty ? nil : translations.joined(separator: " ")
+                let keep = UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true
+                if keep {
+                    HistoryStore.shared.add(fixed.isEmpty ? text : fixed, lang: phrases.first?.lang ?? lang,
+                                            duration: duration, translation: translation)
+                }
+            }
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                #if DEBUG
+                // HOVIR_TTS_TEST=1: speak a sample at launch (device debugging without taps)
+                .task {
+                    guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    FileHandle.standardError.write(Data("HovirTTS test: status \(NaturalVoice.shared.status) ready \(NaturalVoice.shared.ready)\n".utf8))
+                    Speaker.shared.speak("Привіт! Я перекладаю те, що ви кажете.", lang: "uk")
+                    try? await Task.sleep(for: .seconds(10))
+                    Speaker.shared.speak("Please call me back tomorrow morning. I will be in the office after nine.", lang: "en")
+                }
+                #endif
+                .environmentObject(service)
+                .environmentObject(history)
+                // hovir://start?listen=1 comes from the keyboard's mic key when no session is open
+                .onOpenURL { url in
+                    guard url.scheme == Bridge.urlScheme, url.host == "start" else { return }
+                    let listen = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                        .queryItems?.contains { $0.name == "listen" && $0.value == "1" } ?? false
+                    service.startSession(listen: listen)
+                }
+        }
+    }
+}
+
+enum AppTab: Hashable { case dictate, history, settings }
+
+struct RootView: View {
+    @EnvironmentObject private var service: DictationService
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("onboarded") private var onboarded = false
+    @State private var tab: AppTab = {
+        #if DEBUG
+        // HOVIR_TAB=settings|history: open on that tab (simulator screenshots)
+        switch ProcessInfo.processInfo.environment["HOVIR_TAB"] {
+        case "settings": return .settings
+        case "history": return .history
+        default: break
+        }
+        #endif
+        return .dictate
+    }()
+
+    var body: some View {
+        #if DEBUG
+        // HOVIR_KB_PREVIEW=1: a focused text field, to look at the keyboard in the simulator
+        if ProcessInfo.processInfo.environment["HOVIR_KB_PREVIEW"] != nil {
+            KeyboardPreviewField()
+        } else {
+            tabs
+        }
+        #else
+        tabs
+        #endif
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            Tab("Dictate", systemImage: "waveform", value: .dictate) { DictateView() }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: .history) { HistoryView() }
+            Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView() }
+        }
+        // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
+        .onChange(of: scenePhase) {
+            guard scenePhase == .active else { return }
+            service.reloadLangs()
+            NaturalVoice.shared.preload()
+            HistoryStore.shared.importFromKeyboard()
+        }
+        // dictating from another tab (or the keyboard) shows a mini "now listening" bar, like a mini player
+        .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
+            ListeningAccessory()
+        }
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
+            OnboardingView { onboarded = true }
+        }
+    }
+}
+
+private struct ListeningAccessory: View {
+    @EnvironmentObject private var service: DictationService
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LiveWaveform(levels: service.levels, bars: 10, tint: .live)
+                .frame(width: 44, height: 20)
+            Text(service.partial.isEmpty ? (service.committed.isEmpty ? "Listening…" : service.committed) : service.partial)
+                .font(.subheadline)
+                .lineLimit(1)
+                .truncationMode(.head)
+            Spacer(minLength: 0)
+            Button("Stop", systemImage: "stop.fill") { service.stopListening() }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(Color.live)
+        }
+        .padding(.horizontal, 16)
+    }
+}
+
+#if DEBUG
+private struct KeyboardPreviewField: View {
+    /// HOVIR_KB_PREVIEW=<text> starts the field with that text (1 = empty)
+    @State private var text: String = {
+        let v = ProcessInfo.processInfo.environment["HOVIR_KB_PREVIEW"] ?? ""
+        return v == "1" ? "" : v
+    }()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack {
+            TextField("Type here", text: $text, axis: .vertical)
+                .focused($focused)
+                .padding()
+                .background(.quaternary, in: .rect(cornerRadius: 12))
+                .padding()
+            Spacer()
+        }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { focused = true } }
+    }
+}
+#endif

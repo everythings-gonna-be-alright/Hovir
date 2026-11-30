@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// The dictation button, shared by the app and the keyboard: a Liquid Glass orb that turns red while
+/// listening, with a halo that follows the mic level.
+struct MicOrb: View {
+    var listening: Bool
+    var busy = false
+    var level: Float = 0
+    var size: CGFloat = OrbSize.app
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .fill(Color.live.opacity(0.22))
+                    .frame(width: size, height: size)
+                    .scaleEffect(listening ? 1.08 + CGFloat(min(level, 1)) * 0.45 : 1)
+                    .opacity(listening ? 1 : 0)
+                    .animation(.smooth(duration: 0.15), value: level)
+                    .animation(.smooth, value: listening)
+
+                Image(systemName: busy ? "ellipsis" : listening ? "stop.fill" : "mic.fill")
+                    .font(.system(size: size * 0.32, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.variableColor.iterative, isActive: busy)
+                    .frame(width: size, height: size)
+                    .glass(in: Circle(), tint: listening ? .live : .brand, interactive: true)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .sensoryFeedback(.impact(weight: .medium), trigger: listening)
+        .accessibilityLabel(listening ? "Stop dictation" : "Start dictation")
+    }
+}

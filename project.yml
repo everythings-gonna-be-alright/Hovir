@@ -1,0 +1,126 @@
+# XcodeGen spec: `xcodegen generate` -> Hovir.xcodeproj
+name: Hovir
+options:
+  bundleIdPrefix: com.mju5bgnrys
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: MJU5BGNRYS
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"     # the App Store version (all targets must match)
+    CURRENT_PROJECT_VERSION: "1" # build number: bump for every upload
+    HEADER_SEARCH_PATHS: $(SRCROOT)/../tinyasr/include
+targets:
+  Hovir:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["TTSWeb/**"]  # the old web (WebGPU) voice engine, no longer built
+      - Shared
+      - Intents
+      - LiveActivity
+      - path: Resources/en-ru-uk.tzf
+        buildPhase: resources
+      - path: Resources/silero_vad.onnx
+        buildPhase: resources
+    dependencies:
+      - framework: TinyASR.xcframework
+        embed: false
+      # onnxruntime 1.31.1, Microsoft's iOS build from the Microsoft.ML.OnnxRuntime NuGet package (static, MIT)
+      - framework: Vendor/onnxruntime.xcframework
+        embed: false
+      - sdk: CoreML.framework
+      - sdk: libz.tbd
+      - sdk: libsqlite3.tbd
+      - target: HovirKeyboard
+      - target: HovirWidgets
+    entitlements:
+      path: App/Hovir.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Hovir
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false  # no encryption of our own: skips the export questions on upload
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.mju5bgnrys.hovir
+            CFBundleURLSchemes: [hovir]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HOVIR_APP
+        SWIFT_OBJC_BRIDGING_HEADER: App/Hovir-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++20  # onnxruntime's C++ API
+        CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO  # onnxruntime's headers
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  HovirKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Hovir
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard
+  HovirWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Intents
+      - LiveActivity
+      - path: Shared/Shared.swift
+      - path: Shared/Theme.swift
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Hovir
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.widgets
+schemes:
+  Hovir:
+    build:
+      targets:
+        Hovir: all
+    run:
+      config: Debug
+      storeKitConfiguration: Hovir.storekit  # tips work in the simulator / from Xcode before App Store Connect
+    archive:
+      config: Release

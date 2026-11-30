@@ -1,0 +1,210 @@
+import Foundation
+
+/// Supertonic 3 text-to-speech (Supertone, OpenRAIL-M) on ONNX Runtime + Core ML (GPU), in the app's own process.
+/// A Swift port of Supertone's web helper (github.com/supertone-inc/supertonic, web/helper.js, MIT): same text
+/// normalization, duration predictor -> text encoder -> flow-matching steps -> vocoder.
+/// Not thread-safe: use from one serial queue.
+final class Supertonic {
+    struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static let languages: Set<String> = ["en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr",
+                                         "hi", "hr", "hu", "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk",
+                                         "sl", "sv", "tr", "uk", "vi", "na"]
+
+    let sampleRate: Int
+    private let baseChunkSize: Int, chunkCompress: Int, latentDim: Int
+    private let indexer: [Int64]
+    private let durationPredictor, textEncoder, vectorEstimator, vocoder: HVOnnxSession
+    private var styles: [String: (ttl: HVTensor, dp: HVTensor)] = [:]
+    private let dir: URL
+    /// where each model runs ("vector_estimator: MLProgram" / "…: CPU")
+    let placement: [String]
+
+    /// dir: the downloaded model (onnx/, voice_styles/). progress: (step, of) per model loaded.
+    init(dir: URL, cacheDir: URL, progress: (Int, Int) -> Void) throws {
+        self.dir = dir
+        let onnx = dir.appendingPathComponent("onnx")
+        let cfg = try JSONSerialization.jsonObject(with: Data(contentsOf: onnx.appendingPathComponent("tts.json"))) as? [String: Any]
+        let ae = cfg?["ae"] as? [String: Any], ttl = cfg?["ttl"] as? [String: Any]
+        guard let rate = ae?["sample_rate"] as? Int, let chunk = ae?["base_chunk_size"] as? Int,
+              let compress = ttl?["chunk_compress_factor"] as? Int, let dim = ttl?["latent_dim"] as? Int else {
+            throw Failure(message: "tts.json is not what the app expects")
+        }
+        sampleRate = rate; baseChunkSize = chunk; chunkCompress = compress; latentDim = dim
+        let idx = try JSONSerialization.jsonObject(with: Data(contentsOf: onnx.appendingPathComponent("unicode_indexer.json"))) as? [NSNumber]
+        indexer = (idx ?? []).map(\.int64Value)
+
+        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        var placement: [String] = []
+        /// Core ML on the GPU in the format that builds for this model; ORT's CPU only if neither does.
+        func load(_ name: String, _ i: Int) throws -> HVOnnxSession {
+            progress(i, 4)
+            let path = onnx.appendingPathComponent("\(name).onnx").path
+            var last: Error?
+            for format in ["MLProgram", "NeuralNetwork"] {
+                do {
+                    let s = try HVOnnxSession(path: path, format: format,
+                                              cacheDir: cacheDir.appendingPathComponent("\(name)-\(format)").path)
+                    placement.append("\(name): \(format)")
+                    return s
+                } catch { last = error; Self.debugLog("\(name) \(format) failed: \(error.localizedDescription.prefix(160))") }
+            }
+            if let s = try? HVOnnxSession(path: path, format: nil, cacheDir: nil) {
+                placement.append("\(name): CPU")
+                return s
+            }
+            throw last ?? Failure(message: "\(name) did not load")
+        }
+        durationPredictor = try load("duration_predictor", 0)
+        textEncoder = try load("text_encoder", 1)
+        vectorEstimator = try load("vector_estimator", 2)
+        vocoder = try load("vocoder", 3)
+        progress(4, 4)
+        self.placement = placement
+        Self.debugLog("placement: " + placement.joined(separator: ", "))
+    }
+
+    /// 44.1 kHz mono samples. steps: flow-matching steps (fewer = faster, slightly rougher).
+    func synthesize(_ text: String, lang: String, voice: String, steps: Int = 8, speed: Float = 1.05,
+                    silence: Double = 0.3) throws -> [Float] {
+        guard Self.languages.contains(lang) else { throw Failure(message: "unsupported language \(lang)") }
+        let style = try self.style(voice)
+        var out: [Float] = []
+        for chunk in Self.chunks(text, maxLen: lang == "ko" || lang == "ja" ? 120 : 300) {
+            if !out.isEmpty { out += [Float](repeating: 0, count: Int(silence * Double(sampleRate))) }
+            out += try infer(chunk, lang: lang, style: style, steps: steps, speed: speed)
+        }
+        return out
+    }
+
+    // MARK: inference
+
+    private func infer(_ text: String, lang: String, style: (ttl: HVTensor, dp: HVTensor), steps: Int, speed: Float) throws -> [Float] {
+        let ids = encode(Self.preprocess(text, lang: lang))
+        let len = ids.count
+        let textIds = HVTensor.int64s(ids.withUnsafeBufferPointer { Data(buffer: $0) }, shape: [1, len as NSNumber])
+        let textMask = Self.floats([Float](repeating: 1, count: len), [1, 1, len])
+
+        let dp = try run(durationPredictor, ["text_ids": textIds, "style_dp": style.dp, "text_mask": textMask], "duration")
+        let duration = Self.array(dp)[0] / speed
+
+        let textEmb = try run(textEncoder, ["text_ids": textIds, "style_ttl": style.ttl, "text_mask": textMask], "text_emb")
+
+        // noisy latent (Box-Muller), masked to the predicted length
+        let wavLen = Int(duration * Float(sampleRate))
+        let chunkSize = baseChunkSize * chunkCompress
+        let latentLen = (wavLen + chunkSize - 1) / chunkSize
+        let dim = latentDim * chunkCompress
+        var xt = [Float](repeating: 0, count: dim * latentLen)
+        for i in xt.indices {
+            let u1 = max(0.0001, Float.random(in: 0..<1)), u2 = Float.random(in: 0..<1)
+            xt[i] = (-2 * log(u1)).squareRoot() * cos(2 * .pi * u2)
+        }
+        let latentMask = Self.floats([Float](repeating: 1, count: latentLen), [1, 1, latentLen])
+        let total = Self.floats([Float(steps)], [1])
+
+        var latent = Self.floats(xt, [1, dim, latentLen])
+        for step in 0..<steps {
+            latent = try run(vectorEstimator, [
+                "noisy_latent": latent, "text_emb": textEmb, "style_ttl": style.ttl, "latent_mask": latentMask,
+                "text_mask": textMask, "current_step": Self.floats([Float(step)], [1]), "total_step": total,
+            ], "denoised_latent")
+        }
+        let wav = Self.array(try run(vocoder, ["latent": latent], "wav_tts"))
+        return Array(wav.prefix(min(wav.count, wavLen)))
+    }
+
+    private func run(_ s: HVOnnxSession, _ inputs: [String: HVTensor], _ output: String) throws -> HVTensor {
+        guard let t = try s.run(inputs, outputs: [output])[output] else { throw Failure(message: "no \(output)") }
+        return t
+    }
+
+    private func style(_ voice: String) throws -> (ttl: HVTensor, dp: HVTensor) {
+        if let s = styles[voice] { return s }
+        let url = dir.appendingPathComponent("voice_styles/\(voice).json")
+        guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else {
+            throw Failure(message: "voice \(voice) unreadable")
+        }
+        func tensor(_ key: String) throws -> HVTensor {
+            guard let o = json[key] as? [String: Any], let dims = o["dims"] as? [NSNumber], let data = o["data"] else {
+                throw Failure(message: "voice \(voice): no \(key)")
+            }
+            var flat: [Float] = []
+            func walk(_ v: Any) {
+                if let a = v as? [Any] { a.forEach(walk) } else if let n = v as? NSNumber { flat.append(n.floatValue) }
+            }
+            walk(data)
+            return Self.floats(flat, dims.map(\.intValue))
+        }
+        let s = (try tensor("style_ttl"), try tensor("style_dp"))
+        styles[voice] = s
+        return s
+    }
+
+    private func encode(_ text: String) -> [Int64] {
+        text.unicodeScalars.map { Int($0.value) < indexer.count ? indexer[Int($0.value)] : -1 }
+    }
+
+    // MARK: text (as helper.js)
+
+    static func preprocess(_ input: String, lang: String) -> String {
+        var text = input.decomposedStringWithCompatibilityMapping  // NFKD
+        text = text.unicodeScalars.filter { s in
+            let v = s.value
+            let emoji = (0x1F600...0x1F64F).contains(v) || (0x1F300...0x1F5FF).contains(v) || (0x1F680...0x1F6FF).contains(v)
+                || (0x1F700...0x1FAFF).contains(v) || (0x2600...0x27BF).contains(v) || (0x1F1E6...0x1F1FF).contains(v)
+            return !emoji
+        }.reduce(into: "") { $0.unicodeScalars.append($1) }
+        let replacements: [(String, String)] = [
+            ("–", "-"), ("‑", "-"), ("—", "-"), ("_", " "), ("\u{201C}", "\""), ("\u{201D}", "\""),
+            ("\u{2018}", "'"), ("\u{2019}", "'"), ("´", "'"), ("`", "'"), ("[", " "), ("]", " "), ("|", " "),
+            ("/", " "), ("#", " "), ("→", " "), ("←", " "),
+            ("♥", ""), ("☆", ""), ("♡", ""), ("©", ""), ("\\", ""),
+            ("@", " at "), ("e.g.,", "for example, "), ("i.e.,", "that is, "),
+            (" ,", ","), (" .", "."), (" !", "!"), (" ?", "?"), (" ;", ";"), (" :", ":"), (" '", "'"),
+        ]
+        for (k, v) in replacements { text = text.replacingOccurrences(of: k, with: v) }
+        for dup in ["\"\"", "''", "``"] {
+            while text.contains(dup) { text = text.replacingOccurrences(of: dup, with: String(dup.prefix(1))) }
+        }
+        text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if let last = text.last, !".!?;:,'\")]}…。」』】〉》›»".contains(last) { text += "." } else if text.isEmpty { text = "." }
+        return "<\(lang)>\(text)</\(lang)>"
+    }
+
+    /// Paragraphs, then sentences packed up to maxLen characters.
+    static func chunks(_ text: String, maxLen: Int) -> [String] {
+        var out: [String] = []
+        let paragraphs = text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        for p in paragraphs {
+            var current = ""
+            var sentences: [String] = []
+            p.enumerateSubstrings(in: p.startIndex..., options: .bySentences) { s, _, _, _ in
+                if let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty { sentences.append(s) }
+            }
+            for s in sentences {
+                if current.count + s.count + 1 <= maxLen { current += (current.isEmpty ? "" : " ") + s }
+                else { if !current.isEmpty { out.append(current) }; current = s }
+            }
+            if !current.isEmpty { out.append(current) }
+        }
+        return out
+    }
+
+    static func debugLog(_ s: String) {
+        #if DEBUG
+        FileHandle.standardError.write(Data("HovirTTS \(s)\n".utf8))
+        #endif
+    }
+
+    private static func floats(_ a: [Float], _ shape: [Int]) -> HVTensor {
+        HVTensor.floats(a.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { $0 as NSNumber })
+    }
+
+    private static func array(_ t: HVTensor) -> [Float] {
+        t.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    }
+}

@@ -1,0 +1,49 @@
+{
+  "identifier" : "8D2C3B1E-4F5A-4B6C-9D7E-1A2B3C4D5E6F",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740000001",
+      "localizations" : [
+        { "description" : "A small thank-you to the developer.", "displayName" : "Small Tip", "locale" : "en_US" }
+      ],
+      "productID" : "com.mju5bgnrys.hovir.tip.small",
+      "referenceName" : "Small Tip",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "6740000002",
+      "localizations" : [
+        { "description" : "A medium thank-you to the developer.", "displayName" : "Medium Tip", "locale" : "en_US" }
+      ],
+      "productID" : "com.mju5bgnrys.hovir.tip.medium",
+      "referenceName" : "Medium Tip",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6740000003",
+      "localizations" : [
+        { "description" : "A generous thank-you to the developer.", "displayName" : "Large Tip", "locale" : "en_US" }
+      ],
+      "productID" : "com.mju5bgnrys.hovir.tip.large",
+      "referenceName" : "Large Tip",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6740000000",
+    "_developerTeamID" : "MJU5BGNRYS",
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}
