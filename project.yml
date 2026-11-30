@@ -2,6 +2,7 @@
 name: Hovir
 options:
   bundleIdPrefix: com.mju5bgnrys
+  developmentLanguage: en  # interface: English, Ukrainian (string catalogs in App, Keyboard, Widgets)
   deploymentTarget:
     iOS: "18.0"
 settings:
@@ -11,7 +12,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0"     # the App Store version (all targets must match)
-    CURRENT_PROJECT_VERSION: "1" # build number: bump for every upload
+    CURRENT_PROJECT_VERSION: "2" # build number: bump for every upload
     HEADER_SEARCH_PATHS: $(SRCROOT)/../tinyasr/include
 targets:
   Hovir:
@@ -51,6 +52,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false  # no encryption of our own: skips the export questions on upload
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true  # portrait-only iPhone app: opts out of iPad multitasking (needs all orientations)
         UIBackgroundModes: [audio]
         NSSupportsLiveActivities: true
         NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.

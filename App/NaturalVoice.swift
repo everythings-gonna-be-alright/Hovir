@@ -22,7 +22,7 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
     @AppStorage("naturalVoiceName") var voice = "F1"
 
-    static let voices: [(id: String, name: String)] = (1...5).map { ("F\($0)", "Female \($0)") } + (1...5).map { ("M\($0)", "Male \($0)") }
+    static let voices: [(id: String, name: String)] = (1...5).map { ("F\($0)", String(format: "Female %d".localized, $0)) } + (1...5).map { ("M\($0)", String(format: "Male %d".localized, $0)) }
     /// Supertone/supertonic-3 at the commit tested; files can't change under the app.
     private static let revision = "3cadd1ee6394adea1bd021217a0e650ede09a323"
     private static let modelFiles: [(path: String, mb: Double)] = [

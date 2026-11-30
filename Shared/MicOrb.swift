@@ -32,6 +32,6 @@ struct MicOrb: View {
         .buttonStyle(.plain)
         .disabled(busy)
         .sensoryFeedback(.impact(weight: .medium), trigger: listening)
-        .accessibilityLabel(listening ? "Stop dictation" : "Start dictation")
+        .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
     }
 }

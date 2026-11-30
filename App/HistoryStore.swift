@@ -7,6 +7,27 @@ struct Dictation: Identifiable, Codable, Hashable {
     var lang: String
     var duration: TimeInterval
     var translation: String? = nil
+    /// The translation conversation this utterance belongs to (from turning translation on until Clear);
+    /// History shows a conversation as one entry. nil: a plain dictation.
+    var session: UUID? = nil
+    /// The utterance's phrases with their translations, for showing a conversation as bubbles.
+    var phrases: [SavedPhrase]? = nil
+}
+
+/// One phrase of a saved conversation (same id as the on-screen Phrase, so removing it there removes it here).
+struct SavedPhrase: Identifiable, Codable, Hashable {
+    var id: UUID
+    var text: String
+    var lang: String
+    var translation: String?
+    var target: String?
+
+    /// As a finished on-screen phrase, to draw with PhraseBubble.
+    var phrase: Phrase {
+        var p = Phrase(utterance: 0, raw: text, text: text, lang: lang)
+        p.closed = true; p.translation = translation; p.target = target; p.translated = true; p.done = true
+        return p
+    }
 }
 
 /// Past dictations, newest first, as JSON in the app's Documents (never in the App Group:
@@ -28,8 +49,10 @@ final class HistoryStore: ObservableObject {
         importFromKeyboard()
     }
 
-    func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date()) {
-        items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation))
+    func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
+             session: UUID? = nil, phrases: [SavedPhrase]? = nil) {
+        items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation,
+                               session: session, phrases: phrases))
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
         save()
@@ -49,6 +72,29 @@ final class HistoryStore: ObservableObject {
 
     func delete(_ item: Dictation) {
         items.removeAll { $0.id == item.id }
+        save()
+    }
+
+    /// Removes one phrase from the conversation it was saved in (an utterance left empty goes too).
+    func removePhrase(_ id: UUID) {
+        var changed = false
+        for i in items.indices.reversed() where items[i].phrases?.contains(where: { $0.id == id }) == true {
+            items[i].phrases?.removeAll { $0.id == id }
+            let rest = items[i].phrases ?? []
+            if rest.isEmpty {
+                items.remove(at: i)
+            } else {
+                items[i].text = rest.map(\.text).joined(separator: " ")
+                let t = rest.compactMap(\.translation)
+                items[i].translation = t.isEmpty ? nil : t.joined(separator: " ")
+            }
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    func deleteSession(_ session: UUID) {
+        items.removeAll { $0.session == session }
         save()
     }
 

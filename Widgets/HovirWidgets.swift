@@ -38,7 +38,7 @@ struct SessionLiveActivity: Widget {
                     .background(context.state.listening ? Color.live : brand, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Hovir").font(.headline)
-                    Text(context.state.listening ? "Listening…" : "Ready: dictate from the keyboard")
+                    Text((context.state.listening ? "Listening…" : "Ready: dictate from the keyboard").localized)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -58,7 +58,7 @@ struct SessionLiveActivity: Widget {
                     StopButton()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.listening ? "Listening…" : "Ready: dictate from the keyboard")
+                    Text((context.state.listening ? "Listening…" : "Ready: dictate from the keyboard").localized)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -66,7 +66,7 @@ struct SessionLiveActivity: Widget {
                 Image(systemName: "waveform")
                     .foregroundStyle(context.state.listening ? Color.live : brand)
             } compactTrailing: {
-                Text(context.state.listening ? "Live" : "On")
+                Text((context.state.listening ? "Live" : "On").localized)
                     .font(.caption2.weight(.semibold))
             } minimal: {
                 Image(systemName: "waveform")

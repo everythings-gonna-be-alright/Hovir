@@ -8,6 +8,9 @@ phone; nothing is sent anywhere.
 - Live Ukrainian ⇄ English translation, phrase by phrase; mistakes fixed by Apple's on-device language model.
 - Optional natural voice (Supertonic 3) reads translations aloud, running on the phone's GPU.
 - A full keyboard with autocorrect, suggestions and emoji, or a one-button voice keyboard.
+- Interface in English and Ukrainian.
+
+[Privacy policy](PRIVACY.md) · Support: [open an issue](https://github.com/everythings-gonna-be-alright/hovir/issues)
 
 ## Build
 

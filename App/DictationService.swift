@@ -92,7 +92,7 @@ final class DictationService: ObservableObject {
         }
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
-                granted ? self.openSession() : self.fail("Microphone access is off: Settings > Hovir > Microphone")
+                granted ? self.openSession() : self.fail("Microphone access is off: Settings > Hovir > Microphone".localized)
             }
         }
     }
@@ -106,10 +106,10 @@ final class DictationService: ObservableObject {
         // can't prompt from the background: permission comes from onboarding
         guard await AVAudioApplication.requestRecordPermission() else {
             SessionActivity.shared.sync("off")
-            throw SessionError(message: "Open Hovir once and allow the microphone.")
+            throw SessionError(message: "Open Hovir once and allow the microphone.".localized)
         }
         openSession()
-        if state == .off { throw SessionError(message: lastError ?? "Couldn't start the microphone.") }
+        if state == .off { throw SessionError(message: lastError ?? "Couldn't start the microphone.".localized) }
     }
 
     struct SessionError: LocalizedError {
@@ -131,7 +131,7 @@ final class DictationService: ObservableObject {
             try session.setActive(true)
             try audio.start()
         } catch {
-            fail("Audio: \(error.localizedDescription)")
+            fail(String(format: "Audio: %@".localized, error.localizedDescription))
             return
         }
         queue.async {
@@ -191,7 +191,9 @@ final class DictationService: ObservableObject {
         onMain { PhraseFeed.shared.begin(utterance: number, translate: !keyboard) }
         // the keyboard may have changed the language since; it applies from this utterance on
         if langs != Bridge.langs { langs = Bridge.langs }
-        let langs = self.langs, keyboardUtterance = fromKeyboard
+        // from the keyboard: its UA/EN key decides (full layout), else the language chosen here
+        let keyboardLang = keyboard ? Bridge.keyboardDictationLang : ""
+        let langs = keyboardLang.isEmpty ? self.langs : keyboardLang, keyboardUtterance = fromKeyboard
         queue.async {
             self.fromKeyboardOnQueue = keyboardUtterance
             self.recognizer?.begin(langs: Bridge.recognizerLangs(langs, translating: !self.fromKeyboardOnQueue))

@@ -107,7 +107,7 @@ struct OnboardingView: View {
         Button {
             primaryAction()
         } label: {
-            Text(title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+            Text(title.localized).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
         }
         .glassButtonStyle(prominent: true)
         .controlSize(.large)
@@ -159,8 +159,8 @@ private struct StepLayout<Extra: View>: View {
                 .frame(width: 120, height: 120)
                 .glass(in: Circle())
             VStack(spacing: 12) {
-                Text(title).font(.display)
-                Text(text)
+                Text(title.localized).font(.display)
+                Text(text.localized)
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -178,7 +178,7 @@ private struct Feature: View {
 
     var body: some View {
         Label {
-            Text(text)
+            Text(text.localized)
         } icon: {
             Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28)
         }

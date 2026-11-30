@@ -182,7 +182,7 @@ struct SettingsLabel: View {
 
     var body: some View {
         Label {
-            Text(title)
+            Text(title.localized)
         } icon: {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .semibold))
@@ -201,6 +201,9 @@ struct AcknowledgementsView: View {
     }
 
     private let credits = [
+        Credit(name: "Hovir", license: "GPL-3.0-or-later",
+               note: "This app's source code. Free software: you may study, change and share it.",
+               url: "https://github.com/everythings-gonna-be-alright/hovir"),
         Credit(name: "tinyasr", license: "GPL-3.0-or-later",
                note: "Speech recognition library and models, by dkaraush.",
                url: "https://github.com/dkaraush/tinyasr"),
@@ -224,7 +227,7 @@ struct AcknowledgementsView: View {
                     Spacer()
                     Text(c.license).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
-                Text(c.note).font(.subheadline).foregroundStyle(.secondary)
+                Text(c.note.localized).font(.subheadline).foregroundStyle(.secondary)
                 if let url = URL(string: c.url) {
                     Link(c.url.replacingOccurrences(of: "https://", with: ""), destination: url)
                         .font(.footnote)

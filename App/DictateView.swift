@@ -21,34 +21,21 @@ struct DictateView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    transcript
-                    if translating && hasText, let error = feed.translationError {
-                        Label(error, systemImage: "translate")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let error = service.lastError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(Color.live)
-                    }
-                }
-                .padding(.horizontal, Space.xl)
-                .padding(.top, Space.s)
-                .padding(.bottom, Space.xxl + Space.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if hasText && translating { conversation } else { page }
             }
-            // short text sits at the top; once it overflows, growth keeps the newest words in view
-            .defaultScrollAnchor(.top, for: .alignment)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .background(alignment: .top) {
                 Aura(active: listening, level: service.level)
                     .frame(height: 460)
                     .ignoresSafeArea(edges: .top)
             }
-            .safeAreaInset(edge: .bottom) { controls }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    if feed.lastRemoved != nil { undoPill.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                    controls
+                }
+                .animation(.smooth, value: feed.lastRemoved?.phrase.id)
+            }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
             .onAppear { if translating && speakTranslation { NaturalVoice.shared.preload() } }
@@ -61,10 +48,31 @@ struct DictateView: View {
 
     // MARK: transcript
 
+    /// Dictation without translation: the text is the page.
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                transcript
+                if let error = service.lastError { errorLabel(error) }
+            }
+            .padding(.horizontal, Space.xl)
+            .padding(.top, Space.s)
+            .padding(.bottom, Space.xxl + Space.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // short text sits at the top; once it overflows, growth keeps the newest words in view
+        .defaultScrollAnchor(.top, for: .alignment)
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+    }
+
+    private func errorLabel(_ error: String) -> some View {
+        Label(error, systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote)
+            .foregroundStyle(Color.live)
+    }
+
     @ViewBuilder private var transcript: some View {
-        if hasText && translating {
-            phraseFeed
-        } else if hasText {
+        if hasText {
             // proofread phrases as one text; unfinished words in grey
             let done = feed.visible.map(\.text).joined(separator: " ")
             (Text(done)
@@ -78,11 +86,20 @@ struct DictateView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text(listening ? "Listening…" : "Say something.")
+                if let pair = Bridge.translatePairs.first(where: { $0.id == service.translatePair }) {
+                    // translation on: say which two languages, and how the conversation works
+                    Label(pair.name, systemImage: "translate")
+                        .font(.label)
+                        .foregroundStyle(Color.brand)
+                        .padding(.bottom, Space.xs)
+                }
+                Text((listening ? "Listening…" : "Say something.").localized)
                     .font(.display)
                     .foregroundStyle(listening ? .primary : .secondary)
                     .contentTransition(.opacity)
-                Text("Speech becomes text right on your iPhone. Nothing is sent anywhere.")
+                Text(translating
+                     ? "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it."
+                     : "Speech becomes text right on your iPhone. Nothing is sent anywhere.")
                     .font(.body)
                     .foregroundStyle(.tertiary)
             }
@@ -91,40 +108,70 @@ struct DictateView: View {
         }
     }
 
-    /// Translation: one row per phrase, in order, each with its language (and the translation's) in colour.
-    private var phraseFeed: some View {
+    /// Translation: a conversation, one bubble per phrase on its language's side. Swipe left removes a wrong
+    /// phrase (with Undo); swipe right speaks or copies it; touch and hold for the same actions.
+    private var conversation: some View {
         let phrases = feed.visible
         let partialLang = PhraseFeed.lang(of: feed.partial)
         let last = phrases.last
-        // unfinished words join the open phrase when they are in its language, else get a row of their own
+        // unfinished words join the open phrase when they are in its language, else get a bubble of their own
         let joinsLast = last.map { !$0.closed && (partialLang == nil || partialLang == $0.lang) } ?? false
-        return LazyVStack(alignment: .leading, spacing: Space.m) {
-            ForEach(phrases) { p in
-                PhraseRow(phrase: p, trailing: p.id == last?.id && joinsLast ? feed.partial : "")
-                    .contentShape(.rect)
-                    // long press: copy, hear the translation again, or drop a wrong phrase
-                    .contextMenu {
-                        Button("Copy", systemImage: "doc.on.doc") {
-                            UIPasteboard.general.string = [p.text, p.translation].compactMap { $0 }.joined(separator: "\n")
-                        }
-                        if let t = p.translation {
-                            Button("Speak Translation", systemImage: "speaker.wave.2") {
-                                Speaker.shared.speak(t, lang: p.target)
-                            }
-                        }
-                        Button("Remove", systemImage: "trash", role: .destructive) {
-                            withAnimation(.smooth) { feed.remove(p.id) }
-                        }
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+        let second = Bridge.pairLangs(service.translatePair).last
+        return ScrollViewReader { proxy in
+            List {
+                ForEach(phrases) { p in
+                    PhraseBubble(phrase: p, trailing: p.id == last?.id && joinsLast ? feed.partial : "",
+                                 trailingSide: p.lang == second)
+                        .conversationRow()
+                        .phraseActions(p, remove: { withAnimation(.smooth) { feed.remove(p.id) } })
+                        .id(p.id)
+                }
+                if !feed.partial.isEmpty && !joinsLast {
+                    let lang = partialLang ?? service.language
+                    PhraseBubble(phrase: Phrase(utterance: -1, raw: "", text: "", lang: lang),
+                                 trailing: feed.partial, trailingSide: lang == second)
+                        .conversationRow()
+                        .id("partial")
+                }
+                if let error = feed.translationError {
+                    Label(error, systemImage: "translate")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .conversationRow()
+                }
+                if let error = service.lastError { errorLabel(error).conversationRow() }
+                Color.clear.frame(height: Space.s).conversationRow().id("end")
             }
-            if !feed.partial.isEmpty && !joinsLast {
-                PhraseRow(phrase: Phrase(utterance: -1, raw: "", text: "", lang: partialLang ?? service.language),
-                          trailing: feed.partial)
-                    .id("partial")
-            }
+            .conversationList()
+            .environment(\.defaultMinListRowHeight, 1)
+            .animation(.smooth(duration: 0.25), value: phrases.map(\.id))
+            // keep the newest phrase in view as the conversation grows
+            .onChange(of: phrases.count) { withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: feed.partial.isEmpty) { withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onAppear { proxy.scrollTo("end", anchor: .bottom) }
         }
-        .animation(.smooth(duration: 0.25), value: phrases.count)
+    }
+
+    private func copy(_ p: Phrase) {
+        UIPasteboard.general.string = [p.text, p.translation].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    /// After a phrase is removed: "Phrase removed · Undo" for a few seconds.
+    private var undoPill: some View {
+        HStack(spacing: Space.m) {
+            Text("Phrase removed").font(.footnote).foregroundStyle(.secondary)
+            Button("Undo") { withAnimation(.smooth) { feed.undoRemove() } }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.brand)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+        .glass(in: Capsule())
+        .padding(.top, Space.s)
+        .task(id: feed.lastRemoved?.phrase.id) {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { withAnimation(.smooth) { feed.forgetRemoved() } }
+        }
     }
 
     // MARK: bottom cluster
@@ -167,7 +214,7 @@ struct DictateView: View {
     private var languageButton: some View {
         Menu {
             Picker("Language", selection: $service.langs) {
-                ForEach(languageOptions, id: \.code) { Text($0.name).tag($0.code) }
+                ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
             }
         } label: {
             CircleControl(systemImage: "globe", active: !service.langs.isEmpty)
@@ -176,7 +223,7 @@ struct DictateView: View {
         .buttonStyle(PressableStyle())
         .glassID("language", in: glassSpace)
         .accessibilityLabel("Language")
-        .accessibilityValue(Bridge.languages.first { $0.code == service.langs }?.name ?? "Automatic")
+        .accessibilityValue((Bridge.languages.first { $0.code == service.langs }?.name ?? "Automatic").localized)
     }
 
     private var languageCaption: String {
@@ -197,7 +244,7 @@ struct DictateView: View {
         Menu {
             Picker("Live Translation", selection: $service.translatePair) {
                 Text("Off").tag("")
-                ForEach(Bridge.translatePairs, id: \.id) { Text($0.name).tag($0.id) }
+                ForEach(Bridge.translatePairs, id: \.id) { Text($0.name.localized).tag($0.id) }
             }
             Toggle("Speak Translation", systemImage: "speaker.wave.2", isOn: $speakTranslation)
         } label: {
@@ -215,7 +262,7 @@ struct DictateView: View {
         .buttonStyle(PressableStyle())
         .sensoryFeedback(.selection, trigger: translating)
         .glassID("translate", in: glassSpace)
-        .accessibilityLabel(translating ? "Turn off translation" : "Translate")
+        .accessibilityLabel((translating ? "Turn off translation" : "Translate").localized)
         .accessibilityHint("Touch and hold for options")
     }
 
@@ -235,8 +282,16 @@ struct DictateView: View {
     // MARK: toolbar
 
     /// Text actions sit at the top, next to the text they act on; they appear once there is some.
+    /// DEBUG: promo screenshots (HOVIR_DEMO_FEED) leave the toolbar out
+    private var showsToolbar: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] != nil { return false }
+        #endif
+        return true
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if hasText && !listening {
+        if hasText && !listening && showsToolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Clear") {
                     withAnimation(.smooth) {
@@ -250,7 +305,7 @@ struct DictateView: View {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .accessibilityLabel(copied ? "Copied" : "Copy")
+                .accessibilityLabel((copied ? "Copied" : "Copy").localized)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: outputText) { Image(systemName: "square.and.arrow.up") }
@@ -270,7 +325,7 @@ private struct ControlSlot<Content: View>: View {
         VStack(spacing: Space.s) {
             content
                 .frame(width: OrbSize.app, height: OrbSize.app)
-            Text(caption)
+            Text(caption.localized)  // captions are English keys ("Tap to dictate", "Auto", "UA ⇄ EN")
                 .font(.hint)
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -313,5 +368,40 @@ struct PressableStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// The conversation List's frame: inset on the right only, so the red Remove button isn't at the screen edge.
+    /// (Not on the left: a swiped row is clipped at the list's left edge, which must be the screen's.)
+    func conversationList() -> some View {
+        self.listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .padding(.trailing, Space.m)
+    }
+
+    /// A List row that looks like part of the page: no separator, no background, the page's margins.
+    func conversationRow() -> some View {
+        // the list is inset on the right by Space.m (conversationList), so the swipe button keeps off the screen edge
+        self.listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l - Space.m))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    /// A phrase bubble's actions: swipe left for the red Remove button (tap it; a full swipe doesn't delete),
+    /// touch and hold for Copy / Speak / Remove.
+    func phraseActions(_ p: Phrase, remove: @escaping () -> Void) -> some View {
+        self.swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive, action: remove) { Label("Remove", systemImage: "trash") }
+            }
+            .contextMenu {
+                Button("Copy", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = [p.text, p.translation].compactMap { $0 }.joined(separator: "\n")
+                }
+                if let t = p.translation {
+                    Button("Speak Translation", systemImage: "speaker.wave.2") { Speaker.shared.speak(t, lang: p.target) }
+                }
+                Button("Remove", systemImage: "trash", role: .destructive, action: remove)
+            }
     }
 }

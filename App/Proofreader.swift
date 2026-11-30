@@ -19,14 +19,14 @@ final class Proofreader: ObservableObject {
         if #available(iOS 26, *) {
             switch SystemLanguageModel.default.availability {
             case .available: return nil
-            case .unavailable(.appleIntelligenceNotEnabled): return "Turn on Apple Intelligence in Settings to use it."
-            case .unavailable(.modelNotReady): return "Apple Intelligence is still downloading its model."
-            case .unavailable(.deviceNotEligible): return "This iPhone doesn't support Apple Intelligence."
-            case .unavailable: return "Apple Intelligence isn't available."
+            case .unavailable(.appleIntelligenceNotEnabled): return "Turn on Apple Intelligence in Settings to use it.".localized
+            case .unavailable(.modelNotReady): return "Apple Intelligence is still downloading its model.".localized
+            case .unavailable(.deviceNotEligible): return "This iPhone doesn't support Apple Intelligence.".localized
+            case .unavailable: return "Apple Intelligence isn't available.".localized
             }
         }
         #endif
-        return "Needs iOS 26 or later."
+        return "Needs iOS 26 or later.".localized
     }
 
     /// The corrected text, or `text` unchanged. lang: "uk" / "en".

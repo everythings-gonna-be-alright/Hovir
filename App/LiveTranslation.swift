@@ -10,7 +10,9 @@ struct LiveTranslation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: service.translatePair, initial: true) {
+            .onChange(of: service.translatePair, initial: true) { old, new in
+                // turning translation on (or to another pair) starts a new conversation in History
+                if old != new && !new.isEmpty { PhraseFeed.shared.newSession() }
                 prepare(0)
                 PhraseFeed.shared.retranslate()
             }
@@ -23,6 +25,10 @@ struct LiveTranslation: ViewModifier {
     }
 
     private func prepare(_ step: Int) {
+        #if DEBUG && targetEnvironment(simulator)
+        // no Translation framework in the simulator: its "not supported" sheet would cover screenshots
+        if ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] != nil { return }
+        #endif
         let langs = Bridge.pairLangs(service.translatePair)
         guard langs.count == 2 else { return }
         self.step = step
@@ -48,61 +54,101 @@ struct LanguageChip: View {
     }
 }
 
-/// One phrase of the translation feed: language chip + text, and under it the translation with its own chip.
-struct PhraseRow: View {
+/// One phrase of the translation conversation: a bubble on its language's side (the pair's first language on
+/// the left, the other on the right), tinted in that language's colour. The translation is what the other
+/// person reads, so it is the big text; the original sits above it, smaller. Until the translation arrives
+/// the original is shown big.
+struct PhraseBubble: View {
     let phrase: Phrase
     /// words not final yet, shown after an open phrase
     var trailing = ""
-    var showTranslation = true
+    /// true: the bubble sits on the right (the pair's second language)
+    var trailingSide = false
+
+    private var translation: String? {
+        guard let t = phrase.translation, !t.isEmpty, phrase.target != nil else { return nil }
+        return t
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            LanguageChip(code: phrase.lang, faded: !phrase.closed)
-                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
-            VStack(alignment: .leading, spacing: Space.xs) {
-                (Text(phrase.text)
-                    + Text(trailing.isEmpty ? "" : " " + trailing).foregroundStyle(.secondary))
+        VStack(alignment: .leading, spacing: Space.s) {
+            header
+            let original = Text(phrase.text)
+                + Text(trailing.isEmpty ? "" : (phrase.text.isEmpty ? "" : " ") + trailing).foregroundStyle(.secondary)
+            if let t = translation, let to = phrase.target {
+                original
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(t)
                     .font(.transcriptSmall)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .topTrailing) { status }
-                if showTranslation, let t = phrase.translation, let to = phrase.target {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        LanguageChip(code: to, faded: !phrase.done)
-                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-                        Text(t)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Color.language(to))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button {
-                            Speaker.shared.speak(t, lang: to)
-                        } label: {
-                            Image(systemName: "speaker.wave.2.fill")
-                                .font(.footnote)
-                                .foregroundStyle(Color.language(to))
-                                .frame(width: 28, height: 28)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Read aloud")
-                    }
-                }
+                    .foregroundStyle(.primary)
+                    .opacity(phrase.done ? 1 : 0.75)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                    .accessibilityLabel(Text(t))
+                    .environment(\.locale, Locale(identifier: to))
+            } else {
+                original
+                    .font(.transcriptSmall)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, Space.xs)
+        .textSelection(.enabled)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .background(Color.language(phrase.lang).opacity(0.10), in: bubble)
+        .overlay { bubble.strokeBorder(Color.language(phrase.lang).opacity(0.22), lineWidth: 0.5) }
+        .padding(trailingSide ? .leading : .trailing, Space.xxl)
+        .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)
         .animation(.smooth(duration: 0.25), value: phrase)
+    }
+
+    private var bubble: UnevenRoundedRectangle {
+        // the corner on the speaker's side is tighter, like a chat bubble
+        let big = Radius.card, small: CGFloat = 6
+        return UnevenRoundedRectangle(topLeadingRadius: big, bottomLeadingRadius: trailingSide ? big : small,
+                                      bottomTrailingRadius: trailingSide ? small : big, topTrailingRadius: big,
+                                      style: .continuous)
+    }
+
+    /// UA → EN chips, the proofreading state, and a speaker button for the translation.
+    private var header: some View {
+        HStack(spacing: Space.xs) {
+            LanguageChip(code: phrase.lang, faded: !phrase.closed)
+            if let to = phrase.target, translation != nil {
+                Image(systemName: "arrow.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.tertiary)
+                LanguageChip(code: to, faded: !phrase.done)
+            }
+            status
+            Spacer(minLength: Space.s)
+            if let t = translation, let to = phrase.target {
+                Button {
+                    Speaker.shared.speak(t, lang: to)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Color.language(to))
+                        .frame(width: 30, height: 24)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Read aloud")
+            }
+        }
     }
 
     /// proofreading in progress, then a mark when the language model changed something
     @ViewBuilder private var status: some View {
         if phrase.closed && !phrase.done {
-            ProgressView().controlSize(.mini).offset(x: Space.l)
+            ProgressView().controlSize(.mini).padding(.leading, Space.xs)
         } else if phrase.done && phrase.text != phrase.raw {
             Image(systemName: "wand.and.sparkles")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
-                .offset(x: Space.l)
+                .padding(.leading, Space.xs)
                 .accessibilityLabel("Corrected")
         }
     }
@@ -116,7 +162,7 @@ struct TranslationCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack {
-                Label(target.map { "Translation → \(Bridge.shortName($0))" } ?? "Translation",
+                Label(target.map { String(format: "Translation → %@".localized, Bridge.shortName($0)) } ?? "Translation".localized,
                       systemImage: "translate")
                     .font(.label)
                     .foregroundStyle(Color.brand)

@@ -20,6 +20,7 @@ struct HovirApp: App {
         DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard in
             Task { @MainActor in
                 let feed = PhraseFeed.shared
+                let session = feed.session
                 // speak as soon as each phrase has its first translation (the mic is already closed here, so the
                 // voice isn't transcribed back); proofreading finishes afterwards for the screen and History
                 let full = Task { await feed.endUtterance(utterance) }
@@ -42,8 +43,15 @@ struct HovirApp: App {
                 let translation = translations.isEmpty ? nil : translations.joined(separator: " ")
                 let keep = UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true
                 if keep {
+                    // a translated utterance joins its conversation, with its phrases for the bubbles
+                    let conversation = !fromKeyboard && phrases.contains { $0.translation != nil }
+                    let saved = phrases.filter { !$0.text.isEmpty }.map {
+                        SavedPhrase(id: $0.id, text: $0.text, lang: $0.lang, translation: $0.translation, target: $0.target)
+                    }
+                    if conversation && saved.isEmpty { return }  // every phrase was removed
                     HistoryStore.shared.add(fixed.isEmpty ? text : fixed, lang: phrases.first?.lang ?? lang,
-                                            duration: duration, translation: translation)
+                                            duration: duration, translation: translation,
+                                            session: conversation ? session : nil, phrases: conversation ? saved : nil)
                 }
             }
         }
@@ -54,6 +62,38 @@ struct HovirApp: App {
             RootView()
                 #if DEBUG
                 // HOVIR_TTS_TEST=1: speak a sample at launch (device debugging without taps)
+                #if targetEnvironment(simulator)
+                // HOVIR_DEMO_HISTORY=1 (simulator only): a sample conversation in History
+                .task {
+                    guard ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"] != nil else { return }
+                    history.clear()
+                    let today = Calendar.current.startOfDay(for: Date())
+                    let uk = ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"] == "uk"
+                    history.add(uk ? "Нагадай надіслати договір Маркові до пʼятниці й забронювати столик на чотирьох на сьому."
+                                   : "Remind me to send the contract to Mark before Friday, and book a table for four at seven.",
+                                lang: uk ? "uk" : "en", duration: 6, date: today.addingTimeInterval(8 * 3600 + 20 * 60))
+                    history.add("Купити хліб, молоко й квіти для мами.", lang: "uk", duration: 3,
+                                date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60))
+                    let s = UUID(), t0 = today.addingTimeInterval(9 * 3600 + 12 * 60)
+                    func sp(_ t: String, _ l: String, _ tr: String, _ to: String) -> SavedPhrase {
+                        SavedPhrase(id: UUID(), text: t, lang: l, translation: tr, target: to)
+                    }
+                    let turns = [sp("Привіт! Де вокзал?", "uk", "Hi! Where is the station?", "en"),
+                                 sp("Go straight, then turn left.", "en", "Ідіть прямо, потім ліворуч.", "uk"),
+                                 sp("Дякую, це далеко?", "uk", "Thank you, is it far?", "en"),
+                                 sp("About ten minutes on foot.", "en", "Приблизно десять хвилин пішки.", "uk")]
+                    for (i, p) in turns.enumerated() {
+                        history.add(p.text, lang: p.lang, duration: 3, translation: p.translation,
+                                    date: t0.addingTimeInterval(Double(i) * 70), session: s, phrases: [p])
+                    }
+                }
+                #endif
+                .task {
+                    guard let kind = ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] else { return }
+                    service.translatePair = kind.hasPrefix("plain") ? "" : "uk-en"
+                    try? await Task.sleep(for: .seconds(1))  // after the pair change has retranslated the (empty) feed
+                    PhraseFeed.shared.demo(plain: kind.hasPrefix("plain"), ukrainian: kind == "plain-uk")
+                }
                 .task {
                     guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
                     try? await Task.sleep(for: .seconds(2))
@@ -137,7 +177,7 @@ private struct ListeningAccessory: View {
         HStack(spacing: 12) {
             LiveWaveform(levels: service.levels, bars: 10, tint: .live)
                 .frame(width: 44, height: 20)
-            Text(service.partial.isEmpty ? (service.committed.isEmpty ? "Listening…" : service.committed) : service.partial)
+            Text(service.partial.isEmpty ? (service.committed.isEmpty ? "Listening…".localized : service.committed) : service.partial)
                 .font(.subheadline)
                 .lineLimit(1)
                 .truncationMode(.head)

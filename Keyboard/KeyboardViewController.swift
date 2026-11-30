@@ -368,6 +368,10 @@ final class KeyboardModel: ObservableObject {
             AudioServicesPlaySystemSound(listening ? Self.endRecordSound : Self.beginRecordSound)
         }
         if webListening { return web.stop() }
+        // the full layout dictates in the language on its UA/EN key; the voice layout in the app's choice
+        let typing = UserDefaults.standard.string(forKey: "typingLang") ?? typingLang
+        let dictationLang = layout == .full ? typing : ""
+        if Bridge.keyboardDictationLang != dictationLang { Bridge.keyboardDictationLang = dictationLang }
         // in-keyboard path first; while an app session is busy, let it finish its own utterance
         if webUsable && !(shared.alive && shared.state != "idle") {
             Task { @MainActor in Speaker.shared.stop() }
@@ -376,7 +380,7 @@ final class KeyboardModel: ObservableObject {
             webPartial = ""
             webOriginal = ""
             webStarted = Date()
-            web.start(langs: langs)
+            web.start(langs: dictationLang.isEmpty ? langs : dictationLang)
             return
         }
         guard shared.alive else {

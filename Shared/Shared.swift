@@ -186,7 +186,7 @@ extension Bridge {
 /// What the keyboard shows: one big tap-to-speak button, or a full typing keyboard with a mic key.
 enum KeyboardLayout: String, CaseIterable {
     case voice, full
-    var name: String { self == .voice ? "Voice Only" : "Full Keyboard" }
+    var name: String { (self == .voice ? "Voice Only" : "Full Keyboard").localized }
 }
 
 extension Bridge {
@@ -214,6 +214,14 @@ extension Bridge {
 
 extension Bridge {
     private static var micSoundOffURL: URL { dir.appendingPathComponent("mic-sound-off") }
+    private static var keyboardDictationLangURL: URL { dir.appendingPathComponent("keyboard-dictation-lang.txt") }
+
+    /// The language the keyboard's mic dictates in: the full layout's UA/EN key ("uk" / "en"), written at each
+    /// mic tap; "" (voice layout) = the language chosen in the app. The app reads it for keyboard utterances.
+    static var keyboardDictationLang: String {
+        get { ((try? String(contentsOf: keyboardDictationLangURL, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        set { try? newValue.write(to: keyboardDictationLangURL, atomically: true, encoding: .utf8) }
+    }
 
     /// The keyboard's begin/end dictation tones on the mic key (on unless turned off in the app's Settings).
     static var keyboardMicSound: Bool {
@@ -223,4 +231,10 @@ extension Bridge {
             else { FileManager.default.createFile(atPath: micSoundOffURL.path, contents: Data()) }
         }
     }
+}
+
+extension String {
+    /// This English interface string in the user's language (the target's Localizable string catalog), for text
+    /// built in code; SwiftUI literals (Text("…"), Button("…")) are looked up by themselves.
+    var localized: String { NSLocalizedString(self, comment: "") }
 }

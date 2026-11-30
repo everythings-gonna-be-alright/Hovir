@@ -28,12 +28,12 @@ struct KeyboardView: View {
 /// Status line text for both layouts.
 private func statusText(_ model: KeyboardModel) -> String {
     switch model.phase {
-    case .noAccess: "Turn on Allow Full Access in Settings › Hovir"
+    case .noAccess: "Turn on Allow Full Access in Settings › Hovir".localized
     case .off:
         // in-keyboard mic failed: say why (experimental path), then the app fallback
-        if case .failed(let why) = model.webState { "\(why) · tap to use the app" } else { "Tap to start Hovir" }
-    case .ready: model.webState == .loading && !model.shared.alive ? "Getting ready…" : model.shared.error ?? "Tap and speak"
-    case .listening: model.partial.isEmpty ? "Listening…" : model.partial
+        if case .failed(let why) = model.webState { String(format: "%@ · tap to use the app".localized, why) } else { "Tap to start Hovir".localized }
+    case .ready: model.webState == .loading && !model.shared.alive ? "Getting ready…".localized : model.shared.error ?? "Tap and speak".localized
+    case .listening: model.partial.isEmpty ? "Listening…".localized : model.partial
     case .finishing: "…"
     }
 }
@@ -433,6 +433,12 @@ private struct FullKeyboard: View {
     }
 
     private func accessibilityName(_ k: Key) -> String {
+        if case .char = k { return rawAccessibilityName(k) }
+        if case .suggestion = k { return rawAccessibilityName(k) }
+        return rawAccessibilityName(k).localized
+    }
+
+    private func rawAccessibilityName(_ k: Key) -> String {
         switch k {
         case .char(let c): display(c)
         case .shift: "Shift"
@@ -606,7 +612,7 @@ private struct EmojiPage: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(tabs.first { $0.id == current }?.name.uppercased() ?? "")
+            Text(tabs.first { $0.id == current }?.name.localized.uppercased() ?? "")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -646,7 +652,7 @@ private struct EmojiPage: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(tab.name)
+                    .accessibilityLabel(tab.name.localized)
                     .accessibilityAddTraits(tab.id == current ? .isSelected : [])
                 }
                 DeleteKey(width: 46, height: 32, action: model.backspace)

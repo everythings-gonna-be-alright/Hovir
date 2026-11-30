@@ -104,11 +104,65 @@ final class PhraseFeed: ObservableObject {
 
     /// Drops one phrase (a wrong recognition or translation) from the feed, and so from Copy and Share.
     /// A phrase still being processed just disappears; its pending work finds nothing to update.
-    func remove(_ id: UUID) {
-        phrases.removeAll { $0.id == id }
+    /// The last phrase the user removed, and where it was, until Undo or the next removal.
+    @Published private(set) var lastRemoved: (phrase: Phrase, index: Int)?
+
+    /// The translation conversation now on screen; a new one starts at Clear or when translation is turned on.
+    private(set) var session = UUID()
+
+    func newSession() {
+        commitRemoval()
+        session = UUID()
     }
 
+    func remove(_ id: UUID) {
+        commitRemoval()
+        guard let i = phrases.firstIndex(where: { $0.id == id }) else { return }
+        lastRemoved = (phrases.remove(at: i), i)
+    }
+
+    func undoRemove() {
+        guard let (p, i) = lastRemoved else { return }
+        phrases.insert(p, at: min(i, phrases.count))
+        lastRemoved = nil
+    }
+
+    /// The Undo moment passed: the removal is final, History forgets the phrase too.
+    func forgetRemoved() { commitRemoval() }
+
+    private func commitRemoval() {
+        if let r = lastRemoved { HistoryStore.shared.removePhrase(r.phrase.id) }
+        lastRemoved = nil
+    }
+
+    #if DEBUG
+    /// HOVIR_DEMO_FEED=1: a sample conversation, for simulator screenshots.
+    func demo(plain: Bool = false, ukrainian: Bool = false) {
+        if plain {
+            var x = Phrase(utterance: 0, raw: "", text: "", lang: ukrainian ? "uk" : "en")
+            x.closed = true; x.done = true
+            x.text = ukrainian
+                ? "Привіт, Ганно! Я запізнююся хвилин на десять, на мосту жахливий затор. Замов мені флет-вайт, я буду ще до початку зустрічі."
+                : "Hi Anna! I'm running about ten minutes late, the traffic on the bridge is terrible. Order me a flat white and I'll be there before the meeting starts."
+            x.raw = x.text
+            phrases = [x]; shownFrom = 0
+            return
+        }
+        func p(_ t: String, _ l: String, _ tr: String, _ to: String, done: Bool = true) -> Phrase {
+            var x = Phrase(utterance: 0, raw: t, text: t, lang: l)
+            x.closed = true; x.translation = tr; x.target = to; x.translated = true; x.done = done
+            return x
+        }
+        phrases = [p("Привіт! Де вокзал?", "uk", "Hi! Where is the station?", "en"),
+                   p("Go straight, then turn left.", "en", "Ідіть прямо, потім ліворуч.", "uk"),
+                   p("Дякую, це далеко?", "uk", "Thank you, is it far?", "en"),
+                   p("About ten minutes on foot.", "en", "Приблизно десять хвилин пішки.", "uk")]
+        shownFrom = 0
+    }
+    #endif
+
     func clear() {
+        newSession()
         shownFrom = utterance + 1
         partial = ""
         translationError = nil
@@ -181,7 +235,7 @@ final class PhraseFeed: ObservableObject {
             translationError = nil
             return t == text ? nil : (t, dir.to)
         } catch {
-            translationError = Translator.isAvailable ? "Download the language in the translate menu." : error.localizedDescription
+            translationError = Translator.isAvailable ? "Download the language in the translate menu.".localized : error.localizedDescription
             return nil
         }
     }

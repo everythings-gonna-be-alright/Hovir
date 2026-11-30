@@ -30,6 +30,6 @@ final class Translator {
 
     enum Failure: LocalizedError {
         case unavailable
-        var errorDescription: String? { "Translation needs iOS 26 or later." }
+        var errorDescription: String? { "Translation needs iOS 26 or later.".localized }
     }
 }
