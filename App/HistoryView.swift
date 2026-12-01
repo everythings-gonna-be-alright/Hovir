@@ -15,8 +15,6 @@ struct HistoryView: View {
     @State private var showIndex = false
     @State private var hideIndex: Task<Void, Never>?
     private var selecting: Bool { editMode.isEditing }
-    /// a long press started select mode (the haptic)
-    @State private var heldToSelect = 0
 
     /// when a hold started select mode: the finger's release right after must not count as a tap (it would
     /// untick the entry); a time, not a flag, so a cancelled release can't swallow a later tap
@@ -26,7 +24,6 @@ struct HistoryView: View {
     /// UIKit's long press (not SwiftUI's): it gives way to the list's scrolling, SwiftUI's held on to swipes.
     private func holdToSelect(_ id: UUID) {
         guard !selecting else { return }
-        heldToSelect += 1
         heldAt = Date()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
             editMode = .active
@@ -181,7 +178,6 @@ struct HistoryView: View {
             // while selecting, the title itself counts ("2 Selected"), like Mail and Photos: a subtitle line
             // under it pushed the whole list down
             .navigationTitle(selecting ? String(format: "%lld Selected".localized, selection.count) : "History".localized)
-            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.9), trigger: heldToSelect)
             #if DEBUG
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
@@ -682,6 +678,7 @@ private struct HoldGesture: UIGestureRecognizerRepresentable {
         r.allowableMovement = 10
         r.cancelsTouchesInView = false  // the card's own press (sink) keeps running
         r.delegate = context.coordinator
+        context.coordinator.haptic.prepare()
         return r
     }
 
@@ -690,11 +687,16 @@ private struct HoldGesture: UIGestureRecognizerRepresentable {
     /// Recognizes alongside the card's button and the list (otherwise the button's touch won and the hold
     /// never fired); it still fails as soon as the finger moves, so scrolling is unaffected.
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let haptic = UIImpactFeedbackGenerator(style: .rigid)
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 
     func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) {
-        if r.state == .began { action() }
+        guard r.state == .began else { return }
+        // the haptic straight from UIKit, at the moment the hold is recognized (SwiftUI's sensoryFeedback
+        // on a counter didn't fire from here)
+        context.coordinator.haptic.impactOccurred(intensity: 0.9)
+        action()
     }
 }
 
