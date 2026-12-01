@@ -473,7 +473,7 @@ private struct ConversationRow: View {
                     Text("·")
                     Text("\(phrases.count) phrases")
                     Text("·")
-                    HStack(spacing: 3) { ForEach(langs, id: \.self) { LanguageChip(code: $0) } }
+                    HStack(spacing: 3) { ForEach(langs, id: \.self) { LanguageChip(code: $0, dim: true) } }
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
