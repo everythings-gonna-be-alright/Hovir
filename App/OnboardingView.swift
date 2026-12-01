@@ -335,7 +335,7 @@ private struct KeyboardSketch: View {
                 }
             } else {
                 Circle().fill(Color.mic).frame(width: 34, height: 34)
-                    .overlay { Image(systemName: "mic.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white) }
+                    .overlay { Image(systemName: "record.circle").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white) }
             }
         }
         .accessibilityHidden(true)

@@ -85,7 +85,7 @@ targets:
     info:
       path: Keyboard/Info.plist
       properties:
-        CFBundleDisplayName: Hovir
+        CFBundleDisplayName: Hovir Multilang
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.

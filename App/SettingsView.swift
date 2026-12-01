@@ -280,7 +280,7 @@ private struct KeyboardSettings: View {
                         Text("Blue").tag(false)
                         Text("Grey").tag(true)
                     } label: {
-                        SettingsLabel("Mic Key Color", symbol: "mic.fill", color: .blue)
+                        SettingsLabel("Mic Key Color", symbol: "record.circle", color: .blue)
                     }
                     Toggle(isOn: Binding(get: { keyHaptics }, set: { keyHaptics = $0; Bridge.keyboardHaptics = $0 })) {
                         SettingsLabel("Key Haptics", symbol: "hand.tap", color: .pink)
@@ -295,13 +295,13 @@ private struct KeyboardSettings: View {
 
             // the three keyboards iOS lists for Hovir: add whichever you like in iOS Settings › Keyboards
             Section {
-                LabeledContent("Hovir", value: "English · Українська")
+                LabeledContent("Hovir Multilang", value: "English · Українська")
                 LabeledContent("Hovir English", value: "English")
                 LabeledContent("Hovir Українська", value: "Українська")
             } header: {
                 Text("Keyboards")
             } footer: {
-                Text("Add them in iOS Settings › General › Keyboard › Keyboards. Hovir switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.")
+                Text("Add them in iOS Settings › General › Keyboard › Keyboards. Hovir Multilang switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.")
             }
         }
         .navigationTitle("Keyboard")
