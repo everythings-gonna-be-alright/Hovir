@@ -1,107 +1,83 @@
 import AVFoundation
+import AudioToolbox
 
-/// Microphone -> 16 kHz mono float32 (what tinyasr wants), delivered on the audio thread.
+/// Microphone -> 16 kHz mono float32 (what tinyasr wants), delivered on its own queue.
+///
+/// An AudioQueue, not AVAudioEngine: measured on an iPhone 16 Pro, AVAudioEngine.start() took ~1.1 s before
+/// the first audio arrived (whatever the session settings), an AudioQueue 50-110 ms. The queue also converts
+/// to 16 kHz itself, so no converter is needed.
 final class AudioCapture {
-    /// Reused between starts (building one costs time); replaced by a fresh one only when a start fails, since
-    /// an engine made before the session was configured can keep a stale route (Core Audio 'what').
-    private var engine = AVAudioEngine()
-    private var converter: AVAudioConverter?
-    private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     var onSamples: (([Float]) -> Void)?
 
-    var isRunning: Bool { engine.isRunning }
+    private var queue: AudioQueueRef?
+    private let callbackQueue = DispatchQueue(label: "hovir.mic", qos: .userInteractive)
+    private static let sampleRate: Double = 16000
+    /// 100 ms per buffer, three in flight
+    private static let framesPerBuffer: UInt32 = 1600
+    private static let bufferCount = 3
 
-    /// how the last start went (DEBUG timing log): attempts and milliseconds
+    /// how the last start went (DEBUG timing log)
     private(set) var lastStart = ""
 
-    /// Kept for callers; the engine is configured at start (a configuration prepared ahead goes stale
-    /// whenever playback changes the hardware format, and then the start fails and retries).
-    func prepare() {}
+    var isRunning: Bool { queue != nil }
 
-    /// Paused between recordings (not stopped): a paused engine keeps its audio hardware set up, so resuming
-    /// takes milliseconds, while a full start after stop() took about a second. Nothing is recorded while
-    /// paused. shutdown() releases everything (app in the background, session closed).
-    private var paused = false
-    private var configuredFormat: AVAudioFormat?
+    /// Kept for callers: an AudioQueue needs no preparation.
+    func prepare() {}
 
     func start() throws {
         let t0 = Date()
-        func ms() -> Int { Int(Date().timeIntervalSince(t0) * 1000) }
-        if paused, let f = configuredFormat, engine.inputNode.outputFormat(forBus: 0) == f {
-            paused = false
-            if (try? engine.start()) != nil {
-                lastStart = "resumed \(ms()) ms"
-                return
-            }
-        }
-        paused = false
         do {
-            try configure(fresh: false)
-            try engine.start()
-            lastStart = "1st try \(ms()) ms"
+            try startOnce()
+            lastStart = "audio queue \(Int(Date().timeIntervalSince(t0) * 1000)) ms"
         } catch {
-            do {
-                // at once with a fresh engine (an old one can keep a stale route)
-                try configure(fresh: true)
-                try engine.start()
-                lastStart = "2nd try (fresh) \(ms()) ms"
-            } catch {
-                // the route may still be settling right after activation: once more, shortly
-                engine.stop()
-                Thread.sleep(forTimeInterval: 0.25)
-                try configure(fresh: true)
-                try engine.start()
-                lastStart = "3rd try (after pause) \(ms()) ms"
+            // the route may still be settling right after activation: once more, shortly
+            shutdown()
+            Thread.sleep(forTimeInterval: 0.2)
+            try startOnce()
+            lastStart = "audio queue, 2nd try \(Int(Date().timeIntervalSince(t0) * 1000)) ms"
+        }
+    }
+
+    private func startOnce() throws {
+        shutdown()
+        var format = AudioStreamBasicDescription(
+            mSampleRate: Self.sampleRate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kLinearPCMFormatFlagIsFloat | kLinearPCMFormatFlagIsPacked,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4,
+            mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0)
+        var newQueue: AudioQueueRef?
+        let status = AudioQueueNewInputWithDispatchQueue(&newQueue, &format, 0, callbackQueue) { [weak self] q, buffer, _, _, _ in
+            let frames = Int(buffer.pointee.mAudioDataByteSize) / MemoryLayout<Float>.size
+            if frames > 0 {
+                let data = buffer.pointee.mAudioData.assumingMemoryBound(to: Float.self)
+                self?.onSamples?(Array(UnsafeBufferPointer(start: data, count: frames)))
             }
+            AudioQueueEnqueueBuffer(q, buffer, 0, nil)  // back for the next 100 ms
         }
-    }
-
-    private func configure(fresh: Bool) throws {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        if fresh { engine = AVAudioEngine() }
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0 else { throw Recognizer.Failure(message: "no microphone input") }
-        converter = AVAudioConverter(from: format, to: target)
-        configuredFormat = format
-        input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            self?.convert(buffer)
+        guard status == noErr, let q = newQueue else { throw Self.failure("create", status) }
+        let bytes = Self.framesPerBuffer * 4
+        for _ in 0..<Self.bufferCount {
+            var buffer: AudioQueueBufferRef?
+            let s = AudioQueueAllocateBuffer(q, bytes, &buffer)
+            guard s == noErr, let buffer else { AudioQueueDispose(q, true); throw Self.failure("buffer", s) }
+            AudioQueueEnqueueBuffer(q, buffer, 0, nil)
         }
-        engine.prepare()
+        let s = AudioQueueStart(q, nil)
+        guard s == noErr else { AudioQueueDispose(q, true); throw Self.failure("start", s) }
+        queue = q
     }
 
-    /// Between recordings: pause (stays set up, records nothing).
-    func stop() {
-        guard engine.isRunning else { return }
-        engine.pause()
-        paused = true
-    }
+    /// Between recordings and when the session closes: the queue is released, the mic is off.
+    func stop() { shutdown() }
 
-    /// Release the engine and its tap entirely.
     func shutdown() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        paused = false
-        configuredFormat = nil
+        guard let q = queue else { return }
+        queue = nil
+        AudioQueueStop(q, true)
+        AudioQueueDispose(q, true)
     }
 
-    private func convert(_ buffer: AVAudioPCMBuffer) {
-        guard let converter else { return }
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate) + 64
-        guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
-        var consumed = false
-        var error: NSError?
-        converter.convert(to: out, error: &error) { _, status in
-            if consumed {
-                status.pointee = .noDataNow
-                return nil
-            }
-            consumed = true
-            status.pointee = .haveData
-            return buffer
-        }
-        guard error == nil, out.frameLength > 0, let channel = out.floatChannelData else { return }
-        onSamples?(Array(UnsafeBufferPointer(start: channel[0], count: Int(out.frameLength))))
+    private static func failure(_ step: String, _ status: OSStatus) -> Recognizer.Failure {
+        Recognizer.Failure(message: "microphone \(step) failed (\(status))")
     }
 }
