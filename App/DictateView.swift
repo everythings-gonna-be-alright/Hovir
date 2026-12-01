@@ -64,6 +64,8 @@ struct DictateView: View {
         // short text sits at the top; once it overflows, growth keeps the newest words in view
         .defaultScrollAnchor(.top, for: .alignment)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        // no rubber-band drag while everything fits (the empty page, a short transcript)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func errorLabel(_ error: String) -> some View {
