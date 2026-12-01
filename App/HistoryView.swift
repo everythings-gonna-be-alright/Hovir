@@ -189,10 +189,11 @@ struct HistoryView: View {
                     if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                 } else if !history.items.isEmpty {
                     // native glass buttons: the filter, and Select
-                    ToolbarItem(placement: .topBarTrailing) { filterMenu }
+                    ToolbarItem(placement: .topBarTrailing) { filterMenu.tint(.primary) }  // white, like Dictate
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Select") { withAnimation { editMode = .active } }
+                            .tint(.primary)
                     }
                 }
             }
@@ -335,15 +336,10 @@ private struct HistoryRow: View {
                         .foregroundStyle(Color.brand)
                         .lineLimit(1)
                 }
-                // one quiet line: when, which language, how long
-                HStack(spacing: 4) {
-                    Text(item.date, format: .dateTime.hour().minute())
-                    if !item.lang.isEmpty { Text("· \(item.lang.uppercased())") }
-                    Text("·")
-                    Text(Duration.seconds(item.duration), format: .units(allowed: [.minutes, .seconds], width: .narrow))
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                // one quiet line, the same in every row: when · which language · how long
+                MetaLine(date: item.date,
+                         language: item.lang.isEmpty ? nil : Bridge.shortName(item.lang),
+                         detail: Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))
             }
         }
         .padding(.vertical, 6)
@@ -352,22 +348,31 @@ private struct HistoryRow: View {
     }
 }
 
+/// A row's quiet bottom line, identical in shape for every kind of entry: time · language · detail.
+private struct MetaLine: View {
+    let date: Date
+    let language: String?
+    let detail: String
+
+    var body: some View {
+        let time = date.formatted(.dateTime.hour().minute())
+        Text(([time] + (language.map { [$0] } ?? []) + [detail]).joined(separator: "  ·  "))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+}
+
 /// The entry's kind at a glance: a small tinted circle with its symbol.
 private struct KindBadge: View {
     let kind: Dictation.Kind
-    private var tint: Color {
-        switch kind {
-        case .voiceNote: .gray
-        case .keyboard: .blue
-        case .conversation: Color.brand
-        }
-    }
     var body: some View {
+        // monochrome like the rest of the app: the symbol tells the kind apart, not a colour
         Image(systemName: HistoryView.icon(kind))
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(tint)
+            .foregroundStyle(.primary.opacity(0.85))
             .frame(width: 32, height: 32)
-            .background(tint.opacity(0.15), in: .circle)
+            .background(Color.primary.opacity(0.1), in: .circle)
             .accessibilityHidden(true)
     }
 }
@@ -468,15 +473,9 @@ private struct ConversationRow: View {
                         .foregroundStyle(p.id == phrases.first?.id ? Color.primary : Color.secondary)
                         .lineLimit(1)
                 }
-                HStack(spacing: 4) {
-                    Text(items.last?.date ?? Date(), format: .dateTime.hour().minute())
-                    Text("·")
-                    Text("\(phrases.count) phrases")
-                    Text("·")
-                    HStack(spacing: 3) { ForEach(langs, id: \.self) { LanguageChip(code: $0, dim: true) } }
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                MetaLine(date: items.last?.date ?? Date(),
+                         language: langs.isEmpty ? nil : langs.map(Bridge.shortName).joined(separator: " ⇄ "),
+                         detail: String(localized: "\(phrases.count) phrases"))  // plural-aware (1 phrase, 4 фрази, 5 фраз)
             }
         }
         .padding(.vertical, 6)
