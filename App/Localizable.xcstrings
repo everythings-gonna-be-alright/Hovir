@@ -2717,6 +2717,17 @@
           }
         }
       }
+    },
+    "Starting…": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вмикаю мікрофон…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

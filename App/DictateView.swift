@@ -10,8 +10,9 @@ struct DictateView: View {
     @State private var speakTranslation = Bridge.speakTranslation
     @AppStorage("lastTranslatePair") private var lastPair = ""
 
-    /// recording, or about to: the press shows at once while the audio session opens in the background
-    private var listening: Bool { service.state == .listening || service.starting }
+    /// recording: only once the mic is really live (the iPhone takes ~1 s to switch it on; until then the
+    /// button shows "Starting…", so nobody speaks into a mic that isn't on yet)
+    private var listening: Bool { service.state == .listening }
     private var hasText: Bool { !feed.isEmpty }
     private var translating: Bool { !service.translatePair.isEmpty }
     /// What Copy and Share hand out: the translation when one is on.
@@ -197,7 +198,7 @@ struct DictateView: View {
                     }
 
                     ControlSlot(caption: hint, tint: listening ? .live : .secondary) {
-                        MicOrb(listening: listening, busy: service.state == .finishing, level: service.level, pulse: true) {
+                        MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: service.level, pulse: true) {
                             service.toggleListening()
                         }
                         .glassID("mic", in: glassSpace)
@@ -277,7 +278,8 @@ struct DictateView: View {
     }
 
     private var hint: String {
-        switch service.state {
+        if service.starting { return "Starting…" }
+        return switch service.state {
         case .off, .idle: "Tap to dictate"
         case .listening: "Tap to stop"
         case .finishing: "Finishing…"

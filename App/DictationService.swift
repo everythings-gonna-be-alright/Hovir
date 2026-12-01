@@ -55,6 +55,9 @@ final class DictationService: ObservableObject {
     /// The audio session is configured and active (not recording) while the app is in front: a press then
     /// only starts the engine instead of opening the whole session (~0.5-1 s). Touched on audioQueue only.
     private var sessionWarm = false
+    /// main-thread copy: the play-and-record session is active, so playback (the natural voice) uses it as is
+    /// instead of switching to a playback-only session (which turned the mic off for the next press)
+    private(set) var micSessionActive = false
     /// when record was pressed (DEBUG timing log)
     private var pressedAt = Date()
     private let queue = DispatchQueue(label: "hovir.asr", qos: .userInitiated)
@@ -158,6 +161,7 @@ final class DictationService: ObservableObject {
             try session.setActive(true)
             sessionWarm = true
         }
+        DispatchQueue.main.async { self.micSessionActive = true }
     }
 
     /// App in front: get the session and engine ready (nothing is recorded, no mic indicator).
@@ -175,11 +179,12 @@ final class DictationService: ObservableObject {
         guard state == .off else { return }
         let audio = self.audio
         audioQueue.async {
-            audio.stop()
+            audio.shutdown()
             if self.sessionWarm {
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 self.sessionWarm = false
             }
+            DispatchQueue.main.async { self.micSessionActive = false }
         }
     }
 
@@ -190,19 +195,22 @@ final class DictationService: ObservableObject {
         audioQueue.async {
             var step = ""
             var failure: Error?
+            let t0 = Date()
             #if DEBUG
-            let t0 = Date(), warm = self.sessionWarm
+            let warm = self.sessionWarm
             #endif
+            var sessionMs = 0
             do {
                 step = "session"
                 try self.activateSession()
+                sessionMs = Int(Date().timeIntervalSince(t0) * 1000)
                 step = "engine"
                 try audio.start()
             } catch {
                 failure = error
             }
             #if DEBUG
-            if failure == nil { self.logTiming("open \(warm ? "warm" : "cold"): \(Int(Date().timeIntervalSince(t0) * 1000)) ms, press to mic \(Int(Date().timeIntervalSince(self.pressedAt) * 1000)) ms") }
+            self.logTiming("\(warm ? "warm" : "cold") press→mic \(Int(Date().timeIntervalSince(self.pressedAt) * 1000)) ms | session \(sessionMs) ms | engine \(audio.lastStart) | category \(AVAudioSession.sharedInstance().category.rawValue)\(failure.map { " | FAILED \($0)" } ?? "")")
             #endif
 
             DispatchQueue.main.async {
@@ -266,12 +274,13 @@ final class DictationService: ObservableObject {
         let audio = self.audio
         let warm = keepWarm && UIApplication.shared.applicationState == .active
         audioQueue.async {
-            audio.stop()
             if warm {
-                audio.prepare()
+                audio.shutdown()  // fully off between recordings: no mic in use, no indicator
             } else {
+                audio.shutdown()
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 self.sessionWarm = false
+                DispatchQueue.main.async { self.micSessionActive = false }
             }
         }
         state = .off

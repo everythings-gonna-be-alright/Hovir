@@ -264,7 +264,7 @@ final class NaturalVoice: NSObject, ObservableObject {
         let session = AVAudioSession.sharedInstance()
         // the dictation session (play-and-record) plays fine; without one, take a playback session so
         // the voice is heard even with the silent switch on
-        if restart, DictationService.shared.state == .off {
+        if restart, DictationService.shared.state == .off, !DictationService.shared.micSessionActive {
             try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
             try? session.setActive(true)
         }
