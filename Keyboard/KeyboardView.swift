@@ -65,22 +65,25 @@ private struct VoiceKeyboard: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topLeading) {
-            VoiceLanguageTag().padding(.leading, 10).padding(.top, 2)
-        }
         .overlay(alignment: .bottomLeading) {
-            if model.needsGlobe {
-                Button(action: model.nextKeyboard) {
-                    Image(systemName: "globe")
-                        .font(.system(size: 20))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
+            // language badge level with the delete key (a globe first, where the system bar has none)
+            HStack(spacing: 4) {
+                if model.needsGlobe {
+                    Button(action: model.nextKeyboard) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 40)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Next keyboard")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Next keyboard")
-                .padding(6)
+                VoiceLanguageTag()
             }
+            .frame(height: 40)
+            .padding(.leading, model.needsGlobe ? 4 : 10)
+            .padding(.bottom, 10)
         }
         .overlay(alignment: .bottomTrailing) {
             DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
