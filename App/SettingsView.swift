@@ -280,7 +280,7 @@ private struct KeyboardSettings: View {
                         Text("Blue").tag(false)
                         Text("Grey").tag(true)
                     } label: {
-                        SettingsLabel("Mic Key Color", symbol: "record.circle", color: .blue)
+                        SettingsLabel("Mic Key Color", symbol: "circle.fill", color: .blue)
                     }
                     Toggle(isOn: Binding(get: { keyHaptics }, set: { keyHaptics = $0; Bridge.keyboardHaptics = $0 })) {
                         SettingsLabel("Key Haptics", symbol: "hand.tap", color: .pink)
