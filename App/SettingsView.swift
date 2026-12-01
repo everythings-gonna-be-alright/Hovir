@@ -124,13 +124,22 @@ private struct DictationSettings: View {
             }
             Section {
                 Toggle(isOn: $proofreader.enabled) {
-                    SettingsLabel("Fix Mistakes", symbol: "wand.and.sparkles", color: .purple)
+                    HStack(spacing: 8) {
+                        SettingsLabel("Fix Mistakes", symbol: "wand.and.sparkles", color: .purple)
+                        Text("Experimental")
+                            .font(.caption2.weight(.semibold))
+                            .textCase(.uppercase)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.15), in: .capsule)
+                    }
                 }
             } footer: {
                 if proofreader.enabled, let why = proofreader.unavailableReason {
                     Text(why).foregroundStyle(Color.live)
                 } else {
-                    Text("Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. Nothing leaves your iPhone.")
+                    Text("Experimental. Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.")
                 }
             }
         }

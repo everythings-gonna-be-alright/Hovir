@@ -2355,17 +2355,6 @@
         }
       }
     },
-    "Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. Nothing leaves your iPhone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мовна модель Apple на пристрої виправляє неправильно почуті слова, орфографію та пунктуацію в кожній фразі. Ніщо не залишає ваш iPhone."
-          }
-        }
-      }
-    },
     "Reads each translation aloud when you stop speaking.": {
       "extractionState": "manual",
       "localizations": {
@@ -2835,6 +2824,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не зараз"
+          }
+        }
+      }
+    },
+    "Experimental": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експериментально"
+          }
+        }
+      }
+    },
+    "Experimental. Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експериментально. Мовна модель Apple на пристрої виправляє недочуті слова, правопис і розділові знаки в кожній завершеній фразі. Іноді вона може змінити сказане. Нічого не залишає iPhone."
           }
         }
       }

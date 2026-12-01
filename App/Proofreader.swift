@@ -11,7 +11,8 @@ import FoundationModels
 final class Proofreader: ObservableObject {
     static let shared = Proofreader()
 
-    @AppStorage("proofread") var enabled = true
+    /// experimental: off unless turned on in Settings › Dictation
+    @AppStorage("proofread") var enabled = false
 
     /// Why it can't run on this iPhone, nil when it can (shown in Settings).
     var unavailableReason: String? {
