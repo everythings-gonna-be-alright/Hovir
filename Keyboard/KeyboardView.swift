@@ -1151,11 +1151,26 @@ private struct RecordingBar: View {
                     .foregroundStyle(.primary)
                     .contentTransition(.numericText())
             }
-            // the voice: newest on the right, older fading out to the left
-            LiveWaveform(levels: model.levels, bars: 22, tint: tint)
-                .frame(height: 20)
-                .frame(maxWidth: .infinity)
-                .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .trailing))
+            let words = model.liveWords
+            if words.isEmpty {
+                // nothing heard yet: the voice, newest on the right, older fading out to the left
+                LiveWaveform(levels: model.levels, bars: 22, tint: tint)
+                    .frame(height: 20)
+                    .frame(maxWidth: .infinity)
+                    .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .trailing))
+            } else {
+                // the words as they're recognised: the newest stay in view, the oldest fade off to the left
+                Text(words)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.15), value: words)
+            }
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)

@@ -176,11 +176,22 @@ private struct TranslationSettings: View {
                         Text(why).font(.footnote).foregroundStyle(Color.live)
                     }
                 case .downloading(let p):
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        SettingsLabel("Downloading Natural Voice…", symbol: "arrow.down.circle", color: .orange)
-                        ProgressView(value: p)
-                        Text("\(Int(p * 100))% of \(NaturalVoice.downloadMB) MB · keep Hovir open")
-                            .font(.caption).foregroundStyle(.secondary)
+                    // the bar and the line under it start where the title does, not under the icon
+                    Label {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Downloading Natural Voice…")
+                            ProgressView(value: p)
+                            Text("\(Int(p * 100))% of \(NaturalVoice.downloadMB) MB · keep Hovir open")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 2)
+                    } icon: {
+                        Image(systemName: "arrow.down.circle")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Color.orange.gradient, in: .rect(cornerRadius: Radius.chip - 2))
                     }
                 case .installed:
                     Toggle(isOn: $natural.enabled) {

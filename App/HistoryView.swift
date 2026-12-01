@@ -62,7 +62,7 @@ struct HistoryView: View {
                                     .historyCardRow()
                                     .tag(entry.id)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                        Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } }
+                                        Button(role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } } label: { SwipeIcon("trash.fill", "Delete") }
                                     }
                                     .contextMenu {
                                         Button("Copy", systemImage: "doc.on.doc") {
@@ -77,10 +77,10 @@ struct HistoryView: View {
                                 .historyCardRow()
                                 .tag(entry.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.delete(item) } }
+                                    Button(role: .destructive) { withAnimation(.smooth) { history.delete(item) } } label: { SwipeIcon("trash.fill", "Delete") }
                                 }
                                 .swipeActions(edge: .leading) {
-                                    Button("Copy", systemImage: "doc.on.doc") { copy(item) }.tint(.brand)
+                                    Button { copy(item) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
                                 }
                                 .contextMenu {
                                     Button("Copy", systemImage: "doc.on.doc") { copy(item) }
@@ -593,5 +593,17 @@ private extension View {
     /// iOS 26: the active filter as the navigation subtitle ("Keyboard"); nothing before.
     @ViewBuilder func filterSubtitle(_ text: String?) -> some View {
         if #available(iOS 26, *), let text { self.navigationSubtitle(text) } else { self }
+    }
+}
+
+/// A swipe action as its icon alone, filled and larger; the title stays for VoiceOver.
+private struct SwipeIcon: View {
+    let symbol: String
+    let title: String
+    init(_ symbol: String, _ title: String) { self.symbol = symbol; self.title = title }
+    var body: some View {
+        Label(title.localized, systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(.title2.weight(.semibold))
     }
 }
