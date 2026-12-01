@@ -130,7 +130,7 @@ targets:
             RequestsOpenAccess: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard.en
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboardEN
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
   HovirKeyboardUK:
     type: app-extension
@@ -161,7 +161,7 @@ targets:
             RequestsOpenAccess: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard.uk
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboardUK
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
   HovirWidgets:
     type: app-extension
