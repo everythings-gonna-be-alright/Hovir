@@ -95,6 +95,9 @@ struct PhraseBubble: View {
         .textSelection(.enabled)
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)
+        // a dark backing under the glass: the record button's light behind the list shows only faintly
+        // through a bubble instead of washing over its text
+        .background(bubble.fill(Color(uiColor: .systemBackground).opacity(0.62)))
         // Liquid Glass, faintly tinted with the speaker's language (no flat fill, no outline)
         .glass(in: bubble, tint: Color.language(phrase.lang).opacity(0.12))
         .padding(trailingSide ? .leading : .trailing, Space.xxl)

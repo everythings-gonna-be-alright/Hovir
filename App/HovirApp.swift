@@ -174,9 +174,10 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Dictate", systemImage: "waveform", value: .dictate) { DictateView() }
-            Tab("History", systemImage: "clock.arrow.circlepath", value: .history) { HistoryView() }
-            Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView() }
+            // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
+            Tab("Dictate", systemImage: "waveform", value: .dictate) { DictateView().tint(Color("AccentColor")) }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: .history) { HistoryView().tint(Color("AccentColor")) }
+            Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView().tint(Color("AccentColor")) }
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
