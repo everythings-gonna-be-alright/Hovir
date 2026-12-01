@@ -936,17 +936,6 @@
         }
       }
     },
-    "Mic Sound": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Звук мікрофона"
-          }
-        }
-      }
-    },
     "Microphone": {
       "extractionState": "manual",
       "localizations": {
@@ -2542,17 +2531,6 @@
         }
       }
     },
-    "The keyboard types what you say, without translating. Everything runs on this iPhone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Клавіатура друкує сказане, без перекладу. Усе працює на цьому iPhone."
-          }
-        }
-      }
-    },
     "Input History keeps what you dictate with the keyboard in other apps. History stays on this iPhone.": {
       "extractionState": "manual",
       "localizations": {
@@ -2736,6 +2714,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Додайте в Параметри › Загальні › Клавіатура › Клавіатури."
+          }
+        }
+      }
+    },
+    "Recording Sounds": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звуки запису"
+          }
+        }
+      }
+    },
+    "Recording Sounds plays a short tone when recording starts and stops. The keyboard types what you say, without translating, all on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звуки запису — короткий сигнал на початку й наприкінці запису. Клавіатура друкує сказане без перекладу, усе на цьому iPhone."
           }
         }
       }

@@ -273,7 +273,7 @@ private struct KeyboardSettings: View {
 
             Section {
                 Toggle(isOn: Binding(get: { micSound }, set: { micSound = $0; Bridge.keyboardMicSound = $0 })) {
-                    SettingsLabel("Mic Sound", symbol: "speaker.wave.1", color: .orange)
+                    SettingsLabel("Recording Sounds", symbol: "speaker.wave.2.fill", color: .orange)
                 }
                 if layout == .full {
                     Picker(selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
@@ -290,7 +290,7 @@ private struct KeyboardSettings: View {
                     }
                 }
             } footer: {
-                Text("The keyboard types what you say, without translating. Everything runs on this iPhone.")
+                Text("Recording Sounds plays a short tone when recording starts and stops. The keyboard types what you say, without translating, all on this iPhone.")
             }
 
             // the three keyboards iOS lists for Hovir: add whichever you like in iOS Settings › Keyboards
