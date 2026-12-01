@@ -96,9 +96,8 @@ struct TipJarSection: View {
                                 Text(product.displayPrice).font(.footnote.weight(.semibold))
                             }
                             .frame(maxWidth: .infinity, minHeight: 60)
-                            .background(Color.brandSoft.opacity(0.6), in: .rect(cornerRadius: Radius.chip))
                         }
-                        .buttonStyle(.plain)
+                        .glassButtonStyle()  // Liquid Glass buttons
                         .disabled(jar.state != .ready)
                         .accessibilityLabel("\(product.displayName), \(product.displayPrice)")
                     }

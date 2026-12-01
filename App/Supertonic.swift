@@ -46,9 +46,10 @@ final class Supertonic {
             var last: Error?
             for format in ["MLProgram", "NeuralNetwork"] {
                 do {
-                    let s = try HVOnnxSession(path: path, format: format,
-                                              cacheDir: cacheDir.appendingPathComponent("\(name)-\(format)").path)
+                    let dir = cacheDir.appendingPathComponent("\(name)-\(format)")
+                    let s = try HVOnnxSession(path: path, format: format, cacheDir: dir.path)
                     placement.append("\(name): \(format)")
+                    Self.pruneCache(dir)
                     return s
                 } catch { last = error; Self.debugLog("\(name) \(format) failed: \(error.localizedDescription.prefix(160))") }
             }
@@ -65,6 +66,20 @@ final class Supertonic {
         progress(4, 4)
         self.placement = placement
         Self.debugLog("placement: " + placement.joined(separator: ", "))
+    }
+
+    /// ONNX Runtime's Core ML cache keeps one compiled model per key, and the key includes the model's path,
+    /// which changes with every app update (iOS moves the app's container). Left alone, each update adds another
+    /// ~100 MB copy. Keep only the newest entry (the one just used) per model and format.
+    private static func pruneCache(_ dir: URL) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]),
+              entries.count > 1 else { return }
+        func date(_ u: URL) -> Date {
+            (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        }
+        let newest = entries.max { date($0) < date($1) }
+        for e in entries where e != newest { try? fm.removeItem(at: e) }
     }
 
     /// 44.1 kHz mono samples. steps: flow-matching steps (fewer = faster, slightly rougher).

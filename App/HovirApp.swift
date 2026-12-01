@@ -41,7 +41,8 @@ struct HovirApp: App {
                 let fixed = phrases.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
                 let translations = phrases.compactMap(\.translation)
                 let translation = translations.isEmpty ? nil : translations.joined(separator: " ")
-                let keep = UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true
+                let keep = (UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true)
+                    && (!fromKeyboard || Bridge.keyboardHistory)  // Settings › Input History
                 if keep {
                     // a translated utterance joins its conversation, with its phrases for the bubbles
                     let conversation = !fromKeyboard && phrases.contains { $0.translation != nil }
@@ -51,7 +52,8 @@ struct HovirApp: App {
                     if conversation && saved.isEmpty { return }  // every phrase was removed
                     HistoryStore.shared.add(fixed.isEmpty ? text : fixed, lang: phrases.first?.lang ?? lang,
                                             duration: duration, translation: translation,
-                                            session: conversation ? session : nil, phrases: conversation ? saved : nil)
+                                            session: conversation ? session : nil, phrases: conversation ? saved : nil,
+                                            source: fromKeyboard ? .keyboard : .app)
                 }
             }
         }
@@ -73,7 +75,16 @@ struct HovirApp: App {
                                    : "Remind me to send the contract to Mark before Friday, and book a table for four at seven.",
                                 lang: uk ? "uk" : "en", duration: 6, date: today.addingTimeInterval(8 * 3600 + 20 * 60))
                     history.add("Купити хліб, молоко й квіти для мами.", lang: "uk", duration: 3,
-                                date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60))
+                                date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60), source: .app)
+                    history.add("On my way, see you in ten minutes!", lang: "en", duration: 2,
+                                date: today.addingTimeInterval(9 * 3600 + 40 * 60), source: .keyboard)
+                    let notes = ["Call the dentist about Tuesday.", "Ідеї для презентації: три слайди, демо, питання.",
+                                 "Pick up the parcel at the post office.", "Подякувати Олені за допомогу з проєктом."]
+                    for d in 2...14 {
+                        history.add(notes[d % notes.count], lang: d % 2 == 0 ? "en" : "uk", duration: Double(3 + d % 5),
+                                    date: today.addingTimeInterval(Double(-86400 * d + 10 * 3600)),
+                                    source: d % 3 == 0 ? .keyboard : .app)
+                    }
                     let s = UUID(), t0 = today.addingTimeInterval(9 * 3600 + 12 * 60)
                     func sp(_ t: String, _ l: String, _ tr: String, _ to: String) -> SavedPhrase {
                         SavedPhrase(id: UUID(), text: t, lang: l, translation: tr, target: to)
@@ -88,6 +99,12 @@ struct HovirApp: App {
                     }
                 }
                 #endif
+                .task {
+                    // HOVIR_INTENT_TEST=/path/to.wav: the Action Button dictation, end to end, with that speech
+                    guard let wav = ProcessInfo.processInfo.environment["HOVIR_INTENT_TEST"] else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    await DictationService.shared.runIntentTest(wav)
+                }
                 .task {
                     guard let kind = ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] else { return }
                     service.translatePair = kind.hasPrefix("plain") ? "" : "uk-en"
@@ -122,6 +139,19 @@ struct RootView: View {
     @EnvironmentObject private var service: DictationService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarded") private var onboarded = false
+    /// The user went to Settings from onboarding's last step (adding the keyboard): it counts as finished.
+    private static var setupFinishedInSettings: Bool {
+        UserDefaults.standard.bool(forKey: "onboardingOpenedSettings")
+            && UserDefaults.standard.integer(forKey: "onboardingStep") >= 3
+    }
+    /// DEBUG: HOVIR_ONBOARD_STEP shows onboarding (simulator screenshots of its steps)
+    private static var forceOnboarding: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["HOVIR_ONBOARD_STEP"] != nil
+        #else
+        false
+        #endif
+    }
     @State private var tab: AppTab = {
         #if DEBUG
         // HOVIR_TAB=settings|history: open on that tab (simulator screenshots)
@@ -164,9 +194,16 @@ struct RootView: View {
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
             ListeningAccessory()
         }
-        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
-            OnboardingView { onboarded = true }
+        .fullScreenCover(isPresented: Binding(get: { (!onboarded && !Self.setupFinishedInSettings) || Self.forceOnboarding },
+                                              set: { onboarded = !$0 })) {
+            OnboardingView {
+                // closes without the slide-down (e.g. while the user is in Settings, or right on return)
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { onboarded = true }
+            }
         }
+        // relaunched after adding the keyboard in Settings: onboarding is done, it never shows
+        .onAppear { if Self.setupFinishedInSettings { onboarded = true } }
     }
 }
 

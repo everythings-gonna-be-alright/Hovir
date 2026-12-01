@@ -1,15 +1,21 @@
 import AVFoundation
 import SwiftUI
 
-/// Three steps: what it is, microphone, keyboard. The keyboard step completes by itself once the
-/// keyboard has run with Full Access (it drops a marker file in the App Group).
+/// Four short steps: what Hovir is, which keyboard, the microphone, adding the keyboard. The last step
+/// completes by itself once the keyboard has run with Full Access (it drops a marker file in the App Group).
 struct OnboardingView: View {
     var onDone: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var step = 0
+    /// saved: iOS may restart the app while it's in Settings (adding the keyboard), and setup resumes here
+    @AppStorage("onboardingStep") private var step = 0
+    @State private var layout = Bridge.keyboardLayout
     @State private var micGranted = AVAudioApplication.shared.recordPermission == .granted
     @State private var keyboardReady = Bridge.keyboardReady
+    /// "Open Settings" was tapped on the last step: coming back means setup is done, go to the app
+    @AppStorage("onboardingOpenedSettings") private var openedSettings = false
+
+    private static let steps = 4
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,7 +23,7 @@ struct OnboardingView: View {
                 Spacer()
                 Button("Skip") { onDone() }
                     .glassButtonStyle()
-                    .opacity(step < 2 ? 1 : 0)
+                    .opacity(step < Self.steps - 1 ? 1 : 0)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -25,8 +31,9 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case 0: welcome
-                case 1: microphone
-                default: keyboard
+                case 1: keyboardChoice
+                case 2: microphone
+                default: addKeyboard
                 }
             }
             .frame(maxHeight: .infinity)
@@ -35,7 +42,7 @@ struct OnboardingView: View {
             .id(step)
 
             HStack(spacing: 8) {
-                ForEach(0..<3) { i in
+                ForEach(0..<Self.steps, id: \.self) { i in
                     Capsule()
                         .fill(i == step ? Color.brand : Color.secondary.opacity(0.3))
                         .frame(width: i == step ? 22 : 8, height: 8)
@@ -49,59 +56,111 @@ struct OnboardingView: View {
                 .padding(.bottom, 12)
         }
         .onChange(of: scenePhase) {
+            // gone to Settings from the last step: finish now, out of sight, so the return shows the app at once
+            if scenePhase == .background && openedSettings && step == Self.steps - 1 {
+                openedSettings = false
+                onDone()
+                return
+            }
             guard scenePhase == .active else { return }
             keyboardReady = Bridge.keyboardReady
             micGranted = AVAudioApplication.shared.recordPermission == .granted
+            // back from adding the keyboard in Settings: onboarding is over, show the app
+            if openedSettings && step == Self.steps - 1 {
+                openedSettings = false
+                onDone()
+            }
         }
         .background(alignment: .top) {
-            Aura(active: step == 0, level: 0.25)
+            Aura(active: true, level: step == 0 ? 0.3 : 0.12)
                 .frame(height: 520)
                 .ignoresSafeArea()
         }
+        .onAppear {
+            // iOS may have restarted the app while it was in Settings: same as coming back
+            if openedSettings && step == Self.steps - 1 {
+                openedSettings = false
+                onDone()
+            }
+        }
         .sensoryFeedback(.success, trigger: keyboardReady)
+        .sensoryFeedback(.selection, trigger: layout)
+        #if DEBUG
+        // HOVIR_ONBOARD_STEP=n: open on that step (simulator screenshots)
+        .onAppear { if let n = ProcessInfo.processInfo.environment["HOVIR_ONBOARD_STEP"].flatMap(Int.init) { step = n } }
+        #endif
     }
 
     // MARK: steps
 
     private var welcome: some View {
-        StepLayout(symbol: "waveform", title: "Meet Hovir",
-                   text: "Speak instead of typing, in any app. Recognition runs entirely on your iPhone: no account, no internet, nothing leaves the device.") {
-            VStack(alignment: .leading, spacing: 14) {
-                Feature(symbol: "lock.shield", text: "Private by design")
-                Feature(symbol: "bolt", text: "Faster than real time")
-                Feature(symbol: "globe", text: "Українська та English")
+        StepLayout(symbol: "waveform", title: "Speak. Hovir types.",
+                   text: "Dictation and translation that run entirely on your iPhone.") {
+            VStack(alignment: .leading, spacing: 16) {
+                Feature(symbol: "lock.shield.fill", title: "Private", text: "Your voice never leaves the phone.")
+                Feature(symbol: "bolt.fill", title: "Fast", text: "Words appear as you speak.")
+                Feature(symbol: "translate", title: "Two languages", text: "Ukrainian and English, with live translation.")
             }
+            .padding(20)
+            .glass(in: .rect(cornerRadius: Radius.card))
+            .padding(.horizontal, 24)
+        }
+    }
+
+    private var keyboardChoice: some View {
+        StepLayout(symbol: "keyboard", title: "Pick your keyboard",
+                   text: "You can switch anytime in Settings.") {
+            VStack(spacing: 12) {
+                LayoutCard(layout: .full, selected: layout == .full, recommended: true,
+                           title: "Full Keyboard", text: "Type and dictate. A complete keyboard with a mic key.") {
+                    choose(.full)
+                }
+                LayoutCard(layout: .voice, selected: layout == .voice, recommended: false,
+                           title: "Voice Only", text: "One big button. Tap and talk.") {
+                    choose(.voice)
+                }
+            }
+            .padding(.horizontal, 24)
         }
     }
 
     private var microphone: some View {
-        StepLayout(symbol: micGranted ? "checkmark.circle" : "mic", title: "Microphone",
-                   text: "Hovir listens only while you dictate. Audio is turned into text on this iPhone and then discarded.") {
+        StepLayout(symbol: micGranted ? "checkmark.circle.fill" : "mic.fill", title: "Allow the microphone",
+                   text: "Hovir listens only while you dictate. Audio becomes text on this iPhone and is discarded.") {
             EmptyView()
         }
     }
 
-    private var keyboard: some View {
-        StepLayout(symbol: keyboardReady ? "checkmark.circle" : "keyboard", title: "Add the Keyboard",
-                   text: keyboardReady ? "All set. Switch to Hovir with the globe key in any text field."
-                                       : "In Settings, open Keyboards, turn on Hovir and Allow Full Access. Full Access lets the keyboard use the microphone; nothing leaves your iPhone.") {
+    private var addKeyboard: some View {
+        StepLayout(symbol: keyboardReady ? "checkmark.circle.fill" : "keyboard.badge.ellipsis",
+                   title: keyboardReady ? "You're set" : "Add the Hovir keyboard",
+                   text: keyboardReady ? "Tap 🌐 in any text field to switch to Hovir."
+                                       : "Full Access lets the keyboard use the microphone. Nothing is sent anywhere.") {
             if !keyboardReady {
-                VStack(alignment: .leading, spacing: 14) {
-                    Feature(symbol: "1.circle", text: "Keyboards › Add New Keyboard")
-                    Feature(symbol: "2.circle", text: "Choose Hovir")
-                    Feature(symbol: "3.circle", text: "Hovir › Allow Full Access")
-                    Feature(symbol: "4.circle", text: "Open the keyboard once")
+                VStack(alignment: .leading, spacing: 16) {
+                    Feature(symbol: "1.circle.fill", title: "Keyboards", text: "Open Keyboards › Add New Keyboard.")
+                    Feature(symbol: "2.circle.fill", title: "Hovir", text: "Choose Hovir from the list.")
+                    Feature(symbol: "3.circle.fill", title: "Full Access", text: "Tap Hovir and allow Full Access.")
+                    Feature(symbol: "4.circle.fill", title: "Switch", text: "Hold 🌐 in any text field and pick Hovir.")
                 }
+                .padding(20)
+                .glass(in: .rect(cornerRadius: Radius.card))
+                .padding(.horizontal, 24)
             }
         }
+    }
+
+    private func choose(_ l: KeyboardLayout) {
+        withAnimation(.smooth(duration: 0.2)) { layout = l }
+        Bridge.keyboardLayout = l
     }
 
     // MARK: actions
 
     @ViewBuilder private var primaryButton: some View {
         let title: String = switch step {
-        case 0: "Continue"
-        case 1: micGranted ? "Continue" : "Allow Microphone"
+        case 0, 1: "Continue"
+        case 2: micGranted ? "Continue" : "Allow Microphone"
         default: keyboardReady ? "Start Dictating" : "Open Settings"
         }
         Button {
@@ -112,30 +171,36 @@ struct OnboardingView: View {
         .glassButtonStyle(prominent: true)
         .controlSize(.large)
 
-        if step == 2 && !keyboardReady {
+        if step == Self.steps - 1 && !keyboardReady {
             Button("I'll do it later") { onDone() }
                 .font(.subheadline)
                 .padding(.top, 10)
         }
     }
 
+    private func next() { withAnimation(.smooth) { step += 1 } }
+
     private func primaryAction() {
         switch step {
         case 0:
-            withAnimation(.smooth) { step = 1 }
-        case 1 where !micGranted:
+            next()
+        case 1:
+            Bridge.keyboardLayout = layout
+            next()
+        case 2 where !micGranted:
             AVAudioApplication.requestRecordPermission { granted in
                 DispatchQueue.main.async {
                     micGranted = granted
-                    if granted { withAnimation(.smooth) { step = 2 } }
+                    if granted { next() }
                 }
             }
-        case 1:
-            withAnimation(.smooth) { step = 2 }
+        case 2:
+            next()
         default:
             if keyboardReady {
                 onDone()
             } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                openedSettings = true
                 UIApplication.shared.open(url)
             }
         }
@@ -149,39 +214,134 @@ private struct StepLayout<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     var body: some View {
-        VStack(spacing: 28) {
-            Spacer()
+        VStack(spacing: 24) {
+            Spacer(minLength: 12)
             Image(systemName: symbol)
-                .font(.system(size: 54, weight: .medium))
-                .foregroundStyle(.tint)
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(Color.brand)
                 .symbolEffect(.bounce, value: symbol)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 120, height: 120)
+                .frame(width: 96, height: 96)
                 .glass(in: Circle())
-            VStack(spacing: 12) {
-                Text(title.localized).font(.display)
+            VStack(spacing: 10) {
+                Text(title.localized)
+                    .font(.display)
+                    .multilineTextAlignment(.center)
                 Text(text.localized)
-                    .font(.body)
+                    .font(.title3)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 28)
             extra
-            Spacer()
+            Spacer(minLength: 12)
         }
     }
 }
 
+/// An icon, a short bold title and one line of text.
 private struct Feature: View {
     let symbol: String
+    let title: String
     let text: String
 
     var body: some View {
-        Label {
-            Text(text.localized)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28)
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Color.brand)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.localized).font(.headline)
+                Text(text.localized)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
-        .font(.body)
     }
+}
+
+/// A keyboard layout to choose: a small drawing of it, its name and one line; the chosen one is marked.
+private struct LayoutCard: View {
+    let layout: KeyboardLayout
+    let selected: Bool
+    let recommended: Bool
+    let title: String
+    let text: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                KeyboardSketch(layout: layout)
+                    .frame(width: 80, height: 56)
+                VStack(alignment: .leading, spacing: 3) {
+                    if recommended {
+                        Text("Recommended")
+                            .font(.caption2.weight(.bold))
+                            .textCase(.uppercase)
+                            .foregroundStyle(Color.brand)
+                    }
+                    Text(title.localized)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Text(text.localized)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(selected ? Color.brand : Color.secondary.opacity(0.5))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .padding(16)
+            .contentShape(.rect)
+            .glass(in: .rect(cornerRadius: Radius.card), tint: selected ? Color.brand.opacity(0.18) : nil, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A tiny drawing of a keyboard layout: three rows of keys with a blue mic key, or one big mic button.
+private struct KeyboardSketch: View {
+    let layout: KeyboardLayout
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(0.14))
+            if layout == .full {
+                VStack(spacing: 3) {
+                    ForEach([10, 9, 7], id: \.self) { n in
+                        HStack(spacing: 2) {
+                            ForEach(0..<n, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 1.5).fill(Color.primary.opacity(0.35)).frame(width: 5, height: 8)
+                            }
+                        }
+                    }
+                    HStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color.primary.opacity(0.35)).frame(width: 9, height: 8)
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color.mic).frame(width: 9, height: 8)
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color.primary.opacity(0.35)).frame(width: 30, height: 8)
+                        RoundedRectangle(cornerRadius: 1.5).fill(Color.primary.opacity(0.35)).frame(width: 12, height: 8)
+                    }
+                }
+            } else {
+                Circle().fill(Color.mic).frame(width: 34, height: 34)
+                    .overlay { Image(systemName: "mic.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white) }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private extension Color {
+    static let mic = Color(uiColor: .systemBlue)
 }

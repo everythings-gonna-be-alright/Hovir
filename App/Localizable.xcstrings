@@ -1,7 +1,30 @@
 {
   "sourceLanguage": "en",
-  "version": "1.0",
   "strings": {
+    "–": {},
+    "·": {},
+    "%@ · tap to use the app": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · торкніться, щоб відкрити програму"
+          }
+        }
+      }
+    },
+    "%@ phrases": {},
+    "%@%% of %@ MB · keep Hovir open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@%% of %2$@ MB · keep Hovir open"
+          }
+        }
+      }
+    },
     "%1$@%% of %2$@ MB · keep Hovir open": {
       "extractionState": "manual",
       "localizations": {
@@ -35,13 +58,55 @@
         }
       }
     },
-    "%@ · tap to use the app": {
+    "%lld phrases": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld phrase"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld phrases"
+                }
+              }
+            }
+          }
+        },
         "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · торкніться, щоб відкрити програму"
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фрази"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фраз"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фраза"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фрази"
+                }
+              }
+            }
           }
         }
       }
@@ -255,6 +320,17 @@
         }
       }
     },
+    "continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити"
+          }
+        }
+      }
+    },
     "Continue": {
       "extractionState": "manual",
       "localizations": {
@@ -262,6 +338,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продовжити"
+          }
+        }
+      }
+    },
+    "Conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмова"
           }
         }
       }
@@ -332,6 +419,17 @@
         }
       }
     },
+    "Delete all dictations?": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити всі диктування?"
+          }
+        }
+      }
+    },
     "Delete Natural Voice": {
       "extractionState": "manual",
       "localizations": {
@@ -343,13 +441,24 @@
         }
       }
     },
-    "Delete all dictations?": {
+    "Delete this conversation?": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видалити всі диктування?"
+            "value": "Видалити цю розмову?"
+          }
+        }
+      }
+    },
+    "Delete this dictation?": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити це диктування?"
           }
         }
       }
@@ -376,13 +485,13 @@
         }
       }
     },
-    "Download the language in the translate menu.": {
+    "done": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Завантажте мову в меню перекладу."
+            "value": "Готово"
           }
         }
       }
@@ -405,6 +514,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завантажити · %lld МБ"
+          }
+        }
+      }
+    },
+    "Download the language in the translate menu.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажте мову в меню перекладу."
           }
         }
       }
@@ -519,6 +639,17 @@
         }
       }
     },
+    "go": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти"
+          }
+        }
+      }
+    },
     "History": {
       "extractionState": "manual",
       "localizations": {
@@ -541,6 +672,17 @@
         }
       }
     },
+    "Hovir › Allow Full Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hovir › Дозволити повний доступ"
+          }
+        }
+      }
+    },
     "Hovir %@ · speech recognition by tinyasr · voice by Supertonic": {
       "extractionState": "manual",
       "localizations": {
@@ -548,17 +690,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hovir %@ · розпізнавання мовлення — tinyasr · голос — Supertonic"
-          }
-        }
-      }
-    },
-    "Hovir Keyboard": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Клавіатура Hovir"
           }
         }
       }
@@ -574,6 +705,17 @@
         }
       }
     },
+    "Hovir Keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавіатура Hovir"
+          }
+        }
+      }
+    },
     "Hovir listens only while you dictate. Audio is turned into text on this iPhone and then discarded.": {
       "extractionState": "manual",
       "localizations": {
@@ -581,17 +723,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hovir слухає лише під час диктування. Аудіо перетворюється на текст на цьому iPhone і одразу видаляється."
-          }
-        }
-      }
-    },
-    "Hovir › Allow Full Access": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hovir › Дозволити повний доступ"
           }
         }
       }
@@ -618,6 +749,17 @@
         }
       }
     },
+    "join": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приєднатися"
+          }
+        }
+      }
+    },
     "Keep History": {
       "extractionState": "manual",
       "localizations": {
@@ -625,6 +767,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зберігати історію"
+          }
+        }
+      }
+    },
+    "Key Haptics": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відгук клавіш"
           }
         }
       }
@@ -816,6 +969,17 @@
         }
       }
     },
+    "More": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Більше"
+          }
+        }
+      }
+    },
     "Natural Voice": {
       "extractionState": "manual",
       "localizations": {
@@ -856,6 +1020,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Потрібна iOS 26 або новіша."
+          }
+        }
+      }
+    },
+    "next": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі"
           }
         }
       }
@@ -1080,6 +1255,28 @@
         }
       }
     },
+    "return": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввід"
+          }
+        }
+      }
+    },
+    "route": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут"
+          }
+        }
+      }
+    },
     "Runs the natural voice model, by Microsoft.": {
       "extractionState": "manual",
       "localizations": {
@@ -1102,6 +1299,17 @@
         }
       }
     },
+    "search": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошук"
+          }
+        }
+      }
+    },
     "Search dictations": {
       "extractionState": "manual",
       "localizations": {
@@ -1109,6 +1317,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пошук диктувань"
+          }
+        }
+      }
+    },
+    "send": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати"
           }
         }
       }
@@ -1201,13 +1420,13 @@
         }
       }
     },
-    "Speak Translation": {
+    "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Озвучити переклад"
+            "value": "Говоріть будь-якою з двох мов: кожну фразу перекладено одразу. Щоб вилучити фразу, проведіть її вліво й торкніться «Вилучити»."
           }
         }
       }
@@ -1219,6 +1438,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Говоріть замість того, щоб друкувати, у будь-якій програмі. Розпізнавання працює повністю на вашому iPhone: без облікового запису, без інтернету, ніщо не залишає пристрій."
+          }
+        }
+      }
+    },
+    "Speak Translation": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Озвучити переклад"
           }
         }
       }
@@ -1267,17 +1497,6 @@
         }
       }
     },
-    "Start Hovir": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Увімкнути Hovir"
-          }
-        }
-      }
-    },
     "Start dictation": {
       "extractionState": "manual",
       "localizations": {
@@ -1285,6 +1504,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Почати диктування"
+          }
+        }
+      }
+    },
+    "Start Hovir": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути Hovir"
           }
         }
       }
@@ -1300,17 +1530,6 @@
         }
       }
     },
-    "Stop Hovir": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вимкнути Hovir"
-          }
-        }
-      }
-    },
     "Stop dictation": {
       "extractionState": "manual",
       "localizations": {
@@ -1318,6 +1537,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зупинити диктування"
+          }
+        }
+      }
+    },
+    "Stop Hovir": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкнути Hovir"
           }
         }
       }
@@ -1340,6 +1570,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Підтримати Hovir"
+          }
+        }
+      }
+    },
+    "Switch to English": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемкнути на англійську"
+          }
+        }
+      }
+    },
+    "Switch to Ukrainian": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемкнути на українську"
           }
         }
       }
@@ -1406,6 +1658,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Дякуємо за підтримку Hovir!"
+          }
+        }
+      }
+    },
+    "This app's source code. Free software: you may study, change and share it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вихідний код цієї програми. Вільне ПЗ: ви можете вивчати, змінювати й поширювати його."
           }
         }
       }
@@ -1487,17 +1750,6 @@
         }
       }
     },
-    "Translation needs iOS 26 or later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для перекладу потрібна iOS 26 або новіша."
-          }
-        }
-      }
-    },
     "Translation → %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1505,6 +1757,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переклад → %@"
+          }
+        }
+      }
+    },
+    "Translation needs iOS 26 or later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для перекладу потрібна iOS 26 або новіша."
           }
         }
       }
@@ -1608,6 +1871,17 @@
         }
       }
     },
+    "Voice activity detection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виявлення мовлення."
+          }
+        }
+      }
+    },
     "Voice Only": {
       "extractionState": "manual",
       "localizations": {
@@ -1626,17 +1900,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "«Лише голос» показує одну велику кнопку: торкніться й говоріть. «Повна клавіатура» — звичайна клавіатура з клавішею мікрофона. Клавіатура друкує сказане без перекладу. Усе працює на цьому iPhone. Без облікового запису, без інтернету, аудіо не зберігається."
-          }
-        }
-      }
-    },
-    "Voice activity detection.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виявлення мовлення."
           }
         }
       }
@@ -1674,18 +1937,469 @@
         }
       }
     },
-    "continue": {
+    "Mic Key Color": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Продовжити"
+            "value": "Колір клавіші мікрофона"
           }
         }
       }
     },
-    "done": {
+    "Blue": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синій"
+          }
+        }
+      }
+    },
+    "Grey": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сірий"
+          }
+        }
+      }
+    },
+    "Voice Note": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голосова нотатка"
+          }
+        }
+      }
+    },
+    "Voice Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нотатки"
+          }
+        }
+      }
+    },
+    "Translations": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переклади"
+          }
+        }
+      }
+    },
+    "All": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі"
+          }
+        }
+      }
+    },
+    "Show": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати"
+          }
+        }
+      }
+    },
+    "No Voice Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще немає нотаток"
+          }
+        }
+      }
+    },
+    "No Conversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще немає розмов"
+          }
+        }
+      }
+    },
+    "What you dictate in Hovir shows up here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут зʼявляється те, що ви диктуєте в Hovir."
+          }
+        }
+      }
+    },
+    "What you dictate with the Hovir keyboard in other apps shows up here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут зʼявляється те, що ви диктуєте клавіатурою Hovir в інших програмах."
+          }
+        }
+      }
+    },
+    "Turn on translation in Dictate to have a conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкніть переклад у «Диктувати», щоб почати розмову."
+          }
+        }
+      }
+    },
+    "Yday": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вчора"
+          }
+        }
+      }
+    },
+    "Input History": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Історія введення"
+          }
+        }
+      }
+    },
+    "No Input History": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Історія введення порожня"
+          }
+        }
+      }
+    },
+    "Speak. Hovir types.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говоріть. Hovir друкує."
+          }
+        }
+      }
+    },
+    "Dictation and translation that run entirely on your iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктування й переклад, що повністю працюють на вашому iPhone."
+          }
+        }
+      }
+    },
+    "Private": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приватно"
+          }
+        }
+      }
+    },
+    "Your voice never leaves the phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш голос ніколи не залишає телефон."
+          }
+        }
+      }
+    },
+    "Fast": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Швидко"
+          }
+        }
+      }
+    },
+    "Words appear as you speak.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова зʼявляються, поки ви говорите."
+          }
+        }
+      }
+    },
+    "Two languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дві мови"
+          }
+        }
+      }
+    },
+    "Ukrainian and English, with live translation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Українська та англійська, з живим перекладом."
+          }
+        }
+      }
+    },
+    "Pick your keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оберіть клавіатуру"
+          }
+        }
+      }
+    },
+    "You can switch anytime in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити можна будь-коли в Параметрах."
+          }
+        }
+      }
+    },
+    "Type and dictate. A complete keyboard with a mic key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друкуйте й диктуйте. Повна клавіатура з клавішею мікрофона."
+          }
+        }
+      }
+    },
+    "One big button. Tap and talk.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одна велика кнопка. Торкніться й говоріть."
+          }
+        }
+      }
+    },
+    "Recommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рекомендовано"
+          }
+        }
+      }
+    },
+    "Allow the microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозвольте мікрофон"
+          }
+        }
+      }
+    },
+    "Hovir listens only while you dictate. Audio becomes text on this iPhone and is discarded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hovir слухає лише під час диктування. Аудіо стає текстом на цьому iPhone і видаляється."
+          }
+        }
+      }
+    },
+    "You're set": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усе готово"
+          }
+        }
+      }
+    },
+    "Add the Hovir keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додайте клавіатуру Hovir"
+          }
+        }
+      }
+    },
+    "Tap 🌐 in any text field to switch to Hovir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкніться 🌐 у будь-якому текстовому полі, щоб перейти на Hovir."
+          }
+        }
+      }
+    },
+    "Full Access lets the keyboard use the microphone. Nothing is sent anywhere.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний доступ дозволяє клавіатурі користуватися мікрофоном. Нічого нікуди не надсилається."
+          }
+        }
+      }
+    },
+    "Keyboards": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавіатури"
+          }
+        }
+      }
+    },
+    "Open Keyboards › Add New Keyboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрийте Клавіатури › Додати нову клавіатуру."
+          }
+        }
+      }
+    },
+    "Choose Hovir from the list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть Hovir у списку."
+          }
+        }
+      }
+    },
+    "Full Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний доступ"
+          }
+        }
+      }
+    },
+    "Tap Hovir and allow Full Access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкніться Hovir і дозвольте повний доступ."
+          }
+        }
+      }
+    },
+    "Switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемикання"
+          }
+        }
+      }
+    },
+    "Hold 🌐 in any text field and pick Hovir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуйте 🌐 у будь-якому текстовому полі й виберіть Hovir."
+          }
+        }
+      }
+    },
+    "Ready": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
@@ -1696,201 +2410,303 @@
         }
       }
     },
-    "go": {
+    "Add the keyboard to dictate in any app.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перейти"
+            "value": "Додайте клавіатуру, щоб диктувати в будь-якій програмі."
           }
         }
       }
     },
-    "join": {
+    "Natural voice": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приєднатися"
+            "value": "Природний голос"
           }
         }
       }
     },
-    "next": {
+    "Privacy Policy": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Далі"
+            "value": "Політика конфіденційності"
           }
         }
       }
     },
-    "return": {
+    "Source Code": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ввід"
+            "value": "Вихідний код"
           }
         }
       }
     },
-    "route": {
+    "Automatic recognizes Ukrainian and English. Choosing one is a little more accurate.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Маршрут"
+            "value": "«Автоматично» розпізнає українську та англійську. Вибір однієї мови трохи точніший."
           }
         }
       }
     },
-    "search": {
+    "Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. Nothing leaves your iPhone.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пошук"
+            "value": "Мовна модель Apple на пристрої виправляє неправильно почуті слова, орфографію та пунктуацію в кожній фразі. Ніщо не залишає ваш iPhone."
           }
         }
       }
     },
-    "send": {
+    "Reads each translation aloud when you stop speaking.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Надіслати"
+            "value": "Читає кожен переклад уголос, коли ви замовкаєте."
           }
         }
       }
     },
-    "Conversation": {
+    "Supertonic 3 by Supertone, running on this iPhone's GPU. The keyboard uses Apple's voices.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Розмова"
+            "value": "Supertonic 3 від Supertone працює на GPU цього iPhone. Клавіатура використовує голоси Apple."
           }
         }
       }
     },
-    "%lld phrases": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld phrase"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld phrases"
-                }
-              }
-            }
-          }
-        },
-        "uk": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld фраза"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld фрази"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld фраз"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld фрази"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it.": {
+    "A more natural voice, downloaded once (Supertonic 3 by Supertone, OpenRAIL-M). Without it, Apple's voices are used; better ones are in iOS Settings › Accessibility › Spoken Content › Voices.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Говоріть будь-якою з двох мов: кожну фразу перекладено одразу. Щоб вилучити фразу, проведіть її вліво й торкніться «Вилучити»."
+            "value": "Природніший голос, завантажується один раз (Supertonic 3 від Supertone, OpenRAIL-M). Без нього використовуються голоси Apple; кращі — в Параметри iOS › Доступність › Озвучений вміст › Голоси."
           }
         }
       }
     },
-    "Delete this dictation?": {
+    "Layout": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видалити це диктування?"
+            "value": "Розкладка"
           }
         }
       }
     },
-    "Delete this conversation?": {
+    "A complete keyboard with a mic key. Swipe the space bar to switch language, hold it to move the cursor.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видалити цю розмову?"
+            "value": "Повна клавіатура з клавішею мікрофона. Проведіть пробілом, щоб змінити мову; утримуйте, щоб рухати курсор."
           }
         }
       }
     },
-    "More": {
+    "One big button: tap and speak.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Більше"
+            "value": "Одна велика кнопка: торкніться й говоріть."
           }
         }
       }
     },
-    "This app's source code. Free software: you may study, change and share it.": {
+    "The keyboard types what you say, without translating. Everything runs on this iPhone.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вихідний код цієї програми. Вільне ПЗ: ви можете вивчати, змінювати й поширювати його."
+            "value": "Клавіатура друкує сказане, без перекладу. Усе працює на цьому iPhone."
+          }
+        }
+      }
+    },
+    "Input History keeps what you dictate with the keyboard in other apps. History stays on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Історія введення» зберігає те, що ви диктуєте клавіатурою в інших програмах. Історія залишається на цьому iPhone."
+          }
+        }
+      }
+    },
+    "Nothing you dictate is saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нічого з продиктованого не зберігається."
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистити історію"
+          }
+        }
+      }
+    },
+    "Action Button": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопка дії"
+          }
+        }
+      }
+    },
+    "Dictate with Hovir": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктувати з Hovir"
+          }
+        }
+      }
+    },
+    "Turn on Live Activities for Hovir (Settings › Hovir) to dictate with the Action Button.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкніть Live Activities для Hovir (Параметри › Hovir), щоб диктувати кнопкою дії."
+          }
+        }
+      }
+    },
+    "Press to dictate, press again to stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть, щоб диктувати, ще раз — щоб зупинити"
+          }
+        }
+      }
+    },
+    "Press to start dictating, press again to stop. With the Hovir keyboard open the text is typed in; otherwise it's copied, ready to paste.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть, щоб почати диктування, ще раз — щоб зупинити. Якщо відкрита клавіатура Hovir, текст друкується; інакше він копіюється, готовий до вставлення."
+          }
+        }
+      }
+    },
+    "In Shortcuts, tap + and add the action Dictate with Hovir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «Швидких командах» торкніться + і додайте дію «Диктувати з Hovir»."
+          }
+        }
+      }
+    },
+    "Add the action Copy to Clipboard under it, and name the shortcut Hovir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додайте під нею дію «Скопіювати в буфер обміну» й назвіть команду Hovir."
+          }
+        }
+      }
+    },
+    "In iOS Settings › Action Button, swipe to Shortcut and choose Hovir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У Параметрах iOS › Кнопка дії перейдіть до «Швидка команда» й виберіть Hovir."
+          }
+        }
+      }
+    },
+    "Open Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити «Швидкі команди»"
+          }
+        }
+      }
+    },
+    "The Copy to Clipboard step is what lets you paste the text: iOS doesn't let apps in the background use the clipboard. The Action Button is on iPhone 15 Pro and later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Саме крок «Скопіювати в буфер обміну» дає змогу вставити текст: iOS не дозволяє програмам у фоні користуватися буфером обміну. Кнопка дії є на iPhone 15 Pro і новіших."
+          }
+        }
+      }
+    },
+    "Hovir listens in the background. With the Hovir keyboard open, your words are typed as you speak. Otherwise your shortcut copies the text when you stop: long-press the field and tap Paste.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hovir слухає у фоні. Якщо відкрита клавіатура Hovir, слова друкуються, поки ви говорите. Інакше ваша команда копіює текст, коли ви зупиняєтеся: утримуйте поле й торкніться «Вставити»."
           }
         }
       }
     }
-  }
+  },
+  "version": "1.0"
 }

@@ -37,19 +37,17 @@ struct LiveTranslation: ViewModifier {
     }
 }
 
-/// Small coloured capsule with a language's short name ("UA", "EN"); every language has its own colour.
+/// A language's short name ("UA", "EN") in its own colour. Plain coloured text, not a filled capsule: it sits
+/// on glass, and Liquid Glass keeps colour sparse and never stacks another surface on top.
 struct LanguageChip: View {
     let code: String
     var faded = false
 
     var body: some View {
         Text(Bridge.shortName(code))
-            .font(.caption2.weight(.bold))
+            .font(.caption.weight(.heavy))
             .monospaced()
-            .foregroundStyle(.white)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.language(code).opacity(faded ? 0.5 : 1), in: .capsule)
+            .foregroundStyle(Color.language(code).opacity(faded ? 0.5 : 1))
             .accessibilityLabel(Locale.current.localizedString(forLanguageCode: code) ?? code)
     }
 }
@@ -97,8 +95,8 @@ struct PhraseBubble: View {
         .textSelection(.enabled)
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)
-        .background(Color.language(phrase.lang).opacity(0.10), in: bubble)
-        .overlay { bubble.strokeBorder(Color.language(phrase.lang).opacity(0.22), lineWidth: 0.5) }
+        // Liquid Glass, faintly tinted with the speaker's language (no flat fill, no outline)
+        .glass(in: bubble, tint: Color.language(phrase.lang).opacity(0.12))
         .padding(trailingSide ? .leading : .trailing, Space.xxl)
         .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)
         .animation(.smooth(duration: 0.25), value: phrase)
@@ -187,6 +185,6 @@ struct TranslationCard: View {
                 .animation(.smooth(duration: 0.25), value: text)
         }
         .padding(Space.l)
-        .background(Color.brandSoft.opacity(0.6), in: .rect(cornerRadius: Radius.card))
+        .glass(in: .rect(cornerRadius: Radius.card), tint: Color.brand.opacity(0.10))
     }
 }

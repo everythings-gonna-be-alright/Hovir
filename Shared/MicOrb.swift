@@ -26,7 +26,8 @@ struct MicOrb: View {
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.variableColor.iterative, isActive: busy)
                     .frame(width: size, height: size)
-                    .glass(in: Circle(), tint: listening ? .live : .brand, interactive: true)
+                    // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
+                    .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
             }
         }
         .buttonStyle(.plain)

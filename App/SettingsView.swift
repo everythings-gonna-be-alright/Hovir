@@ -1,135 +1,28 @@
+import AppIntents
 import SwiftUI
 
 /// Language choices, shared with the keyboard's picker.
 let languageOptions = Bridge.languages
 
+/// Settings as iOS lays them out: the keyboard's setup first, then one row per area (each showing its current
+/// value and opening its own page), support, and about.
 struct SettingsView: View {
     @EnvironmentObject private var service: DictationService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("saveHistory") private var saveHistory = true
     @AppStorage("onboarded") private var onboarded = true
     @State private var keyboardReady = Bridge.keyboardReady
-    @State private var keyboardLayout = Bridge.keyboardLayout
-    @State private var autocorrect = Bridge.keyboardAutocorrect
-    @State private var micSound = Bridge.keyboardMicSound
-    @State private var speak = Bridge.speakTranslation
     @ObservedObject private var natural = NaturalVoice.shared
-    @ObservedObject private var proofreader = Proofreader.shared
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(selection: $service.langs) {
-                        ForEach(languageOptions, id: \.code) { Text($0.name).tag($0.code) }
-                    } label: {
-                        SettingsLabel("Language", symbol: "globe", color: .blue)
-                    }
-                    Toggle(isOn: Binding(get: { speak }, set: { speak = $0; Bridge.speakTranslation = $0 })) {
-                        SettingsLabel("Speak Translation", symbol: "speaker.wave.2", color: .pink)
-                    }
-                    Toggle(isOn: $saveHistory) {
-                        SettingsLabel("Keep History", symbol: "clock.arrow.circlepath", color: .gray)
-                    }
-                } footer: {
-                    Text("Automatic recognizes Ukrainian and English. Translations are read aloud with Apple's voices; better ones can be downloaded in Settings › Accessibility › Spoken Content › Voices.")
-                }
-
-                Section {
-                    Toggle(isOn: $proofreader.enabled) {
-                        SettingsLabel("Fix Mistakes", symbol: "wand.and.sparkles", color: .purple)
-                    }
-                } footer: {
-                    if proofreader.enabled, let why = proofreader.unavailableReason {
-                        Text(why).foregroundStyle(Color.live)
-                    } else {
-                        Text("Each finished phrase is checked by Apple's on-device language model, which fixes misheard words, spelling and punctuation before it is translated. Nothing leaves your iPhone.")
-                    }
-                }
-
-                Section {
-                    switch natural.status {
-                    case .notInstalled, .failed:
-                        Button { natural.download() } label: {
-                            LabeledContent {
-                                Text("Download · \(NaturalVoice.downloadMB) MB").foregroundStyle(Color.brand)
-                            } label: {
-                                SettingsLabel("Natural Voice", symbol: "waveform.and.person.filled", color: .orange)
-                            }
-                        }
-                        .tint(.primary)
-                        if case .failed(let why) = natural.status {
-                            Text(why).font(.footnote).foregroundStyle(Color.live)
-                        }
-                    case .downloading(let p):
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            SettingsLabel("Downloading Natural Voice…", symbol: "arrow.down.circle", color: .orange)
-                            ProgressView(value: p)
-                            Text("\(Int(p * 100))% of \(NaturalVoice.downloadMB) MB · keep Hovir open")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    case .installed:
-                        Toggle(isOn: $natural.enabled) {
-                            SettingsLabel("Natural Voice", symbol: "waveform.and.person.filled", color: .orange)
-                        }
-                        if natural.enabled {
-                            Picker(selection: $natural.voice) {
-                                ForEach(NaturalVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
-                            } label: {
-                                SettingsLabel("Voice", symbol: "person.wave.2", color: .teal)
-                            }
-                            Button {
-                                Speaker.shared.speak("Привіт! Я перекладаю те, що ви кажете.", lang: "uk")
-                            } label: {
-                                LabeledContent {
-                                    switch natural.engine {
-                                    case .loading(let p):
-                                        HStack(spacing: Space.s) {
-                                            ProgressView().controlSize(.small)
-                                            Text("Loading on GPU · \(Int(p * 100))%")
-                                        }
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                    case .failed:
-                                        Text("Apple voice").font(.footnote).foregroundStyle(.secondary)
-                                    default: EmptyView()
-                                    }
-                                } label: {
-                                    SettingsLabel("Preview", symbol: "play.fill", color: .green)
-                                }
-                            }
-                            .tint(.primary)
-                            if case .failed(let why) = natural.engine {
-                                Text("Natural voice couldn't start: \(why)")
-                                    .font(.footnote).foregroundStyle(Color.live)
-                            }
-                        }
-                        Button("Delete Natural Voice", role: .destructive) { natural.delete() }
-                    }
-                } header: {
-                    Text("Voice")
-                } footer: {
-                    Text(natural.status == .installed
-                         ? "Supertonic 3 by Supertone runs on this iPhone's GPU (Core ML). The keyboard uses Apple's voices."
-                         : "A more natural voice for translations, downloaded once (Supertonic 3 by Supertone, OpenRAIL-M). Without it, Apple's voices are used.")
-                }
-
-                Section {
-                    Picker(selection: Binding(get: { keyboardLayout }, set: { keyboardLayout = $0; Bridge.keyboardLayout = $0 })) {
-                        ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
-                    } label: {
-                        SettingsLabel("Keyboard Layout", symbol: "keyboard.badge.ellipsis", color: .indigo)
-                    }
-                    Toggle(isOn: Binding(get: { micSound }, set: { micSound = $0; Bridge.keyboardMicSound = $0 })) {
-                        SettingsLabel("Mic Sound", symbol: "speaker.wave.1", color: .orange)
-                    }
-                    if keyboardLayout == .full {
-                        Toggle(isOn: Binding(get: { autocorrect }, set: { autocorrect = $0; Bridge.keyboardAutocorrect = $0 })) {
-                            SettingsLabel("Autocorrect", symbol: "textformat.abc.dottedunderline", color: .red)
-                        }
-                    }
                     if keyboardReady {
                         LabeledContent {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand)
+                            Label("Ready", systemImage: "checkmark.circle.fill")
+                                .labelStyle(.titleAndIcon)
+                                .foregroundStyle(Color.brand)
                         } label: {
                             SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
                         }
@@ -144,7 +37,43 @@ struct SettingsView: View {
                         .tint(.primary)
                     }
                 } footer: {
-                    Text("Voice Only shows one big button to tap and speak; Full Keyboard is a regular keyboard with a mic key. The keyboard types what you say, without translating. Everything runs on this iPhone. No account, no internet, no audio stored.")
+                    if !keyboardReady {
+                        Text("Add the keyboard to dictate in any app.")
+                    }
+                }
+
+                Section {
+                    NavigationLink { DictationSettings() } label: {
+                        LabeledContent {
+                            Text((languageOptions.first { $0.code == service.langs }?.name ?? "Automatic").localized)
+                        } label: {
+                            SettingsLabel("Dictation", symbol: "mic.fill", color: .blue)
+                        }
+                    }
+                    NavigationLink { TranslationSettings() } label: {
+                        LabeledContent {
+                            Text(natural.status == .installed && natural.enabled ? "Natural voice".localized : "Apple voice".localized)
+                        } label: {
+                            SettingsLabel("Translation", symbol: "translate", color: .green)
+                        }
+                    }
+                    NavigationLink { KeyboardSettings() } label: {
+                        LabeledContent {
+                            Text(Bridge.keyboardLayout.name)
+                        } label: {
+                            SettingsLabel("Keyboard", symbol: "keyboard.badge.ellipsis", color: .indigo)
+                        }
+                    }
+                    NavigationLink { ActionButtonSettings() } label: {
+                        SettingsLabel("Action Button", symbol: "button.horizontal.top.press.fill", color: .orange)
+                    }
+                    NavigationLink { HistorySettings() } label: {
+                        LabeledContent {
+                            Text(saveHistory ? "On".localized : "Off".localized)
+                        } label: {
+                            SettingsLabel("History", symbol: "clock.arrow.circlepath", color: .gray)
+                        }
+                    }
                 }
 
                 TipJarSection()
@@ -155,15 +84,285 @@ struct SettingsView: View {
                     } label: {
                         SettingsLabel("Acknowledgements", symbol: "doc.text", color: .gray)
                     }
+                    Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md")!) {
+                        SettingsLabel("Privacy Policy", symbol: "hand.raised.fill", color: .blue)
+                    }
+                    .tint(.primary)
+                    Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir")!) {
+                        SettingsLabel("Source Code", symbol: "chevron.left.forwardslash.chevron.right", color: .black)
+                    }
+                    .tint(.primary)
+                } header: {
+                    Text("About")
                 } footer: {
                     Text("Hovir \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · speech recognition by tinyasr · voice by Supertonic")
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
+                        .padding(.top, Space.s)
                 }
             }
             .navigationTitle("Settings")
             .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
-            .onAppear { natural.preload() }
+            .onAppear { keyboardReady = Bridge.keyboardReady; natural.preload() }
+        }
+    }
+}
+
+// MARK: pages
+
+/// Dictation: the language it listens for, and fixing misheard words.
+private struct DictationSettings: View {
+    @EnvironmentObject private var service: DictationService
+    @ObservedObject private var proofreader = Proofreader.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: $service.langs) {
+                    ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
+                } label: {
+                    SettingsLabel("Language", symbol: "globe", color: .blue)
+                }
+            } footer: {
+                Text("Automatic recognizes Ukrainian and English. Choosing one is a little more accurate.")
+            }
+            Section {
+                Toggle(isOn: $proofreader.enabled) {
+                    SettingsLabel("Fix Mistakes", symbol: "wand.and.sparkles", color: .purple)
+                }
+            } footer: {
+                if proofreader.enabled, let why = proofreader.unavailableReason {
+                    Text(why).foregroundStyle(Color.live)
+                } else {
+                    Text("Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. Nothing leaves your iPhone.")
+                }
+            }
+        }
+        .navigationTitle("Dictation")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Translation: reading translations aloud, and the optional natural voice.
+private struct TranslationSettings: View {
+    @State private var speak = Bridge.speakTranslation
+    @ObservedObject private var natural = NaturalVoice.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(get: { speak }, set: { speak = $0; Bridge.speakTranslation = $0 })) {
+                    SettingsLabel("Speak Translation", symbol: "speaker.wave.2", color: .pink)
+                }
+            } footer: {
+                Text("Reads each translation aloud when you stop speaking.")
+            }
+
+            Section {
+                switch natural.status {
+                case .notInstalled, .failed:
+                    Button { natural.download() } label: {
+                        LabeledContent {
+                            Text("Download · \(NaturalVoice.downloadMB) MB").foregroundStyle(Color.brand)
+                        } label: {
+                            SettingsLabel("Natural Voice", symbol: "waveform.and.person.filled", color: .orange)
+                        }
+                    }
+                    .tint(.primary)
+                    if case .failed(let why) = natural.status {
+                        Text(why).font(.footnote).foregroundStyle(Color.live)
+                    }
+                case .downloading(let p):
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        SettingsLabel("Downloading Natural Voice…", symbol: "arrow.down.circle", color: .orange)
+                        ProgressView(value: p)
+                        Text("\(Int(p * 100))% of \(NaturalVoice.downloadMB) MB · keep Hovir open")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                case .installed:
+                    Toggle(isOn: $natural.enabled) {
+                        SettingsLabel("Natural Voice", symbol: "waveform.and.person.filled", color: .orange)
+                    }
+                    if natural.enabled {
+                        Picker(selection: $natural.voice) {
+                            ForEach(NaturalVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
+                        } label: {
+                            SettingsLabel("Voice", symbol: "person.wave.2", color: .teal)
+                        }
+                        Button {
+                            Speaker.shared.speak("Привіт! Я перекладаю те, що ви кажете.", lang: "uk")
+                        } label: {
+                            LabeledContent {
+                                switch natural.engine {
+                                case .loading(let p):
+                                    HStack(spacing: Space.s) {
+                                        ProgressView().controlSize(.small)
+                                        Text("Loading on GPU · \(Int(p * 100))%")
+                                    }
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                case .failed:
+                                    Text("Apple voice").font(.footnote).foregroundStyle(.secondary)
+                                default: EmptyView()
+                                }
+                            } label: {
+                                SettingsLabel("Preview", symbol: "play.fill", color: .green)
+                            }
+                        }
+                        .tint(.primary)
+                        if case .failed(let why) = natural.engine {
+                            Text("Natural voice couldn't start: \(why)")
+                                .font(.footnote).foregroundStyle(Color.live)
+                        }
+                    }
+                    Button("Delete Natural Voice", role: .destructive) { natural.delete() }
+                }
+            } header: {
+                Text("Voice")
+            } footer: {
+                Text(natural.status == .installed
+                     ? "Supertonic 3 by Supertone, running on this iPhone's GPU. The keyboard uses Apple's voices."
+                     : "A more natural voice, downloaded once (Supertonic 3 by Supertone, OpenRAIL-M). Without it, Apple's voices are used; better ones are in iOS Settings › Accessibility › Spoken Content › Voices.")
+            }
+        }
+        .navigationTitle("Translation")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { natural.preload() }
+    }
+}
+
+/// Keyboard: its layout and how the keys look, sound and feel.
+private struct KeyboardSettings: View {
+    @State private var layout = Bridge.keyboardLayout
+    @State private var autocorrect = Bridge.keyboardAutocorrect
+    @State private var micSound = Bridge.keyboardMicSound
+    @State private var keyHaptics = Bridge.keyboardHaptics
+    @State private var micGrey = Bridge.keyboardMicGrey
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
+                    ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
+                } label: {
+                    SettingsLabel("Layout", symbol: "keyboard.badge.ellipsis", color: .indigo)
+                }
+            } footer: {
+                Text(layout == .full ? "A complete keyboard with a mic key. Swipe the space bar to switch language, hold it to move the cursor."
+                                     : "One big button: tap and speak.")
+            }
+
+            Section {
+                Toggle(isOn: Binding(get: { micSound }, set: { micSound = $0; Bridge.keyboardMicSound = $0 })) {
+                    SettingsLabel("Mic Sound", symbol: "speaker.wave.1", color: .orange)
+                }
+                if layout == .full {
+                    Picker(selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
+                        Text("Blue").tag(false)
+                        Text("Grey").tag(true)
+                    } label: {
+                        SettingsLabel("Mic Key Color", symbol: "mic.fill", color: .blue)
+                    }
+                    Toggle(isOn: Binding(get: { keyHaptics }, set: { keyHaptics = $0; Bridge.keyboardHaptics = $0 })) {
+                        SettingsLabel("Key Haptics", symbol: "hand.tap", color: .pink)
+                    }
+                    Toggle(isOn: Binding(get: { autocorrect }, set: { autocorrect = $0; Bridge.keyboardAutocorrect = $0 })) {
+                        SettingsLabel("Autocorrect", symbol: "textformat.abc.dottedunderline", color: .red)
+                    }
+                }
+            } footer: {
+                Text("The keyboard types what you say, without translating. Everything runs on this iPhone.")
+            }
+        }
+        .navigationTitle("Keyboard")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The Action Button (or any shortcut): Hovir's Dictate action, and how to set it up. Apps can't assign the
+/// Action Button themselves; iOS lets the user pick the action in Settings.
+private struct ActionButtonSettings: View {
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    Label("Press to dictate, press again to stop", systemImage: "button.horizontal.top.press.fill")
+                        .font(.headline)
+                    Text("Hovir listens in the background. With the Hovir keyboard open, your words are typed as you speak. Otherwise your shortcut copies the text when you stop: long-press the field and tap Paste.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, Space.xs)
+            }
+
+            Section {
+                Step(number: 1, text: "In Shortcuts, tap + and add the action Dictate with Hovir.")
+                Step(number: 2, text: "Add the action Copy to Clipboard under it, and name the shortcut Hovir.")
+                Step(number: 3, text: "In iOS Settings › Action Button, swipe to Shortcut and choose Hovir.")
+                Button {
+                    if let url = URL(string: "shortcuts://create-shortcut") { UIApplication.shared.open(url) }
+                } label: {
+                    Label("Open Shortcuts", systemImage: "square.2.layers.3d")
+                }
+            } header: {
+                Text("Set Up")
+            } footer: {
+                Text("The Copy to Clipboard step is what lets you paste the text: iOS doesn't let apps in the background use the clipboard. The Action Button is on iPhone 15 Pro and later.")
+            }
+        }
+        .navigationTitle("Action Button")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private struct Step: View {
+        let number: Int
+        let text: String
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                Text("\(number)")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Color.brand, in: .circle)
+                Text(text.localized)
+            }
+        }
+    }
+}
+
+/// History: what's kept, and clearing it.
+private struct HistorySettings: View {
+    @EnvironmentObject private var history: HistoryStore
+    @AppStorage("saveHistory") private var saveHistory = true
+    @State private var keyboardHistory = Bridge.keyboardHistory
+    @State private var confirmClear = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $saveHistory) {
+                    SettingsLabel("Keep History", symbol: "clock.arrow.circlepath", color: .gray)
+                }
+                if saveHistory {
+                    Toggle(isOn: Binding(get: { keyboardHistory }, set: { keyboardHistory = $0; Bridge.keyboardHistory = $0 })) {
+                        SettingsLabel("Input History", symbol: "keyboard", color: .gray)
+                    }
+                }
+            } footer: {
+                Text(saveHistory ? "Input History keeps what you dictate with the keyboard in other apps. History stays on this iPhone."
+                                 : "Nothing you dictate is saved.")
+            }
+            if !history.items.isEmpty {
+                Section {
+                    Button("Clear History", role: .destructive) { confirmClear = true }
+                }
+            }
+        }
+        .navigationTitle("History")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Delete All", role: .destructive) { history.clear() }
+        } message: {
+            Text("This can't be undone.")
         }
     }
 }

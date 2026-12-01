@@ -1783,6 +1783,127 @@
           }
         }
       }
+    },
+    "Key Haptics": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відгук клавіш"
+          }
+        }
+      }
+    },
+    "Switch to English": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемкнути на англійську"
+          }
+        }
+      }
+    },
+    "Switch to Ukrainian": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемкнути на українську"
+          }
+        }
+      }
+    },
+    "Emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Емодзі"
+          }
+        }
+      }
+    },
+    "Smileys & People": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смайлики й люди"
+          }
+        }
+      }
+    },
+    "Frequently Used": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часто вживані"
+          }
+        }
+      }
+    },
+    "Flags": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прапори"
+          }
+        }
+      }
+    },
+    "Touch and hold for emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуйте для емодзі"
+          }
+        }
+      }
+    },
+    "Search Emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошук емодзі"
+          }
+        }
+      }
+    },
+    "No emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає емодзі"
+          }
+        }
+      }
+    },
+    "Cancel search": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати пошук"
+          }
+        }
+      }
     }
   }
 }

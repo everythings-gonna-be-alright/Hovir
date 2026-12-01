@@ -37,3 +37,25 @@ struct StopSessionIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+#if HOVIR_APP  // app only: iOS sometimes ran the widget extension's (empty) copy, and the press did nothing
+/// The Action Button dictation, like Wispr Flow's: press to start listening in the background, press again to stop.
+/// With the Hovir keyboard open in a field it types as you speak; otherwise the text is copied to the clipboard.
+/// Returns no value: an AudioRecordingIntent with a value result crashed in AppIntents (assertion at launch).
+/// Also a LiveActivityIntent: only that lets an app start a Live Activity from the background ("visibility"
+/// error otherwise), and recording from the background requires one.
+struct DictateIntent: AudioRecordingIntent, LiveActivityIntent {
+    static var title: LocalizedStringResource = "Dictate with Hovir"
+    static var description = IntentDescription(
+        "Press to start dictating, press again to stop. With the Hovir keyboard open the text is typed in; otherwise it's copied, ready to paste.")
+    static var openAppWhenRun = false
+
+    @MainActor
+    /// Returns the text on the stop press ("" on the start press), for the shortcut's Copy to Clipboard step:
+    /// iOS doesn't let a background app write the clipboard itself (tested: writes "NOT accepted").
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let text = try await DictationService.shared.dictateFromIntent()
+        return .result(value: text ?? "")
+    }
+}
+#endif

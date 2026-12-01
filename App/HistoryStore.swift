@@ -12,6 +12,14 @@ struct Dictation: Identifiable, Codable, Hashable {
     var session: UUID? = nil
     /// The utterance's phrases with their translations, for showing a conversation as bubbles.
     var phrases: [SavedPhrase]? = nil
+    /// Dictated in the app (a voice note) or through the keyboard; nil in entries saved before this existed.
+    var source: Source? = nil
+
+    enum Source: String, Codable { case app, keyboard }
+
+    /// What History shows it as.
+    enum Kind: CaseIterable { case voiceNote, keyboard, conversation }
+    var kind: Kind { session != nil ? .conversation : source == .keyboard ? .keyboard : .voiceNote }
 }
 
 /// One phrase of a saved conversation (same id as the on-screen Phrase, so removing it there removes it here).
@@ -50,9 +58,9 @@ final class HistoryStore: ObservableObject {
     }
 
     func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
-             session: UUID? = nil, phrases: [SavedPhrase]? = nil) {
+             session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil) {
         items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation,
-                               session: session, phrases: phrases))
+                               session: session, phrases: phrases, source: source))
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
         save()
@@ -61,9 +69,11 @@ final class HistoryStore: ObservableObject {
     /// Phrases the keyboard dictated on its own (see Bridge.queueHistory). Dropped when history is off.
     func importFromKeyboard() {
         let queued = Bridge.takeQueuedHistory()
-        guard !queued.isEmpty, UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true else { return }
+        guard !queued.isEmpty, UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true,
+              Bridge.keyboardHistory else { return }
         for q in queued {
-            items.append(Dictation(text: q.text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation))
+            items.append(Dictation(text: q.text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation,
+                                   source: .keyboard))
         }
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }

@@ -186,7 +186,7 @@ struct DictateView: View {
                 .animation(.smooth, value: listening)
 
             GlassGroup(spacing: Space.xl) {
-                HStack(alignment: .top, spacing: Space.l) {
+                HStack(alignment: .top, spacing: 0) {  // the three close together
                     ControlSlot(caption: languageCaption, tint: .secondary) {
                         languageButton
                     }
@@ -291,6 +291,8 @@ struct DictateView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // the wordmark instead of a plain "Hovir" title
+        ToolbarItem(placement: .principal) { Wordmark() }
         if hasText && !listening && showsToolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Clear") {
@@ -330,7 +332,7 @@ private struct ControlSlot<Content: View>: View {
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(width: OrbSize.app + Space.xl)
+                .frame(width: OrbSize.app + Space.m)
                 .contentTransition(.opacity)
                 .animation(.smooth, value: caption)
         }
@@ -350,12 +352,8 @@ struct CircleControl: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: CircleControl.size, height: CircleControl.size)
             .contentShape(.circle)
-            .glass(in: Circle(), tint: active ? Color.brand.opacity(0.22) : nil, interactive: true)
-            .overlay {
-                // a hairline so clear glass still reads as a button; brand-coloured when on
-                Circle().strokeBorder(active ? Color.brand.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: active ? 1 : 0.5)
-            }
-            .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
+            // pure interactive glass (it draws its own edge and depth: no hairline, no shadow); brand-tinted when on
+            .glass(in: Circle(), tint: active ? Color.brand.opacity(0.3) : nil, interactive: true)
             .animation(.smooth(duration: 0.25), value: active)
     }
 
@@ -403,5 +401,33 @@ extension View {
                 }
                 Button("Remove", systemImage: "trash", role: .destructive, action: remove)
             }
+    }
+}
+
+/// Hovir's wordmark, monochrome: a small sound wave (the app icon's bars) and "hovir" in heavy rounded type.
+struct Wordmark: View {
+    var size: CGFloat = 24
+
+    var body: some View {
+        HStack(spacing: size * 0.3) {
+            HStack(alignment: .center, spacing: size * 0.11) {
+                ForEach(Array([0.45, 0.9, 0.62, 0.32].enumerated()), id: \.offset) { i, h in
+                    Capsule()
+                        .fill(.primary)  // monochrome: the text colour (white in dark mode, black in light)
+                        .frame(width: size * 0.16, height: size * CGFloat(h))
+                }
+            }
+            .frame(height: size)
+            Text("hovir")
+                .font(.system(size: size, weight: .heavy, design: .rounded))
+                .tracking(-0.4)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .fixedSize()  // the bar's title slot would otherwise truncate it ("ho…")
+        }
+        .fixedSize()
+        .accessibilityElement()
+        .accessibilityLabel("Hovir")
+        .accessibilityAddTraits(.isHeader)
     }
 }

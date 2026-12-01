@@ -2,10 +2,11 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
-    @Namespace private var zoom
     @State private var query = ""
     @State private var confirmClear = false
     @State private var copied = false
+    /// which kind of entry to show (nil: all)
+    @State private var filter: Dictation.Kind?
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
@@ -13,6 +14,7 @@ struct HistoryView: View {
         var items: [Dictation]
         let isConversation: Bool
         var date: Date { items[0].date }
+        var kind: Dictation.Kind { isConversation ? .conversation : items[0].kind }
         func matches(_ q: String) -> Bool {
             items.contains { $0.text.localizedCaseInsensitiveContains(q) || ($0.translation?.localizedCaseInsensitiveContains(q) ?? false) }
         }
@@ -30,6 +32,7 @@ struct HistoryView: View {
                 out.append(Entry(id: d.id, items: [d], isConversation: false))
             }
         }
+        if let filter { out = out.filter { $0.kind == filter } }
         return query.isEmpty ? out : out.filter { $0.matches(query) }
     }
 
@@ -44,27 +47,25 @@ struct HistoryView: View {
         NavigationStack {
             List {
                 ForEach(days, id: \.day) { group in
-                    Section(Self.dayTitle(group.day)) {
+                    Section {
                         ForEach(group.entries) { entry in
                             if entry.isConversation {
                                 NavigationLink(value: Route.conversation(entry.id)) { ConversationRow(items: entry.items) }
-                                    .matchedTransitionSource(id: entry.id, in: zoom)
-                                    .swipeActions(edge: .trailing) {
-                                        Button("Delete", systemImage: "trash", role: .destructive) { history.deleteSession(entry.id) }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } }
                                     }
                                     .contextMenu {
                                         Button("Copy", systemImage: "doc.on.doc") {
                                             UIPasteboard.general.string = ConversationDetail.transcript(entry.items.reversed())
                                             copied.toggle()
                                         }
-                                        Button("Delete", systemImage: "trash", role: .destructive) { history.deleteSession(entry.id) }
+                                        Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } }
                                     }
                             } else {
                                 let item = entry.items[0]
                             NavigationLink(value: Route.dictation(item)) { HistoryRow(item: item) }
-                                .matchedTransitionSource(id: item.id, in: zoom)
-                                .swipeActions(edge: .trailing) {
-                                    Button("Delete", systemImage: "trash", role: .destructive) { history.delete(item) }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.delete(item) } }
                                 }
                                 .swipeActions(edge: .leading) {
                                     Button("Copy", systemImage: "doc.on.doc") { copy(item) }.tint(.brand)
@@ -72,23 +73,27 @@ struct HistoryView: View {
                                 .contextMenu {
                                     Button("Copy", systemImage: "doc.on.doc") { copy(item) }
                                     ShareLink(item: item.text)
-                                    Button("Delete", systemImage: "trash", role: .destructive) { history.delete(item) }
+                                    Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.delete(item) } }
                                 } preview: {
                                     Text(item.text).padding().frame(width: 320, alignment: .leading)
                                 }
                             }
                         }
+                    } header: {
+                        Text(Self.dayTitle(group.day))
                     }
+                    // the index down the right edge: tap or slide to jump through time (iOS 26)
+                    .dayIndexLabel(Self.indexTitle(group.day))
                 }
             }
+            .listRowSpacing(8)  // each entry its own card, with air between
+            .dayIndexVisible()
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .dictation(let item):
                     DictationDetail(item: item)
-                        .navigationTransition(.zoom(sourceID: item.id, in: zoom))
                 case .conversation(let id):
                     ConversationDetail(session: id)
-                        .navigationTransition(.zoom(sourceID: id, in: zoom))
                 }
             }
             .overlay {
@@ -98,19 +103,29 @@ struct HistoryView: View {
                     } description: {
                         Text("What you dictate shows up here. It never leaves this iPhone.")
                     }
-                } else if entries.isEmpty {
+                } else if entries.isEmpty && !query.isEmpty {
                     ContentUnavailableView.search(text: query)
+                } else if entries.isEmpty, let filter {
+                    ContentUnavailableView {
+                        Label(Self.emptyTitle(filter), systemImage: Self.icon(filter))
+                    } description: {
+                        Text(Self.emptyText(filter))
+                    }
                 }
             }
             .searchable(text: $query, prompt: "Search dictations")
             .navigationTitle("History")
             .toolbar {
                 if !history.items.isEmpty {
+                    // native glass buttons: the filter, and (apart from it) Clear All
+                    ToolbarItem(placement: .topBarTrailing) { filterMenu }
+                    if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Clear All", systemImage: "trash", role: .destructive) { confirmClear = true }
                     }
                 }
             }
+            .filterSubtitle(filter.map(Self.name))
             .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Delete All", role: .destructive) { history.clear() }
             } message: {
@@ -125,6 +140,65 @@ struct HistoryView: View {
         copied.toggle()
     }
 
+    // MARK: kinds
+
+    static func icon(_ k: Dictation.Kind) -> String {
+        switch k {
+        case .voiceNote: "mic.fill"
+        case .keyboard: "keyboard.fill"
+        case .conversation: "bubble.left.and.text.bubble.right.fill"
+        }
+    }
+
+    static func name(_ k: Dictation.Kind) -> String {
+        switch k {
+        case .voiceNote: "Voice Note".localized
+        case .keyboard: "Keyboard".localized
+        case .conversation: "Conversation".localized
+        }
+    }
+
+    private static func emptyTitle(_ k: Dictation.Kind) -> String {
+        switch k {
+        case .voiceNote: "No Voice Notes".localized
+        case .keyboard: "No Input History".localized
+        case .conversation: "No Conversations".localized
+        }
+    }
+
+    private static func emptyText(_ k: Dictation.Kind) -> String {
+        switch k {
+        case .voiceNote: "What you dictate in Hovir shows up here.".localized
+        case .keyboard: "What you dictate with the Hovir keyboard in other apps shows up here.".localized
+        case .conversation: "Turn on translation in Dictate to have a conversation.".localized
+        }
+    }
+
+    /// The filter, a native glass toolbar button with a menu: All · Voice Notes · Keyboard · Translations.
+    private var filterMenu: some View {
+        Menu {
+            Picker("Show", selection: $filter) {
+                Label("All", systemImage: "tray.full").tag(Dictation.Kind?.none)
+                Label("Voice Notes", systemImage: Self.icon(.voiceNote)).tag(Dictation.Kind?.some(.voiceNote))
+                Label("Keyboard", systemImage: Self.icon(.keyboard)).tag(Dictation.Kind?.some(.keyboard))
+                Label("Translations", systemImage: Self.icon(.conversation)).tag(Dictation.Kind?.some(.conversation))
+            }
+        } label: {
+            Label("Show", systemImage: filter == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
+    }
+
+    /// Short label for the right-edge index: "Today", "Yday", "28 Nov", "Mar 2025" for older years.
+    static func indexTitle(_ day: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(day) { return "Today".localized }
+        if cal.isDateInYesterday(day) { return "Yday".localized }
+        if cal.isDate(day, equalTo: Date(), toGranularity: .year) {
+            return day.formatted(.dateTime.day().month(.abbreviated))
+        }
+        return day.formatted(.dateTime.month(.abbreviated).year())
+    }
+
     static func dayTitle(_ day: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(day) { return "Today".localized }
@@ -137,29 +211,52 @@ private struct HistoryRow: View {
     let item: Dictation
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(item.text)
-                .font(.body)
-                .lineLimit(3)
-            if let t = item.translation {
-                Label(t, systemImage: "translate")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.brand)
+        HStack(alignment: .top, spacing: 12) {
+            KindBadge(kind: item.kind)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.text)
+                    .font(.body)
                     .lineLimit(2)
-            }
-            HStack(spacing: 6) {
-                Text(item.date, format: .dateTime.hour().minute())
-                if !item.lang.isEmpty {
-                    Text("·")
-                    Text(item.lang.uppercased()).fontWeight(.semibold)
+                if let t = item.translation {
+                    Text(t)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.brand)
+                        .lineLimit(1)
                 }
-                Text("·")
-                Text(Duration.seconds(item.duration), format: .units(allowed: [.minutes, .seconds], width: .narrow))
+                // one quiet line: when, which language, how long
+                HStack(spacing: 4) {
+                    Text(item.date, format: .dateTime.hour().minute())
+                    if !item.lang.isEmpty { Text("· \(item.lang.uppercased())") }
+                    Text("·")
+                    Text(Duration.seconds(item.duration), format: .units(allowed: [.minutes, .seconds], width: .narrow))
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(HistoryView.name(item.kind))
+    }
+}
+
+/// The entry's kind at a glance: a small tinted circle with its symbol.
+private struct KindBadge: View {
+    let kind: Dictation.Kind
+    private var tint: Color {
+        switch kind {
+        case .voiceNote: .gray
+        case .keyboard: .blue
+        case .conversation: Color.brand
+        }
+    }
+    var body: some View {
+        Image(systemName: HistoryView.icon(kind))
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 32, height: 32)
+            .background(tint.opacity(0.15), in: .circle)
+            .accessibilityHidden(true)
     }
 }
 
@@ -249,35 +346,29 @@ private struct ConversationRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                    .foregroundStyle(Color.brand)
-                Text("Conversation").font(.subheadline.weight(.semibold))
-                Spacer(minLength: 4)
-                ForEach(langs, id: \.self) { LanguageChip(code: $0) }
-            }
-            ForEach(phrases.prefix(3)) { p in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Circle().fill(Color.language(p.lang)).frame(width: 7, height: 7)
-                    Text(p.text).lineLimit(1)
+        HStack(alignment: .top, spacing: 12) {
+            KindBadge(kind: .conversation)
+            VStack(alignment: .leading, spacing: 4) {
+                // how it started, and the reply (each in its speaker's colour)
+                ForEach(phrases.prefix(2)) { p in
+                    Text(p.text)
+                        .font(.body)
+                        .foregroundStyle(p.id == phrases.first?.id ? Color.primary : Color.secondary)
+                        .lineLimit(1)
                 }
-                .font(.body)
-            }
-            HStack(spacing: 6) {
-                Text(items.last?.date ?? Date(), format: .dateTime.hour().minute())
-                if let first = items.last?.date, let last = items.first?.date,
-                   Calendar.current.dateComponents([.minute], from: first, to: last).minute ?? 0 > 0 {
-                    Text("–")
-                    Text(last, format: .dateTime.hour().minute())
+                HStack(spacing: 4) {
+                    Text(items.last?.date ?? Date(), format: .dateTime.hour().minute())
+                    Text("·")
+                    Text("\(phrases.count) phrases")
+                    Text("·")
+                    HStack(spacing: 3) { ForEach(langs, id: \.self) { LanguageChip(code: $0) } }
                 }
-                Text("·")
-                Text("\(phrases.count) phrases")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -346,5 +437,22 @@ struct ConversationDetail: View {
             Text("This can't be undone.")
         }
         .sensoryFeedback(.success, trigger: copied)
+    }
+}
+
+private extension View {
+    /// iOS 26: a label for this section in the list's right-edge index
+    @ViewBuilder func dayIndexLabel(_ text: String) -> some View {
+        if #available(iOS 26, *) { self.sectionIndexLabel(Text(text)) } else { self }
+    }
+
+    /// iOS 26: show the right-edge section index (fast scrolling through days)
+    @ViewBuilder func dayIndexVisible() -> some View {
+        if #available(iOS 26, *) { self.listSectionIndexVisibility(.visible) } else { self }
+    }
+
+    /// iOS 26: the active filter as the navigation subtitle ("Keyboard"); nothing before.
+    @ViewBuilder func filterSubtitle(_ text: String?) -> some View {
+        if #available(iOS 26, *), let text { self.navigationSubtitle(text) } else { self }
     }
 }

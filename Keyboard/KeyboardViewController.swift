@@ -66,11 +66,13 @@ final class KeyboardViewController: UIInputViewController {
         if hasFullAccess { Bridge.markKeyboardReady() }  // lets the app's onboarding finish by itself
         model.langs = Bridge.langs
         model.layout = Bridge.keyboardLayout
+        model.haptics = Bridge.keyboardHaptics
+        model.micGrey = Bridge.keyboardMicGrey
         // back in the same text field after a keyboard switch: iOS adds space above us (see switchBackPadding);
         // a switch from another keyboard in a new field is detected in viewDidLayoutSubviews
         currentDocument = Self.documentID(of: textDocumentProxy)  // fresh each appearance
         let sameField = currentDocument != nil && Self.lastDocument == currentDocument
-        model.topCompensation = sameField && model.layout == .full && !Self.isLandscape ? Self.switchBackPadding : 0
+        model.topCompensation = sameField && model.layout == .full && !Self.isLandscape ? Self.switchBackCompensation : 0
         firstInterimHeight = nil
         height.constant = wantedHeight()
         model.touch.isHidden = model.layout != .full  // the voice layout uses ordinary SwiftUI buttons
@@ -112,12 +114,18 @@ final class KeyboardViewController: UIInputViewController {
     /// Measured on device (iOS 26/27): after a switch away and back within one text field, iOS keeps this much
     /// of the other keyboard's area above ours, outside our window. Known iOS issue, no API to see or remove it.
     private static let switchBackPadding: CGFloat = 17
+    /// How much of that we take back by shrinking: all of it, so the keyboard is as tall after a switch back as
+    /// when first opened (the strip's mic gets smaller then to fit; see FullKeyboard.stripMic).
+    private static let switchBackCompensation: CGFloat = switchBackPadding
 
     /// Height to ask for: on returning to the same field after a keyboard switch, less by the padding iOS adds,
     /// so the keyboard looks the same as when it was shown first.
     private func wantedHeight() -> CGFloat {
-        Self.height(for: model.layout) - model.topCompensation
+        Self.height(for: model.layout) - model.topCompensation + model.extraHeight
     }
+
+    /// Re-applies the height (emoji search makes the keyboard taller while it's open).
+    func applyHeight() { height?.constant = wantedHeight() }
 
     override func updateViewConstraints() {
         super.updateViewConstraints()
@@ -129,6 +137,11 @@ final class KeyboardViewController: UIInputViewController {
     /// over from one. Taking over, iOS keeps the same extra space above us as after a switch back.
     private var firstInterimHeight: CGFloat?
     private static let freshKeyboardHeight: CGFloat = 216
+    /// the last height this keyboard settled at (kept across keyboard processes: iOS restarts them)
+    private static var lastSettledHeight: CGFloat {
+        get { CGFloat(UserDefaults.standard.double(forKey: "lastSettledHeight")) }
+        set { if abs(newValue - lastSettledHeight) > 0.5 { UserDefaults.standard.set(Double(newValue), forKey: "lastSettledHeight") } }
+    }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
@@ -146,14 +159,23 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let h = view.bounds.height
+        // Only while appearing: once we're at our own height (no interim from another keyboard), the check is
+        // done, so our later resizes (emoji page, search) aren't mistaken for one.
+        if firstInterimHeight == nil, h > 0, h < 500, abs(h - (height?.constant ?? 0)) <= 0.5 {
+            firstInterimHeight = h
+        }
         if firstInterimHeight == nil, h > 0, h < 500, abs(h - (height?.constant ?? 0)) > 0.5 {
             firstInterimHeight = h
-            if h != Self.freshKeyboardHeight, model.layout == .full, model.topCompensation == 0, !Self.isLandscape {
-                model.topCompensation = Self.switchBackPadding
+            // our own last height (e.g. closed on the emoji page) isn't another keyboard: iOS reuses it
+            let ours = abs(h - Self.lastSettledHeight) < 0.5
+            if h != Self.freshKeyboardHeight, !ours, model.layout == .full, model.topCompensation == 0, !Self.isLandscape {
+                model.topCompensation = Self.switchBackCompensation
                 height?.constant = wantedHeight()
                 KeyTouchSurface.debug("took over from another keyboard (interim \(h)): compensating")
             }
         }
+        // remember the height we settle at: iOS starts our next appearance from it
+        if h > 0, h < 500, abs(h - (height?.constant ?? 0)) < 0.5 { Self.lastSettledHeight = h }
         #if DEBUG
         KeyTouchSurface.debug("layout: view height \(view.bounds.height), wanted \(height?.constant ?? -1), safe area \(view.safeAreaInsets)")
         var chain: [String] = []
@@ -249,6 +271,10 @@ final class KeyboardModel: ObservableObject {
     @Published var layout: KeyboardLayout = .voice
     /// space iOS adds above the keyboard right now (after a switch back), taken off our own suggestion strip
     @Published var topCompensation: CGFloat = 0
+    /// extra height on top while emoji search is open (its search field and results row)
+    @Published var extraHeight: CGFloat = 0 {
+        didSet { if oldValue != extraHeight { controller?.applyHeight() } }
+    }
     /// KeyboardView.scale mirrored, so views re-render when it changes (rotation)
     @Published var scale: CGFloat = 1
     // the current in-keyboard utterance, for History (the app files it; see Bridge.queueHistory)
@@ -279,6 +305,8 @@ final class KeyboardModel: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
         web.onState = { [weak self] s in
             self?.webState = s
+            if case .failed = s { self?.micPending = false }
+            self?.settlePending()
             if case .failed(let why) = s { NSLog("Hovir web engine: %@", why) }
         }
         web.onPartial = { [weak self] w in self?.webPartial = w.joined(separator: " ") }
@@ -302,9 +330,9 @@ final class KeyboardModel: ObservableObject {
             guard let self else { return }
             webPartial = ""
             guard !webOriginal.isEmpty else { return }
-            Bridge.queueHistory(QueuedDictation(
+            if Bridge.keyboardHistory { Bridge.queueHistory(QueuedDictation(
                 text: webOriginal, translation: nil, lang: webLang.isEmpty ? langs : webLang,
-                date: webStarted, duration: Date().timeIntervalSince(webStarted)))
+                date: webStarted, duration: Date().timeIntervalSince(webStarted))) }
             webOriginal = ""
         }
     }
@@ -322,7 +350,19 @@ final class KeyboardModel: ObservableObject {
         #endif
     }
 
-    var listening: Bool { webListening || (shared.alive && shared.state == "listening") }
+    var listening: Bool {
+        #if DEBUG
+        if previewListening { return true }
+        #endif
+        return webListening || (shared.alive && shared.state == "listening")
+    }
+
+    #if DEBUG
+    // Xcode previews (KeyboardPreviews.swift): states a preview can't reach by typing
+    var previewListening = false
+    var previewPage: String?
+    func setPreviewSuggestions(_ s: [Suggestion]) { suggestions = s }
+    #endif
     var finishing: Bool { shared.alive && shared.state == "finishing" }
 
     enum Phase { case noAccess, off, ready, listening, finishing }
@@ -342,6 +382,7 @@ final class KeyboardModel: ObservableObject {
     func refresh() {
         let s = Bridge.load()
         shared = s
+        settlePending()
         if s.utterance != utterance {
             utterance = s.utterance
             inserted = 0
@@ -355,14 +396,37 @@ final class KeyboardModel: ObservableObject {
         guard s.committed.count > inserted else { return }
         insert(String(s.committed.dropFirst(inserted)))
         inserted = s.committed.count
+        // tells the app this utterance went into a text field (the Action Button dictation then skips the clipboard)
+        if Bridge.keyboardTypedUtterance != s.utterance { Bridge.keyboardTypedUtterance = s.utterance }
     }
 
     /// iOS's begin_record / end_record tones (the ones system dictation plays).
     private static let beginRecordSound: SystemSoundID = 1113
     private static let endRecordSound: SystemSoundID = 1114
 
+    /// The mic was pressed to start and the engine isn't listening yet / pressed to stop and it still is: the
+    /// keys show the new state at once (the engine takes a moment), and catch up with the real one.
+    @Published var micPending = false
+    @Published var stopPending = false
+    /// what the mic key and space bar show: recording from the press on, until the press that stops it
+    var showsRecording: Bool { stopPending ? false : (listening || micPending) }
+
+    private func settlePending() {
+        if listening { micPending = false } else { stopPending = false }
+    }
+
     func micTapped() {
         guard hasFullAccess else { return }
+        // pressed again before the engine started: cancel
+        if micPending && !listening {
+            micPending = false
+            web.stop()
+            return
+        }
+        if listening {
+            stopPending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.stopPending = false }
+        }
         // the system's dictation tones: begin when recording starts, end when it stops
         if Bridge.keyboardMicSound {  // Settings › Mic Sound
             AudioServicesPlaySystemSound(listening ? Self.endRecordSound : Self.beginRecordSound)
@@ -380,6 +444,7 @@ final class KeyboardModel: ObservableObject {
             webPartial = ""
             webOriginal = ""
             webStarted = Date()
+            showPending()
             web.start(langs: dictationLang.isEmpty ? langs : dictationLang)
             return
         }
@@ -387,7 +452,17 @@ final class KeyboardModel: ObservableObject {
             controller?.openHostApp(listen: true)
             return
         }
+        if !listening { showPending() }
         Bridge.post(listening ? .stop : .start)
+    }
+
+    /// recording shown from the press; if the engine hasn't started in 3 s, back to how it really is
+    private func showPending() {
+        micPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, micPending, !listening else { return }
+            micPending = false
+        }
     }
 
     func setLangs(_ code: String) {
@@ -397,6 +472,60 @@ final class KeyboardModel: ObservableObject {
 
     func nextKeyboard() { controller?.advanceToNextInputMode() }
     func backspace() { controller?.textDocumentProxy.deleteBackward() }
+
+    /// Deletes the word before the cursor and the spaces after it (held delete, swipe left on delete).
+    func deleteWord() {
+        guard let proxy else { return }
+        let before = proxy.documentContextBeforeInput ?? ""
+        guard !before.isEmpty else { return proxy.deleteBackward() }
+        var n = 0
+        var chars = Array(before)
+        while let c = chars.last, c.isWhitespace { chars.removeLast(); n += 1 }
+        if let c = chars.last, !(c.isLetter || c.isNumber || c == "'" || c == "’") {
+            n += 1  // punctuation goes on its own
+        } else {
+            while let c = chars.last, c.isLetter || c.isNumber || c == "'" || c == "’" { chars.removeLast(); n += 1 }
+        }
+        lastCorrection = nil
+        for _ in 0..<max(1, n) { proxy.deleteBackward() }
+    }
+
+    /// Space-bar trackpad: moves the cursor by whole characters.
+    func moveCursor(_ by: Int) {
+        guard by != 0 else { return }
+        lastCorrection = nil
+        proxy?.adjustTextPosition(byCharacterOffset: by)
+    }
+
+    // MARK: haptics (Settings › Key Haptics; needs Full Access)
+
+    var haptics = false
+    /// Settings › Mic Key Color: grey instead of blue
+    @Published var micGrey = false
+    private let keyTap = UIImpactFeedbackGenerator(style: .light)
+    private let tick = UISelectionFeedbackGenerator()
+
+    func keyHaptic() {
+        guard haptics, hasFullAccess else { return }
+        keyTap.impactOccurred(intensity: 0.7)
+        keyTap.prepare()
+    }
+
+    private let micTap = UIImpactFeedbackGenerator(style: .medium)
+
+    /// The mic key, always (like a real button): a firm tap the moment the finger lands.
+    func micHaptic() {
+        guard hasFullAccess else { return }
+        micTap.impactOccurred(intensity: 0.85)
+        micTap.prepare()
+    }
+
+    /// Always on for the gestures (trackpad, swipes): they have no sound to confirm them.
+    func gestureHaptic() {
+        guard hasFullAccess else { return }
+        tick.selectionChanged()
+        tick.prepare()
+    }
 
     // MARK: typing (full layout)
 
@@ -645,6 +774,16 @@ final class KeyboardModel: ObservableObject {
         }
     }
 
+    /// Off while the field is empty if it asks for that (search fields usually do), as on the system keyboard.
+    var returnEnabled: Bool {
+        _ = contextTick  // re-read when the text changes
+        guard let proxy, proxy.enablesReturnKeyAutomatically == true else { return true }
+        return proxy.hasText
+    }
+
+    /// Search / go / send…: the system keyboard paints these blue while they can act.
+    var returnIsAction: Bool { returnLabel != "return" }
+
     // MARK: inserting dictation
 
     /// Words from the recognizer as one string: trimmed, single spaces.
@@ -685,6 +824,9 @@ final class KeyTouchSurface: UIView {
     var stripFrames: [AnyHashable: CGRect] = [:]
     var down: (AnyHashable) -> Void = { _ in }
     var up: (AnyHashable) -> Void = { _ in }
+    /// a finger on a key moved: how far from where it landed (space-bar trackpad, swipes on space and delete)
+    var moved: (AnyHashable, CGSize) -> Void = { _, _ in }
+    private var starts: [ObjectIdentifier: CGPoint] = [:]
     /// How plausible a key is right now (letters: does the word so far + it still lead to a word). 1 = no opinion.
     var prior: (AnyHashable) -> Double = { _ in 1 }
     /// true for keys that type a letter (only those learn compensation and compete on language)
@@ -868,6 +1010,7 @@ final class KeyTouchSurface: UIView {
             Self.debug("  \(k.base) at \(Int(raw.x)),\(Int(raw.y)) bias \(Int(b.x)),\(Int(b.y))")
             if isLetter(k) { learn(raw, k) } else if "\(k.base)" == "delete" { unlearnIfCorrection() }
             active[ObjectIdentifier(t)] = k
+            starts[ObjectIdentifier(t)] = raw
             let t0 = CACurrentMediaTime()
             down(k)
             let ms = (CACurrentMediaTime() - t0) * 1000
@@ -878,6 +1021,12 @@ final class KeyTouchSurface: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         // a second finger iOS doesn't deliver can show up as the event holding more touches than we track
         if let all = event?.allTouches, all.count > active.count { Self.debug("moved: event has \(all.count), tracking \(active.count)") }
+        for t in touches {
+            let id = ObjectIdentifier(t)
+            guard let k = active[id], let s = starts[id] else { continue }
+            let p = t.location(in: nil)
+            moved(k, CGSize(width: p.x - s.x, height: p.y - s.y))
+        }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -891,6 +1040,7 @@ final class KeyTouchSurface: UIView {
 
     private func finish(_ touches: Set<UITouch>) {
         for t in touches {
+            starts.removeValue(forKey: ObjectIdentifier(t))
             if let k = active.removeValue(forKey: ObjectIdentifier(t)) { up(k) }
         }
     }

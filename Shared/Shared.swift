@@ -51,10 +51,20 @@ enum Bridge {
 
     static var langs: String {
         get {
-            let v = (try? String(contentsOf: langsURL, encoding: .utf8)) ?? ""
-            return languages.contains { $0.code == v } ? v : ""  // a removed choice (ru) falls back to Auto
+            // never chosen: the iPhone's language when Hovir has it, else English (not Auto)
+            guard let v = try? String(contentsOf: langsURL, encoding: .utf8) else { return defaultLang }
+            return languages.contains { $0.code == v } ? v : defaultLang  // a removed choice (ru) too
         }
         set { try? newValue.write(to: langsURL, atomically: true, encoding: .utf8) }
+    }
+
+    /// The first language preferred on this iPhone that Hovir recognizes (Ukrainian or English), else English.
+    static var defaultLang: String {
+        for id in Locale.preferredLanguages {
+            let code = Locale(identifier: id).language.languageCode?.identifier ?? ""
+            if code == "uk" || code == "en" { return code }
+        }
+        return "en"
     }
 
     /// Offered choices: code, short label (keyboard), full name (app). The model also knows Russian;
@@ -194,7 +204,7 @@ extension Bridge {
 
     /// Chosen in the app's Settings, read by the keyboard each time it appears.
     static var keyboardLayout: KeyboardLayout {
-        get { KeyboardLayout(rawValue: (try? String(contentsOf: layoutURL, encoding: .utf8)) ?? "") ?? .voice }
+        get { KeyboardLayout(rawValue: (try? String(contentsOf: layoutURL, encoding: .utf8)) ?? "") ?? .full }  // the full keyboard unless chosen otherwise
         set { try? newValue.rawValue.write(to: layoutURL, atomically: true, encoding: .utf8) }
     }
 }
@@ -214,6 +224,50 @@ extension Bridge {
 
 extension Bridge {
     private static var micSoundOffURL: URL { dir.appendingPathComponent("mic-sound-off") }
+    private static var hapticsOnURL: URL { dir.appendingPathComponent("haptics-on") }
+
+    private static var typedURL: URL { dir.appendingPathComponent("keyboard-typed.txt") }
+
+    /// The app's utterance the Hovir keyboard last typed into a text field (written as it inserts the app's
+    /// dictation). The Action Button dictation copies its text only when the keyboard didn't type it.
+    static var keyboardTypedUtterance: Int {
+        get { Int((try? String(contentsOf: typedURL, encoding: .utf8)) ?? "") ?? -1 }
+        set { try? String(newValue).write(to: typedURL, atomically: true, encoding: .utf8) }
+    }
+
+    private static var keyboardHistoryOffURL: URL { dir.appendingPathComponent("keyboard-history-off") }
+
+    /// Whether what's dictated through the keyboard goes into History (Settings › Input History; on by
+    /// default). Off: the keyboard doesn't even queue it, and the app doesn't file it.
+    static var keyboardHistory: Bool {
+        get { !FileManager.default.fileExists(atPath: keyboardHistoryOffURL.path) }
+        set {
+            if newValue { try? FileManager.default.removeItem(at: keyboardHistoryOffURL) }
+            else { FileManager.default.createFile(atPath: keyboardHistoryOffURL.path, contents: Data()) }
+        }
+    }
+
+    private static var micGreyURL: URL { dir.appendingPathComponent("mic-grey") }
+
+    /// The full keyboard's mic key in grey (like the other keys) instead of blue (Settings › Mic Key Color).
+    static var keyboardMicGrey: Bool {
+        get { FileManager.default.fileExists(atPath: micGreyURL.path) }
+        set {
+            if newValue { FileManager.default.createFile(atPath: micGreyURL.path, contents: Data()) }
+            else { try? FileManager.default.removeItem(at: micGreyURL) }
+        }
+    }
+
+    /// A light tap felt on every key press of the full keyboard (off unless turned on in the app's Settings,
+    /// like the system keyboard's haptics).
+    static var keyboardHaptics: Bool {
+        get { FileManager.default.fileExists(atPath: hapticsOnURL.path) }
+        set {
+            if newValue { FileManager.default.createFile(atPath: hapticsOnURL.path, contents: Data()) }
+            else { try? FileManager.default.removeItem(at: hapticsOnURL) }
+        }
+    }
+
     private static var keyboardDictationLangURL: URL { dir.appendingPathComponent("keyboard-dictation-lang.txt") }
 
     /// The language the keyboard's mic dictates in: the full layout's UA/EN key ("uk" / "en"), written at each

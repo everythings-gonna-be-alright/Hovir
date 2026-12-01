@@ -47,14 +47,14 @@ private struct VoiceKeyboard: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 16) {
-                LiveWaveform(levels: model.levels, bars: 14, tint: .live)
+                LiveWaveform(levels: model.levels, bars: 14, tint: .mic)
                     .scaleEffect(x: -1)
                     .frame(width: 84, height: 26)
                     .opacity(model.listening ? 1 : 0)
                 MicOrb(listening: model.listening, busy: model.finishing, level: model.level, size: OrbSize.keyboard,
                        action: model.micTapped)
                     .disabled(!model.hasFullAccess)
-                LiveWaveform(levels: model.levels, bars: 14, tint: .live)
+                LiveWaveform(levels: model.levels, bars: 14, tint: .mic)
                     .frame(width: 84, height: 26)
                     .opacity(model.listening ? 1 : 0)
             }
@@ -106,9 +106,11 @@ private struct StatusLine: View {
 
 /// One key of the full keyboard.
 private enum Key: Hashable {
-    case char(String), shift, delete, page, symbols, lang, mic, space, ret, globe
+    case char(String), shift, delete, page, symbols, lang, mic, space, ret, globe, emoji
     /// a slot of the suggestion strip (0 left ... 2 right)
     case suggestion(Int)
+    /// emoji search (in the strip while searching): a result, and the ✕ that ends the search
+    case searchResult(Int), searchCancel
 }
 
 /// Apple-style typing keyboard (English or Ukrainian letters, numbers, symbols) plus a mic key.
@@ -135,6 +137,35 @@ private struct FullKeyboard: View {
     @State private var listeningSince: Date?
     /// keys whose long press has fired: their callout shows the alternate letter that was typed
     @State private var altFired: Set<Key> = []
+
+    /// The space bar's gesture: a tap types a space (on release), a quick sideways swipe switches the language,
+    /// holding it turns the keyboard into a trackpad that moves the cursor.
+    enum SpaceMode { case tap, swipe, trackpad, stopsDictation }
+    @State private var spaceMode: SpaceMode = .tap
+    @State private var spaceTimer: Timer?
+    @State private var spaceDX: CGFloat = 0
+    /// how far the trackpad has moved the cursor, in points of finger travel
+    @State private var cursorX: CGFloat = 0
+    private static let cursorStep: CGFloat = 9
+    /// delete: repeats so far (it speeds up to whole words), and whether a swipe left already deleted a word
+    @State private var deleteRepeats = 0
+    @State private var deleteSwiped = false
+    /// set when the mic key started dictation: holding it past `pushToTalk` stops on release
+    @State private var micDownAt: CFTimeInterval?
+    /// Emoji search: the letter keys type into `searchQuery` (shown in the strip with its results) instead of
+    /// the text field. A keyboard can't type into a text field of its own, so the search field is drawn.
+    @State private var emojiSearch = false
+    @State private var searchQuery = ""
+    @AppStorage("recentEmoji") private var recentEmojiRaw = ""
+    private var searchResults: [String] { Array(EmojiPage.search(searchQuery, recents: recentEmojiRaw).prefix(7)) }
+
+    /// the space bar's language labels while they slide: the outgoing one (nil when none) and the new one
+    @State private var labelLang: String?
+    @State private var outOffset: CGFloat = 0
+    @State private var outOpacity: Double = 1
+    @State private var langOffset: CGFloat = 0
+    @State private var langOpacity: Double = 1
+    private static let pushToTalk: CFTimeInterval = 0.5
 
     /// Hold a key for its alternate letter, as on Apple's Ukrainian keyboard.
     private static let alternates: [String: String] = ["і": "ї", "г": "ґ"]
@@ -192,13 +223,17 @@ private struct FullKeyboard: View {
                 VStack(spacing: Self.rowGap) {
                     if page == .emoji {
                         // hold 123: the emoji page in place of the keys
-                        EmojiPage(model: model) { page = .letters; refreshShift() }
-                            .frame(height: 4 * Self.keyHeight + 3 * Self.rowGap + Self.calloutSpace - model.topCompensation)
+                        EmojiPage(model: model, onABC: { page = .letters; refreshShift() },
+                                  onSearch: { startEmojiSearch() })
+                            // the whole keyboard (less the rows' 3 pt top padding): no empty band above the search field
+                            .frame(height: Self.height - 3 - model.topCompensation + model.extraHeight)
                     } else {
                     charRow(rows[0], keyW: keyW, gap: gap, top: true)
                         .zIndex(rowPressed(rows[0]) ? 1 : 0)
+                        .opacity(spaceMode == .trackpad ? 0.15 : 1)
                     charRow(rows[1], keyW: keyW, gap: gap)
                         .zIndex(rowPressed(rows[1]) ? 1 : 0)
+                        .opacity(spaceMode == .trackpad ? 0.15 : 1)
                     // Apple: English shift/delete are wider with a gap; Ukrainian's 9 letters leave them letter-wide
                     let narrowFn = page == .letters && rows[2].count >= 9
                     let fnW = narrowFn ? keyW : keyW * 1.36
@@ -227,6 +262,7 @@ private struct FullKeyboard: View {
                         }
                     }
                     .zIndex(rowPressed(rows[2]) ? 1 : 0)
+                    .opacity(spaceMode == .trackpad ? 0.15 : 1)
                     bottomRow(keyW: keyW, gap: gap)
                     }
                 }
@@ -237,12 +273,16 @@ private struct FullKeyboard: View {
             // touches come from the controller's UIKit surface (multi-touch outside SwiftUI): hand it the keys
             .background(alignment: .top) {
                 // behind the rows, so key callouts cover it (as on the system keyboard)
-                if page != .emoji { suggestionBar }
+                if page != .emoji { if emojiSearch { searchBar } else { suggestionBar } }
             }
             .onPreferenceChange(KeyFrames.self) { f in
                 var keys: [AnyHashable: CGRect] = [:], strip: [AnyHashable: CGRect] = [:]
                 for (k, r) in f {
-                    if case .suggestion = k { strip[AnyHashable(k)] = r } else { keys[AnyHashable(k)] = r }
+                    // the strip's suggestions: hit only exactly, never as the nearest key
+                    switch k {
+                    case .suggestion, .searchResult, .searchCancel: strip[AnyHashable(k)] = r
+                    default: keys[AnyHashable(k)] = r
+                    }
                 }
                 model.touch.frames = keys
                 model.touch.stripFrames = strip
@@ -251,16 +291,25 @@ private struct FullKeyboard: View {
         .onAppear {
             connectTouches()
             refreshShift()
+            // the height that goes with what's showing (a search left open last time doesn't keep it tall)
+            model.extraHeight = extraForPage
             #if DEBUG
             // App Group "debug-pressed" (e.g. "q,f"): show those keys held, for simulator screenshots
             if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup),
                let keys = try? String(contentsOf: dir.appendingPathComponent("debug-pressed"), encoding: .utf8) {
                 pressed = Set(keys.split(separator: ",").map { Key.char(String($0).trimmingCharacters(in: .whitespacesAndNewlines)) })
             }
+            // Xcode previews pick the page directly
+            if let p = model.previewPage {
+                page = p.hasPrefix("sym") ? .symbols : p.hasPrefix("num") ? .numbers : p.hasPrefix("emo") ? .emoji : .letters
+                model.touch.isHidden = page == .emoji
+            }
             // "debug-page": numbers|symbols, "debug-lang": uk|en
             if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
                 if let p = try? String(contentsOf: dir.appendingPathComponent("debug-page"), encoding: .utf8) {
                     page = p.hasPrefix("sym") ? .symbols : p.hasPrefix("num") ? .numbers : p.hasPrefix("emo") ? .emoji : .letters
+                    // "search:<query>": emoji search with that query
+                    if p.hasPrefix("search:") { startEmojiSearch(); searchQuery = String(p.dropFirst(7)) }
                 }
                 if let l = try? String(contentsOf: dir.appendingPathComponent("debug-lang"), encoding: .utf8) {
                     typingLang = l.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -269,8 +318,10 @@ private struct FullKeyboard: View {
             #endif
         }
         .onChange(of: model.contextTick) { connectTouches(); refreshShift() }  // also on reappearing
-        .onChange(of: model.listening, initial: true) { listeningSince = model.listening ? Date() : nil }
+        .onChange(of: model.showsRecording, initial: true) { listeningSince = model.showsRecording ? Date() : nil }
         .onChange(of: page) {
+            if page == .emoji { emojiSearch = false; searchQuery = "" }
+            model.extraHeight = extraForPage
             connectTouches()
             // the emoji grid scrolls: plain SwiftUI touches there, the key surface steps aside
             model.touch.isHidden = page == .emoji
@@ -278,6 +329,7 @@ private struct FullKeyboard: View {
         .onChange(of: shift) { connectTouches() }
         .onChange(of: capsLock) { connectTouches() }
         .onChange(of: typingLang) { connectTouches() }
+        .onChange(of: model.topCompensation) { model.extraHeight = extraForPage }
         .onChange(of: page) { pressed = [] }
     }
 
@@ -292,9 +344,135 @@ private struct FullKeyboard: View {
     /// Apple's suggestion bar (letters), measured on the phone: three equal slots across the full width, two
     /// dividers 23.7 pt long centred 24.7 pt below the keyboard's top edge, faint. The correction (what space
     /// will do) in the middle slot.
+    // MARK: emoji search
+
+    /// how much taller the keyboard is while searching (search field + results above the keys, like Apple's)
+    private static let searchExtra: CGFloat = 58  // field 40 + emoji row, ~8 pt gaps around it (like Apple's)
+    /// the emoji page is taller too: Apple's proportions (54 pt rows, a 40 pt search field)
+    private static let emojiExtra: CGFloat = searchExtra  // the same height as emoji search
+    /// Room above the search field. After a keyboard switch iOS keeps a band above us (topCompensation) that
+    /// already reads as that room; opened fresh there's none, so we add our own.
+    static func searchTopRoom(_ model: KeyboardModel) -> CGFloat { model.topCompensation > 0 ? 0 : 8 }
+    private var extraForPage: CGFloat {
+        page == .emoji ? Self.emojiExtra + Self.searchTopRoom(model)
+            : emojiSearch ? Self.searchExtra + Self.searchTopRoom(model) : 0
+    }
+
+    private func startEmojiSearch() {
+        searchQuery = ""
+        emojiSearch = true
+        model.extraHeight = Self.searchExtra + Self.searchTopRoom(model)
+        page = .letters
+        shift = false
+        capsLock = false
+    }
+
+    /// Ends the search: back to the emoji page (😀 / ✕), or to the letters ("done").
+    private func endEmojiSearch(toLetters: Bool = false) {
+        emojiSearch = false
+        searchQuery = ""
+        model.extraHeight = 0
+        page = toLetters ? .letters : .emoji
+        if toLetters { refreshShift() }
+    }
+
+    /// While searching, keys edit the query; returns false for keys that work as usual (shift, 123, mic, globe…).
+    private func handleSearchKey(_ k: Key) -> Bool {
+        switch k {
+        case .char(let c):
+            searchQuery += c.lowercased()
+        case .space:
+            if !searchQuery.isEmpty && !searchQuery.hasSuffix(" ") { searchQuery += " " }
+        case .delete:
+            model.click()
+            if !searchQuery.isEmpty { searchQuery.removeLast() }
+            repeatTimer?.invalidate()
+            repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { _ in
+                repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { _ in
+                    if !searchQuery.isEmpty { searchQuery.removeLast() }
+                }
+            }
+        case .ret:
+            model.click()
+            endEmojiSearch(toLetters: true)  // done: back to typing
+        case .searchCancel:
+            model.click()
+            searchQuery = ""
+        case .searchResult(let i):
+            let r = searchResults
+            guard i < r.count else { return true }
+            model.type(r[i])
+            var recent = recentEmojiRaw.split(separator: " ").map(String.init).filter { $0 != r[i] }
+            recent.insert(r[i], at: 0)
+            recentEmojiRaw = recent.prefix(32).joined(separator: " ")
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// Above the keys while searching, like Apple's: a full-width search field (ⓧ clears it), then a row of
+    /// large matches (recently used while it's empty). The keyboard is `searchExtra` taller meanwhile.
+    private var searchBar: some View {
+        let results = searchResults
+        return VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(.secondary)
+                // the text starts exactly where the emoji page's "Search Emoji" does; the caret touches it
+                if searchQuery.isEmpty {
+                    Text("Search Emoji").font(.system(size: 18)).foregroundStyle(.secondary)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(Color.mic).frame(width: 2, height: 22).offset(x: -3)  // caret, before it
+                        }
+                } else {
+                    HStack(spacing: 0) {
+                        Text(searchQuery.replacingOccurrences(of: " ", with: "\u{00A0}"))
+                            .font(.system(size: 18)).foregroundStyle(.primary).lineLimit(1).truncationMode(.head)
+                        // caret, touching the last letter (the font leaves ~1 pt after each glyph)
+                        Rectangle().fill(Color.mic).frame(width: 2, height: 22).offset(x: -0.5)
+                    }
+                }
+                Spacer(minLength: 0)
+                if !searchQuery.isEmpty {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40)
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: KeyFrames.self, value: [Key.searchCancel: g.frame(in: .global)])
+                        })
+                }
+            }
+            .padding(.leading, 12)
+            .frame(height: 40)
+            .background(Color.searchField, in: .capsule)
+            // the same size and place as the emoji page's field (its page sits inside the rows' 6 pt margins)
+            .padding(.horizontal, Self.sideMargin + 8)
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(i < results.count ? results[i] : "")
+                        .font(.system(size: 34))
+                        .frame(maxWidth: .infinity, maxHeight: 48)
+                        .scaleEffect(pressed.contains(.searchResult(i)) ? 1.2 : 1)
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: KeyFrames.self, value: [Key.searchResult(i): g.frame(in: .global)])
+                        })
+                }
+            }
+            .overlay {
+                if results.isEmpty { Text("No emoji").font(.system(size: 15)).foregroundStyle(.secondary) }
+            }
+            .frame(maxHeight: .infinity)  // centred in the room between the field and the keys
+        }
+        .padding(.top, 3 + 2 + Self.searchTopRoom(model))  // = the emoji page's field: rows' 3 pt + its 2 pt
+        .padding(.bottom, 4)
+        .frame(height: Self.calloutSpace + model.extraHeight - model.topCompensation, alignment: .top)
+    }
+
     private var suggestionBar: some View {
         let items = model.suggestions
         return HStack(spacing: 0) {
+            HStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { i in
                 let item = i < items.count ? items[i] : nil
                 ZStack {
@@ -319,6 +497,7 @@ private struct FullKeyboard: View {
                     if i < 2 { Rectangle().fill(Color.stripDivider).frame(width: 1, height: 23.7).offset(x: 0.5) }
                 }
             }
+            }
         }
         // centred 24.7 pt below the keyboard's top edge; when iOS adds space above us, that edge is higher
         .offset(y: 24.7 - 22 - model.topCompensation)
@@ -335,30 +514,85 @@ private struct FullKeyboard: View {
             key(.page, width: 43) {
                 Text(page == .letters ? "123" : typingLang == "uk" ? "АБВ" : "ABC").font(.system(size: 15))
             }
+            .accessibilityHint("Touch and hold for emoji")
             if model.needsGlobe {
                 key(.globe, width: 43) { Image(systemName: "globe") }
             }
-            key(.lang, width: 43) {
-                Text(typingLang == "uk" ? "UA" : "EN").font(.system(size: 14, weight: .semibold))
+            // the mic (emoji: hold 123). Here, not in the strip: iOS sometimes keeps a band above the keyboard
+            // that clips anything drawn near our top edge; the bottom row is never affected.
+            key(.mic, width: 43, fill: .clear) {
+                MicKeyFace(listening: model.showsRecording, finishing: model.finishing && !model.showsRecording, pressed: pressed.contains(.mic),
+                           level: CGFloat(model.levels.last ?? 0), grey: model.micGrey)
             }
-            key(.mic, width: 43, fill: model.listening ? .live : pressed.contains(.mic) ? .micPressed : .mic) {
-                Image(systemName: model.listening ? "stop.fill" : model.finishing ? "ellipsis" : "mic.fill")
-                    .foregroundStyle(Color.white)
-            }
-            key(.space, width: nil, function: false) {
-                if model.listening {
-                    RecordingBar(model: model, startedAt: listeningSince ?? Date())
-                } else {
-                    Text(typingLang == "uk" ? "пробіл" : "space").font(.system(size: 16)).foregroundStyle(.secondary)
+            key(.space, width: nil, function: false,
+                fill: model.showsRecording ? (model.micGrey ? Color.micGreyTint : Color.mic).opacity(0.16) : nil) {
+                ZStack {
+                    if emojiSearch {
+                        Color.clear  // searching: an empty space bar, as on Apple's
+                    } else if model.showsRecording {
+                        // recording and the language label cross-dissolve in place, through a blur
+                        RecordingBar(model: model, startedAt: listeningSince ?? Date())
+                            .transition(.blurReplace)
+                    } else {
+                        // the typing language, as on Apple's space bar; swipe it sideways to switch (it slides
+                        // out with the swipe and the new one slides in, either way); after recording it fades in
+                        ZStack {
+                            // the outgoing language, sliding away while the new one slides in
+                            if let out = labelLang {
+                                Text(out == "uk" ? "Українська" : "English")
+                                    .offset(x: outOffset)
+                                    .opacity(outOpacity)
+                            }
+                            Text(typingLang == "uk" ? "Українська" : "English")
+                                .offset(x: langOffset)
+                                .opacity(langOpacity)
+                        }
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                        // faint ‹ › at the sides: the space bar can be swiped to switch the language
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            HStack {
+                                Image(systemName: "chevron.compact.left")
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.compact.right")
+                            }
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 10)
+                            .accessibilityHidden(true)
+                        }
+                        .opacity(spaceMode == .trackpad ? 0 : 1)
+                        .transition(.blurReplace)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // everything stays inside the key: nothing slides over the keys beside it
+                .clipShape(RoundedRectangle(cornerRadius: Self.keyRadius, style: .continuous))
             }
-            key(.ret, width: 93) {
-                if model.returnLabel == "return" {
-                    Image(systemName: "return.left").font(.system(size: 20))
-                } else {
-                    Text(model.returnLabel).font(.system(size: 16))
+            .animation(.smooth(duration: 0.2), value: model.showsRecording)  // into and out of recording, from the press
+            .accessibilityAction(named: Text(typingLang == "uk" ? "Switch to English" : "Switch to Ukrainian")) { switchLanguage() }
+            // search: a magnifying glass; inactive (dimmed) while a field that asks for it is empty, blue when an
+            // action key (search, go, send…) can act, as on the system keyboard
+            let retOn = emojiSearch || model.returnEnabled
+            key(.ret, width: 93, fill: emojiSearch ? (pressed.contains(.ret) ? Color.micPressed : Color.mic)
+                    : model.returnIsAction && retOn
+                    ? (pressed.contains(.ret) ? Color.micPressed : Color.mic) : nil) {
+                Group {
+                    if emojiSearch {
+                        Image(systemName: "checkmark").font(.system(size: 20, weight: .medium))  // done searching
+                    } else if model.returnLabel == "return" {
+                        Image(systemName: "return.left").font(.system(size: 20))
+                    } else if model.returnLabel == "search" {
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
+                    } else {
+                        Text(model.returnLabel).font(.system(size: 16))
+                    }
                 }
+                .foregroundStyle(emojiSearch || (model.returnIsAction && retOn) ? Color.white : Color.primary)
+                .opacity(retOn ? 1 : 0.35)
             }
+            .animation(.easeOut(duration: 0.15), value: retOn)
         }
     }
 
@@ -450,7 +684,10 @@ private struct FullKeyboard: View {
         case .space: model.listening ? "Stop dictation" : "Space"
         case .ret: model.returnLabel
         case .globe: "Next keyboard"
+        case .emoji: "Emoji"
         case .suggestion(let i): i < model.suggestions.count ? model.suggestions[i].text : ""
+        case .searchResult(let i): i < searchResults.count ? searchResults[i] : ""
+        case .searchCancel: "Cancel search"
         }
     }
 
@@ -460,6 +697,7 @@ private struct FullKeyboard: View {
         model.typingLang = typingLang
         model.touch.down = { k in if let k = k.base as? Key { down(k) } }
         model.touch.up = { k in if let k = k.base as? Key { up(k) } }
+        model.touch.moved = { k, d in if let k = k.base as? Key { moved(k, d) } }
         model.touch.isLetter = { k in
             guard let key = k.base as? Key, case .char(let c) = key else { return false }
             return c.first?.isLetter == true
@@ -479,8 +717,10 @@ private struct FullKeyboard: View {
 
     /// A finger landed on k: act now (no waiting for the finger to lift, so rolled-over taps aren't lost).
     private func down(_ k: Key) {
+        model.keyHaptic()
         pressedAt[k] = CACurrentMediaTime()
         withTransaction(Self.instant) { _ = pressed.insert(k) }
+        if emojiSearch, handleSearchKey(k) { return }
         switch k {
         case .char(let c):
             model.type(c == "\"" || c == "'" ? c : display(c))  // quotes: the model picks “ ” ‘ ’ by context
@@ -500,21 +740,38 @@ private struct FullKeyboard: View {
                 page = .letters  // like iOS: an apostrophe goes back to letters
             }
             refreshShift()
-        case .space where model.listening:
+        case .space where model.showsRecording:
             // while dictating, the space bar shows the recording: tapping it stops, like the mic key
+            spaceMode = .stopsDictation
             model.micTapped()
         case .space:
-            model.space()
-            if page != .letters { page = .letters }  // like iOS: space after a number goes back to letters
-            refreshShift()
+            // what it does is decided by the finger: typed on release, swiped, or held for the trackpad
+            spaceMode = .tap
+            spaceDX = 0
+            cursorX = 0
+            spaceTimer?.invalidate()
+            spaceTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { _ in
+                guard pressed.contains(.space), spaceMode == .tap else { return }
+                withAnimation(.easeOut(duration: 0.15)) { spaceMode = .trackpad }
+                cursorX = spaceDX
+                model.gestureHaptic()
+            }
         case .delete:
             model.click()
             model.deleteKey()  // undoes an autocorrection, else deletes
             refreshShift()
             repeatTimer?.invalidate()
-            // 0.45 s before repeating, then ~12 deletes a second
+            deleteRepeats = 0
+            deleteSwiped = false
+            // 0.45 s before repeating, then ~12 deletes a second; after ~1 s of that, whole words (like iOS)
             repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { _ in
-                repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { _ in model.backspace() }
+                repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { t in
+                    deleteRepeats += 1
+                    if deleteRepeats < 12 { return model.backspace() }
+                    t.invalidate()
+                    model.deleteWord()
+                    repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in model.deleteWord() }
+                }
             }
         case .shift:
             model.click()
@@ -539,18 +796,83 @@ private struct FullKeyboard: View {
             page = page == .numbers ? .symbols : .numbers
         case .lang:
             model.click()
-            typingLang = typingLang == "uk" ? "en" : "uk"
-            page = .letters
+            switchLanguage()
         case .mic:
+            model.micHaptic()
+            // tap: start/stop. Started and held past pushToTalk: talk while held, stops on release
+            let wasOn = model.showsRecording || model.finishing
             model.micTapped()  // plays the begin/end dictation tone itself (no key click on top)
+            micDownAt = wasOn ? nil : CACurrentMediaTime()
         case .ret:
+            guard model.returnEnabled else { break }  // inactive while the field is empty
             model.newline()
             refreshShift()
         case .globe:
             model.nextKeyboard()
+        case .emoji:
+            model.click()
+            page = .emoji
         case .suggestion(let i):
             if i < model.suggestions.count { model.apply(model.suggestions[i]) }
+        case .searchResult, .searchCancel:
+            break  // only while searching (handleSearchKey)
         }
+    }
+
+    /// A finger on k moved by d from where it landed.
+    private func moved(_ k: Key, _ d: CGSize) {
+        switch k {
+        case .space:
+            spaceDX = d.width
+            switch spaceMode {
+            case .tap:
+                // moving before the hold: a swipe (switches the language on release)
+                if abs(d.width) > 14 && abs(d.width) > abs(d.height) { spaceMode = .swipe; spaceTimer?.invalidate() }
+            case .trackpad:
+                let steps = Int((d.width - cursorX) / Self.cursorStep)
+                if steps != 0 {
+                    model.moveCursor(steps)
+                    cursorX += CGFloat(steps) * Self.cursorStep
+                    model.gestureHaptic()
+                }
+            case .swipe, .stopsDictation:
+                break
+            }
+        case .delete:
+            // swipe left on delete: the rest of the word goes at once
+            if !deleteSwiped && d.width < -30 && abs(d.width) > abs(d.height) {
+                deleteSwiped = true
+                repeatTimer?.invalidate(); repeatTimer = nil
+                model.deleteWord()
+                model.gestureHaptic()
+                refreshShift()
+            }
+        default:
+            break
+        }
+    }
+
+    private func switchLanguage() {
+        model.gestureHaptic()
+        // the label: the old one slides out with the swipe, the new one in from the other side (both directions)
+        let dir: CGFloat = spaceDX < 0 ? -1 : 1
+        let distance: CGFloat = 26
+        // the keys switch at once; the labels cross in one motion: old out with the swipe, new in from behind
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) {
+            labelLang = typingLang
+            outOffset = 0; outOpacity = 1
+            typingLang = typingLang == "uk" ? "en" : "uk"
+            langOffset = -distance * dir; langOpacity = 0
+        }
+        withAnimation(.smooth(duration: 0.2)) {
+            outOffset = distance * dir; outOpacity = 0
+            langOffset = 0; langOpacity = 1
+        } completion: {
+            labelLang = nil
+        }
+        page = .letters
+        refreshShift()
     }
 
     private func up(_ k: Key) {
@@ -566,6 +888,26 @@ private struct FullKeyboard: View {
             }
         }
         if k == .delete { repeatTimer?.invalidate(); repeatTimer = nil }
+        if k == .space {
+            spaceTimer?.invalidate(); spaceTimer = nil
+            switch spaceMode {
+            case .tap:
+                model.space()
+                if page != .letters { page = .letters }  // like iOS: space after a number goes back to letters
+                refreshShift()
+            case .swipe:
+                if abs(spaceDX) > 40 { switchLanguage() }
+            case .trackpad:
+                refreshShift()
+            case .stopsDictation:
+                break
+            }
+            withAnimation(.easeOut(duration: 0.15)) { spaceMode = .tap }
+        }
+        if k == .mic {
+            if let at = micDownAt, CACurrentMediaTime() - at > Self.pushToTalk, model.showsRecording { model.micTapped() }
+            micDownAt = nil
+        }
         if k == .page {
             pageTimer?.invalidate(); pageTimer = nil
             if !pageHeld {
@@ -577,88 +919,204 @@ private struct FullKeyboard: View {
     }
 }
 
-/// Emoji, opened by holding 123 (a keyboard extension can't bring up the system emoji keyboard). One
-/// category at a time, recents first; ABC back, category tabs, delete along the bottom.
+/// Emoji (hold 123), laid out like Apple's emoji keyboard: one sideways-scrolling strip of
+/// every category, frequently used first, the category in view named at the top; ABC, category icons and
+/// delete along the bottom. (An extension can't bring up the system emoji keyboard.)
 private struct EmojiPage: View {
     @ObservedObject var model: KeyboardModel
     let onABC: () -> Void
+    let onSearch: () -> Void
     @AppStorage("recentEmoji") private var recentRaw = ""
-    /// the category showing: -1 recents, else an index into `categories` (one at a time: buttons always work,
-    /// and only one category's emoji are ever on screen)
-    @State private var selected: Int?
 
+    /// Apple's categories and order (Smileys & People together), with SF Symbols for its bottom-bar icons.
     static let categories: [(icon: String, name: String, emoji: String)] = [
-        ("face.smiling", "Smileys", "😀😃😄😁😆😅😂🤣🥲😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😛😝😜🤪🤨🧐🤓😎🥸🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🫣🤗🫡🤔🫢🤭🤫🤥😶😐😑😬🫠🙄😯😦😧😮😲🥱😴🤤😪😵🫥🤐🥴🤢🤮🤧😷🤒🤕🤑🤠😈👿👹👺🤡💩👻💀👽🤖🎃😺😸😹😻😼😽🙀😿😾"),
-        ("hand.raised", "People", "👋🤚🖐✋🖖👌🤌🤏✌🤞🫰🤟🤘🤙👈👉👆🖕👇☝🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍💅🤳💪🦾🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁👅👄🫦👶🧒👦👧🧑👱👨🧔👩🧓👴👵🙍🙎🙅🙆💁🙋🧏🙇🤦🤷👮💂🥷👷🤴👸👳👲🧕🤵👰🤰🤱👼🎅🤶🦸🦹🧙🧚🧛🧜🧝🧞🧟💆💇🚶🧍🧎🏃💃🕺👯🧖🧗🤺🏇🏂🏄🚣🏊🚴🚵🤸🤼🤽🤾🤹🧘🛀🛌👭👫👬💏💑👪"),
-        ("pawprint", "Animals & Nature", "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🙈🙉🙊🐒🐔🐧🐦🐤🐣🐥🦆🦅🦉🦇🐺🐗🐴🦄🐝🪱🐛🦋🐌🐞🐜🪰🪲🪳🦟🦗🦂🐢🐍🦎🦖🦕🐙🦑🦐🦞🦀🐡🐠🐟🐬🐳🐋🦈🐊🐅🐆🦓🦍🦧🐘🦛🦏🐪🐫🦒🦘🦬🐃🐂🐄🐎🐖🐏🐑🦙🐐🦌🐕🐩🦮🐈🐓🦃🦤🦚🦜🦢🦩🐇🦝🦨🦡🦫🦦🦥🐁🐀🦔🌵🎄🌲🌳🌴🪵🌱🌿🍀🎍🪴🎋🍃🍂🍁🍄🐚🪨🌾💐🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐💫🌟✨💥🔥🌈🌤🌥🌦🌧🌩🌨🌬💨💧💦🫧🌊🌫"),
-        ("fork.knife", "Food & Drink", "🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🫑🌽🥕🫒🧄🧅🥔🍠🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🫔🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🍯🥛🍼🫖🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽🥣🥡🥢🧂"),
+        ("face.smiling.inverse", "Smileys & People", "😀😃😄😁😆😅😂🤣🥲😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😛😝😜🤪🤨🧐🤓😎🥸🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🫣🤗🫡🤔🫢🤭🤫🤥😶😐😑😬🫠🙄😯😦😧😮😲🥱😴🤤😪😵🫥🤐🥴🤢🤮🤧😷🤒🤕🤑🤠😈👿👹👺🤡💩👻💀👽🤖🎃😺😸😹😻😼😽🙀😿😾👋🤚🖐✋🖖👌🤌🤏✌🤞🫰🤟🤘🤙👈👉👆🖕👇☝🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍💅🤳💪🦾🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁👅👄🫦👶🧒👦👧🧑👱👨🧔👩🧓👴👵🙍🙎🙅🙆💁🙋🧏🙇🤦🤷👮💂🥷👷🤴👸👳👲🧕🤵👰🤰🤱👼🎅🤶🦸🦹🧙🧚🧛🧜🧝🧞🧟💆💇🚶🧍🧎🏃💃🕺👯🧖🧗🤺🏇🏂🏄🚣🏊🚴🚵🤸🤼🤽🤾🤹🧘🛀🛌👭👫👬💏💑👪"),
+        ("dog", "Animals & Nature", "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🙈🙉🙊🐒🐔🐧🐦🐤🐣🐥🦆🦅🦉🦇🐺🐗🐴🦄🐝🪱🐛🦋🐌🐞🐜🪰🪲🪳🦟🦗🦂🐢🐍🦎🦖🦕🐙🦑🦐🦞🦀🐡🐠🐟🐬🐳🐋🦈🐊🐅🐆🦓🦍🦧🐘🦛🦏🐪🐫🦒🦘🦬🐃🐂🐄🐎🐖🐏🐑🦙🐐🦌🐕🐩🦮🐈🐓🦃🦤🦚🦜🦢🦩🐇🦝🦨🦡🦫🦦🦥🐁🐀🦔🌵🎄🌲🌳🌴🪵🌱🌿🍀🎍🪴🎋🍃🍂🍁🍄🐚🪨🌾💐🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐💫🌟✨💥🔥🌈🌤🌥🌦🌧🌩🌨🌬💨💧💦🫧🌊🌫"),
+        ("carrot", "Food & Drink", "🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🫑🌽🥕🫒🧄🧅🥔🍠🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🫔🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🍯🥛🍼🫖🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽🥣🥡🥢🧂"),
         ("soccerball", "Activity", "🏀🏈🥎🎾🏐🏉🥏🎱🪀🏓🏸🏒🏑🥍🏏🪃🥅🪁🏹🎣🤿🥊🥋🎽🛹🛼🛷🥌🎿🪂🏆🥇🥈🥉🏅🎖🏵🎗🎫🎟🎪🎭🩰🎨🎬🎤🎧🎼🎹🥁🪘🎷🎺🪗🎸🪕🎻🎲🎯🎳🎮🎰🧩"),
         ("car", "Travel & Places", "🚗🚕🚙🚌🚎🏎🚓🚑🚒🚐🛻🚚🚛🚜🛴🚲🛵🏍🛺🚨🚔🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉🛫🛬🛩💺🛰🚀🛸🚁🛶🚤🛥🛳🚢🪝🚧🚦🚥🚏🗺🗿🗽🗼🏰🏯🏟🎡🎢🎠🏖🏝🏜🌋🏔🗻🏕🛖🏠🏡🏘🏚🏗🏭🏢🏬🏣🏤🏥🏦🏨🏪🏫🏩💒🏛🕌🕍🛕🕋🛤🛣🗾🎑🏞🌅🌄🌠🎇🎆🌇🌆🏙🌃🌌🌉🌁"),
         ("lightbulb", "Objects", "📱📲💻🖥🖨🖱🖲🕹🗜💽💾💿📀📼📷📸📹🎥📽🎞📞📟📠📺📻🎙🎚🎛🧭⏱⏲⏰🕰⏳📡🔋🔌💡🔦🕯🪔🧯🛢💸💵💴💶💷🪙💰💳💎🪜🧰🪛🔧🔨🛠🪚🔩🪤🧱🧲🔫💣🧨🪓🔪🗡🛡🚬🪦🏺🔮📿🧿💈🔭🔬🕳🩹🩺💊💉🩸🧬🦠🧫🧪🌡🧹🪠🧺🧻🚽🚰🚿🛁🧼🪥🪒🧽🪣🧴🛎🔑🗝🚪🪑🛋🛏🧸🪆🖼🪞🪟🛍🛒🎁🎈🎏🎀🪄🪅🎊🎉🎎🏮🎐🧧📩📨📧💌📥📤📦🏷🪧📪📫📬📭📮📯📜📃📄📑🧾📊📈📉🗒🗓📆📅🗑📇🗃🗳🗄📋📁📂🗂🗞📰📓📔📒📕📗📘📙📚📖🔖🧷🔗📎🖇📐📏🧮📌📍🖊🖋🖌🖍📝🔍🔎🔏🔐🔒🔓"),
-        ("heart", "Symbols", "🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟🕉🔯🕎🛐⛎🆔🉑📴📳🈶🈸🈺🆚💮🉐🈴🈵🈹🈲🆎🆑🆘❌⭕🛑⛔📛🚫💯💢🚷🚯🚳🚱🔞📵🚭❗❕❓❔🔅🔆🚸🔱🔰✅💹❎🌐💠🌀💤🏧🚾🛗🈳🛂🛃🛄🛅🚹🚺🚼🚻🚮🎦📶🈁🔣🔤🔡🔠🆖🆗🆙🆒🆕🆓🔟🔢⏸⏯⏹⏺⏭⏮⏩⏪⏫⏬🔼🔽🔀🔁🔂🔄🔃🎵🎶➕➖➗🟰💲💱➰➿🔚🔙🔛🔝🔜🔘🔴🟠🟡🟢🔵🟣🟤🔺🔻🔸🔹🔶🔷🔳🔲🟥🟧🟨🟩🟦🟪🟫🔈🔇🔉🔊🔔🔕📣📢💬💭🗯🃏🎴🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛"),
+        ("heart", "Symbols", "❤️🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟🕉🔯🕎🛐⛎🆔🉑📴📳🈶🈸🈺🆚💮🉐🈴🈵🈹🈲🆎🆑🆘❌⭕🛑⛔📛🚫💯💢🚷🚯🚳🚱🔞📵🚭❗❕❓❔🔅🔆🚸🔱🔰✅💹❎🌐💠🌀💤🏧🚾🛗🈳🛂🛃🛄🛅🚹🚺🚼🚻🚮🎦📶🈁🔣🔤🔡🔠🆖🆗🆙🆒🆕🆓🔟🔢⏸⏯⏹⏺⏭⏮⏩⏪⏫⏬🔼🔽🔀🔁🔂🔄🔃🎵🎶➕➖➗🟰💲💱➰➿🔚🔙🔛🔝🔜🔘🔴🟠🟡🟢🔵🟣🟤🔺🔻🔸🔹🔶🔷🔳🔲🟥🟧🟨🟩🟦🟪🟫🔈🔇🔉🔊🔔🔕📣📢💬💭🗯🃏🎴🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛"),
+        ("flag", "Flags", "🏳️🏴🏁🚩🏳️‍🌈🇺🇦🇺🇸🇬🇧🇨🇦🇦🇺🇩🇪🇫🇷🇮🇹🇪🇸🇵🇹🇵🇱🇳🇱🇧🇪🇨🇭🇦🇹🇨🇿🇸🇰🇭🇺🇷🇴🇧🇬🇬🇷🇹🇷🇲🇩🇬🇪🇱🇹🇱🇻🇪🇪🇫🇮🇸🇪🇳🇴🇩🇰🇮🇸🇮🇪🇯🇵🇰🇷🇨🇳🇮🇳🇮🇱🇧🇷🇲🇽🇦🇷🇨🇱🇿🇦🇪🇬🇳🇬🇰🇪🇦🇪🇸🇦🇸🇬🇹🇭🇻🇳🇮🇩🇵🇭🇳🇿🇪🇺🇺🇳"),
     ]
 
     private var recents: [String] { recentRaw.isEmpty ? [] : recentRaw.components(separatedBy: " ") }
 
-    private var current: Int { selected ?? (recents.isEmpty ? 0 : -1) }
+    /// the section in view (scrolling updates it; a tab scrolls to it)
+    @State private var visible: Int?
+    private var current: Int { visible ?? -1 }
 
     private var tabs: [(id: Int, icon: String, name: String)] {
-        (recents.isEmpty ? [] : [(-1, "clock", "Recently Used")]) + Self.categories.enumerated().map { ($0.offset, $0.element.icon, $0.element.name) }
+        [(-1, "clock", "Frequently Used")] + Self.categories.enumerated().map { ($0.offset, $0.element.icon, $0.element.name) }
     }
 
-    private var items: [String] {
-        current == -1 ? recents : Self.categories[current].emoji.map(String.init)
+    private func items(_ id: Int) -> [String] {
+        // Character, not unicodeScalars: flags and ZWJ sequences stay whole
+        // Frequently Used starts with a few favourites until there are recents
+        id == -1 ? Self.frequent(recents) : Self.categories[id].emoji.map(String.init)
     }
+
+    /// Like Apple's: four rows (three in landscape), about seven and a half columns on screen (the next one
+    /// peeks in), scrolling sideways through every category in one strip.
+    private static var rows: Int { KeyboardView.landscape ? 3 : 4 }
+    private static let columns: CGFloat = 7.4
+
+    /// Recently used first, topped up with popular ones, so the section is always full (like Apple's).
+    static func frequent(_ recents: [String]) -> [String] {
+        Array((recents + starters.filter { !recents.contains($0) }).prefix(32))
+    }
+
+    static let starters = ["😀", "👍", "❤️", "😂", "🙏", "🎉", "😊", "🔥", "😍", "👌", "😎", "🥰", "😢", "😘", "🤔", "👋",
+                           "🙂", "😉", "👏", "💪", "✅", "🎁", "🇺🇦", "☕️", "😴", "🤗", "😁", "🥳"]
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text(tabs.first { $0.id == current }?.name.localized.uppercased() ?? "")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.top, 6)
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 8), spacing: 4) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, e in
-                        Button { tapped(e) } label: {
-                            Text(e).font(.system(size: 30)).frame(maxWidth: .infinity, minHeight: 38)
-                        }
-                        .buttonStyle(.plain)
+        GeometryReader { geo in
+            let barH: CGFloat = 34
+            let searchH: CGFloat = 40
+            // the bar sits 5 pt up from the bottom: iOS clips the keyboard's lowest few points
+            let lift: CGFloat = 5
+            // even gaps: search field to grid, grid to the bar's icons (they sit inside a 34 pt bar)
+            let gapTop: CGFloat = 8
+            let gapBottom: CGFloat = 6  // a little room between the last row and the category bar
+            let rowH = (geo.size.height - 2 - FullKeyboard.searchTopRoom(model) - searchH - gapTop - gapBottom - barH - lift) / CGFloat(Self.rows)
+            // portrait: seven and a half across; landscape: square cells, as many as fit (like Apple's)
+            let cellW = KeyboardView.landscape ? rowH * 1.05 : (geo.size.width - 12) / Self.columns
+            VStack(spacing: 0) {
+                // Apple's search field: tapping it types into a search instead of the text
+                Button(action: { UIDevice.current.playInputClick(); onSearch() }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+                        Text("Search Emoji").font(.system(size: 18))
+                        Spacer(minLength: 0)
                     }
-                }
-                .id(current)  // a new category starts at its top
-            }
-            .noScrollEdgeBlur()  // iOS 26 blurs content under the top edge: here it looked like a glitch
-            HStack(spacing: 4) {
-                Button(action: { UIDevice.current.playInputClick(); onABC() }) {
-                    Text(model.typingLang == "uk" ? "АБВ" : "ABC")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 46, height: 32)
-                        .background(Color.keyGlass, in: .rect(cornerRadius: 8))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .frame(height: searchH)
+                    .background(Color.searchField, in: .capsule)
+                    .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
-                ForEach(tabs, id: \.id) { tab in
-                    Button {
-                        UIDevice.current.playInputClick()
-                        selected = tab.id
-                    } label: {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 15))
-                            .foregroundStyle(tab.id == current ? Color.primary : Color.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                            .background(tab.id == current ? Color.keyGlass : .clear, in: .rect(cornerRadius: 8))
-                            .contentShape(.rect)
+                .padding(.horizontal, 8)
+                .padding(.top, 2 + FullKeyboard.searchTopRoom(model))
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 14) {
+                            ForEach(tabs, id: \.id) { tab in
+                                LazyHGrid(rows: Array(repeating: GridItem(.fixed(rowH), spacing: 0), count: Self.rows), spacing: 0) {
+                                    ForEach(Array(items(tab.id).enumerated()), id: \.offset) { _, e in
+                                        Button { tapped(e) } label: {
+                                            Text(e)
+                                                // big, with room around each
+                                                .font(.system(size: min(38, min(rowH, cellW) * 0.7)))
+                                                .frame(width: cellW, height: rowH)
+                                                .contentShape(.rect)
+                                        }
+                                        .buttonStyle(EmojiPress())
+                                    }
+                                }
+                                .id(tab.id)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .scrollTargetLayout()
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tab.name.localized)
-                    .accessibilityAddTraits(tab.id == current ? .isSelected : [])
+                    .scrollPosition(id: $visible, anchor: .leading)
+                    .noScrollEdgeBlur()
+                    .frame(height: rowH * CGFloat(Self.rows))
+                    .padding(.top, gapTop)
+                    .padding(.bottom, gapBottom)
+                    bottomBar(barH) { id in
+                        UIDevice.current.playInputClick()
+                        visible = id
+                        proxy.scrollTo(id, anchor: .leading)
+                    }
+                    .padding(.bottom, lift)
                 }
-                DeleteKey(width: 46, height: 32, action: model.backspace)
             }
         }
     }
+
+    /// ABC · category icons (the one in view highlighted) · delete, as on Apple's emoji keyboard.
+    private func bottomBar(_ h: CGFloat, jump: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 0) {
+            Button(action: { UIDevice.current.playInputClick(); onABC() }) {
+                Text(model.typingLang == "uk" ? "АБВ" : "ABC")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 40, height: h)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            if KeyboardView.landscape { Spacer(minLength: 8) }
+            ForEach(tabs, id: \.id) { tab in
+                Button { jump(tab.id) } label: {
+                    Group {
+                        if tab.icon == "face.smiling.inverse" { SolidSmiley(size: 19) }
+                        else { Image(systemName: tab.icon).font(.system(size: 17, weight: .regular)) }
+                    }
+                        .foregroundStyle(Color.primary)  // bright, like Apple's; the circle marks the current one
+                        .frame(width: 29, height: 29)
+                        .background(tab.id == current ? Color.keyGlass : .clear, in: .circle)
+                        // portrait: spread across; landscape: a compact group in the middle (like Apple's)
+                        .frame(width: KeyboardView.landscape ? 38 : nil)
+                        .frame(maxWidth: KeyboardView.landscape ? nil : .infinity, minHeight: h)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.name.localized)
+                .accessibilityAddTraits(tab.id == current ? .isSelected : [])
+            }
+            if KeyboardView.landscape { Spacer(minLength: 8) }
+            DeleteKey(width: 40, height: h, plain: true, action: model.backspace)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    // MARK: search
+
+    /// Emoji whose Unicode name or keywords contain every word of the query (English names, plus common
+    /// English and Ukrainian words), recents first.
+    static func search(_ query: String, recents raw: String) -> [String] {
+        let words = query.lowercased().split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return frequent(raw.split(separator: " ").map(String.init)) }
+        var out: [String] = []
+        // a word matches a name word that starts with it, or with it less its last letter ("smile" -> "smiling")
+        func matches(_ w: String, _ name: String) -> Bool {
+            name.hasPrefix(w) || (w.count >= 4 && name.hasPrefix(String(w.dropLast())))
+        }
+        for (e, names) in index where words.allSatisfy({ w in names.contains { matches(w, $0) } }) {
+            if !out.contains(e) { out.append(e) }
+        }
+        let recent = raw.split(separator: " ").map(String.init)
+        return out.sorted { (recent.firstIndex(of: $0) ?? .max) < (recent.firstIndex(of: $1) ?? .max) }
+    }
+
+    /// emoji -> the words it's found by, in the categories' order
+    private static let index: [(String, [String])] = {
+        var extra: [String: [String]] = [:]
+        for (word, emoji) in keywords { for e in emoji.map(String.init) { extra[e, default: []].append(word) } }
+        return categories.flatMap { $0.emoji.map(String.init) }.map { e in
+            let name = e.unicodeScalars.compactMap { $0.properties.name?.lowercased() }.joined(separator: " ")
+            let words = name.split(separator: " ").map(String.init).filter { $0 != "variation" && $0 != "selector-16" }
+            return (e, words + (extra[e] ?? []))
+        }
+    }()
+
+    private static let keywords: [String: String] = [
+        "smile": "😀😃😄😁😊🙂☺️😆", "love": "❤️😍🥰😘💕💖💘", "lol": "😂🤣😆", "laugh": "😂🤣😆😄", "happy": "😀😃😄😊🙂", "sad": "😢😭😞😔",
+        "angry": "😠😡🤬", "cool": "😎🆒", "yes": "👍✅👌", "no": "👎❌🙅", "ok": "👌👍🆗", "party": "🎉🥳🎊",
+        "thanks": "🙏", "please": "🙏", "hi": "👋", "hello": "👋", "bye": "👋", "wow": "😮🤯😲", "think": "🤔",
+        "sleep": "😴💤", "coffee": "☕️", "birthday": "🎂🎁🥳", "money": "💰💸💵", "ukraine": "🇺🇦💙💛",
+        "сміх": "😂🤣😆😄", "смішно": "😂🤣😆", "серце": "❤️💕💖💙💛", "любов": "❤️😍🥰😘💕", "кохаю": "❤️😍🥰😘",
+        "радість": "😀😃😄😊🥳", "сум": "😢😭😞😔", "плач": "😢😭", "злий": "😠😡🤬", "так": "👍✅👌", "ні": "👎❌🙅",
+        "ок": "👌👍", "дякую": "🙏", "привіт": "👋", "бувай": "👋", "вогонь": "🔥", "клас": "👍👌😎🔥",
+        "свято": "🎉🥳🎊🎂", "вечірка": "🎉🥳🎊", "день": "🎂🎁☀️", "народження": "🎂🎁🥳", "подарунок": "🎁",
+        "торт": "🎂🍰", "кава": "☕️", "чай": "🍵", "сон": "😴💤", "спати": "😴💤🛌", "думаю": "🤔", "гроші": "💰💸💵",
+        "україна": "🇺🇦💙💛", "прапор": "🇺🇦🏳️🏁🚩", "квіти": "💐🌷🌹🌸", "сонце": "☀️🌞", "дощ": "🌧☔️", "сніг": "❄️☃️",
+        "собака": "🐶🐕", "пес": "🐶🐕", "кіт": "🐱🐈", "кішка": "🐱🐈", "поцілунок": "😘😗😚💋", "обійми": "🤗🫂",
+        "сила": "💪", "оплески": "👏", "вау": "😮🤯😲", "круто": "😎🔥🤩", "машина": "🚗", "дім": "🏠", "їжа": "🍕🍔🍝",
+        "піца": "🍕", "пиво": "🍺🍻", "вино": "🍷", "музика": "🎵🎶🎧", "робота": "💼💻", "телефон": "📱", "час": "⏰⌚️",
+    ]
 
     private func tapped(_ e: String) {
         model.type(e)
@@ -673,21 +1131,138 @@ private struct EmojiPage: View {
 private struct RecordingBar: View {
     @ObservedObject var model: KeyboardModel
     let startedAt: Date
+    @State private var blink = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var tint: Color { model.micGrey ? .micGreyTint : .mic }
 
     var body: some View {
-        HStack(spacing: 10) {
-            LiveWaveform(levels: model.levels, bars: 14, tint: .live)
-                .frame(width: 64, height: 18)
-                .clipped()
+        HStack(spacing: 8) {
+            // a recording light, gently blinking
+            Circle()
+                .fill(tint)
+                .frame(width: 7, height: 7)
+                .opacity(blink ? 0.35 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: blink)
+                .onAppear { blink = true }
             TimelineView(.periodic(from: startedAt, by: 1)) { ctx in
-                let t = Int(ctx.date.timeIntervalSince(startedAt))
+                let t = max(0, Int(ctx.date.timeIntervalSince(startedAt)))
                 Text(String(format: "%d:%02d", t / 60, t % 60))
-                    .font(.system(size: 15, weight: .medium).monospacedDigit())
+                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
-                    .frame(width: 40, alignment: .leading)
+                    .contentTransition(.numericText())
+            }
+            // the voice: newest on the right, older fading out to the left
+            LiveWaveform(levels: model.levels, bars: 22, tint: tint)
+                .frame(height: 20)
+                .frame(maxWidth: .infinity)
+                .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .trailing))
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel("Recording, tap to stop")
+    }
+}
+
+/// The mic key's face. Idle: blue with a white mic. Pressed: shrinks on a quick spring. Recording: inverted,
+/// a white face with a blue stop square and a blue ring that breathes with the voice. Stopping: everything inside
+/// the key: the white face shrinks back into the blue, a soft flash fades in it, and the mic bounces; "…" pulses
+/// while the last words finish.
+private struct MicKeyFace: View {
+    let listening: Bool
+    let finishing: Bool
+    let pressed: Bool
+    /// the latest input level, 0…1
+    let level: CGFloat
+    /// Settings › Mic Key Color: a plain key face (grey) instead of blue
+    var grey = false
+    private var tint: Color { grey ? .micGreyTint : .mic }
+    /// 1 right after recording stops, fading to 0: the flash inside the key
+    @State private var flash: Double = 0
+    @State private var stops = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FullKeyboard.keyRadius, style: .continuous) }
+
+    var body: some View {
+        let voice = min(1, level * 1.6)
+        ZStack {
+            shape.fill(grey ? (pressed && !listening ? Color.keyPressed : Color.keyGlass)
+                            : (pressed && !listening ? Color.micPressed : Color.mic))
+            // recording: the white face grows out of the blue key
+            shape.fill(Color.white)
+                .scaleEffect(listening ? 1 : 0.2)
+                .opacity(listening ? 1 : 0)
+            Image(systemName: listening ? "stop.fill" : finishing ? "ellipsis" : "mic.fill")
+                .font(.system(size: listening ? 15 : 18, weight: .semibold))
+                .foregroundStyle(listening ? tint : grey ? Color.primary : Color.white)
+                .contentTransition(.symbolEffect(.replace.downUp))
+                .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
+                .symbolEffect(.bounce, value: stops)
+            // stopping: a soft flash, inside the key's shape
+            shape.fill(Color.white.opacity(0.35 * flash))
+        }
+        .clipShape(shape)
+        // recording: a ring that breathes with the voice
+        .background {
+            if listening {
+                shape.fill(tint.opacity(0.35))
+                    .scaleEffect(reduceMotion ? 1.12 : 1.06 + 0.22 * voice)
+                    .animation(.easeOut(duration: 0.12), value: voice)
             }
         }
-        .accessibilityLabel("Recording, tap to stop")
+        .scaleEffect(pressed ? 0.86 : 1)
+        .animation(.spring(response: 0.16, dampingFraction: 0.55), value: pressed)
+        .animation(.spring(response: 0.32, dampingFraction: 0.72), value: listening)
+        .onChange(of: listening) { was, now in
+            guard was && !now, !reduceMotion else { return }
+            stops += 1
+            flash = 1
+            withAnimation(.easeOut(duration: 0.45)) { flash = 0 }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Apple's emoji-key face: a solid circle in the text colour with the face's features cut out (the SF Symbol
+/// `face.smiling.inverse` draws as an outline on iOS 26/27).
+private struct SolidSmiley: View {
+    let size: CGFloat
+    /// the face: white in dark mode, black in light; the features: the key's colour
+    private static let face = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : .black })
+    private static let features = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(white: 0.3, alpha: 1) : UIColor(white: 0.92, alpha: 1) })
+
+    var body: some View {
+        let u = size / 20  // drawn on a 20-unit face
+        ZStack {
+            Circle().fill(Self.face)
+            // eyes
+            HStack(spacing: 5 * u) {
+                Capsule().frame(width: 2.2 * u, height: 3.6 * u)
+                Capsule().frame(width: 2.2 * u, height: 3.6 * u)
+            }
+            .foregroundStyle(Self.features)
+            .offset(y: -2.6 * u)
+            // smile
+            Path { p in
+                p.addArc(center: CGPoint(x: 10 * u, y: 9.5 * u), radius: 5.2 * u,
+                         startAngle: .degrees(25), endAngle: .degrees(155), clockwise: false)
+            }
+            .stroke(Self.features, style: StrokeStyle(lineWidth: 1.9 * u, lineCap: .round))
+            .frame(width: size, height: size)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// An emoji grows a little under the finger, like on Apple's keyboard.
+private struct EmojiPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.25 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
@@ -785,6 +1360,8 @@ private struct DeleteKey: View {
     var height: CGFloat = 42
     /// capsule on the voice keyboard, key face on the full one
     var capsule = false
+    /// no key face, just the icon (the emoji page's bottom bar, like its category icons)
+    var plain = false
     var action: () -> Void
     @State private var timer: Timer?
     @State private var pressed = false
@@ -794,7 +1371,9 @@ private struct DeleteKey: View {
             .font(.system(size: 18, weight: .medium))
             .foregroundStyle(.primary)
             .frame(width: width, height: height)
-            .background(pressed ? Color.keyPressed : Color.keyGlass, in: .rect(cornerRadius: capsule ? height / 2 : 8.5))
+            .background(plain ? Color.clear : pressed ? Color.keyPressed : Color.keyGlass,
+                        in: .rect(cornerRadius: capsule ? height / 2 : 8.5))
+            .opacity(plain && pressed ? 0.5 : 1)  // plain: dims while held instead
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -821,6 +1400,9 @@ private struct DeleteKey: View {
 
 private extension Color {
     /// iOS 26 key face: translucent white over the keyboard's glass (lighter while pressed)
+    /// the emoji search field: more see-through than a key, as on Apple's emoji keyboard
+    static let searchField = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.06) })
     static let keyGlass = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(white: 1, alpha: 0.18) : UIColor(white: 1, alpha: 0.5) })
     static let keyPressed = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
@@ -833,6 +1415,8 @@ private extension Color {
         ? UIColor(white: 1, alpha: 0.075) : UIColor(white: 0, alpha: 0.08) })
     /// the dictation key: the system blue (pressed: a shade darker), so it stands apart from the letters
     static let mic = Color(uiColor: .systemBlue)
+    /// the grey mic key's colour while recording (stop square, ring, the space bar's waveform)
+    static let micGreyTint = Color(uiColor: .systemGray)
     static let micPressed = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0.00, green: 0.44, blue: 0.85, alpha: 1) : UIColor(red: 0.00, green: 0.38, blue: 0.80, alpha: 1) })
 }
