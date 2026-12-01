@@ -278,8 +278,7 @@ struct DictateView: View {
     }
 
     private var hint: String {
-        if service.starting { return "Starting…" }
-        return switch service.state {
+        switch service.state {
         case .off, .idle: "Tap to dictate"
         case .listening: "Tap to stop"
         case .finishing: "Finishing…"

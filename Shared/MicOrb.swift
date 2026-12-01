@@ -51,11 +51,10 @@ private struct OrbStyle: ButtonStyle {
                     slot.overlay {
                         // the icon scaled inside the glass, the glass itself resized: they grow together
                         // (a font-size change would cross-fade; a scale outside the glass slid the icon)
-                        Image(systemName: busy ? "ellipsis" : listening ? "stop.fill" : "mic.fill")
+                        Image(systemName: listening ? "stop.fill" : "mic.fill")
                             .font(.system(size: size * 0.32, weight: .semibold))
                             .foregroundStyle(.white)
                             .contentTransition(.symbolEffect(.replace))
-                            .symbolEffect(.variableColor.iterative, isActive: busy)
                             .scaleEffect(d / size)
                             .frame(width: d, height: d)
                             // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
