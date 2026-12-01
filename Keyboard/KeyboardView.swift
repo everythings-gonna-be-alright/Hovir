@@ -66,7 +66,7 @@ private struct VoiceKeyboard: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topLeading) {
-            VoiceLanguageTag().padding(10)
+            VoiceLanguageTag().padding(.leading, 10).padding(.top, 2)
         }
         .overlay(alignment: .bottomLeading) {
             if model.needsGlobe {
