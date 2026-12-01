@@ -139,7 +139,7 @@ private struct DictationSettings: View {
                 if proofreader.enabled, let why = proofreader.unavailableReason {
                     Text(why).foregroundStyle(Color.live)
                 } else {
-                    Text("Experimental. Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.")
+                    Text("Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.")
                 }
             }
         }
