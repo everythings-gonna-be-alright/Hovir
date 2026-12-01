@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2
+
+- **Listen & Translate.** Share any web page to Hovir: it reads the article aloud, without menus, ads or comments. Pages in other languages are translated into English, and you can switch to Ukrainian. Speed 1×, 1.5×, 2×, and it keeps reading with the screen locked, with Lock Screen controls.
+- **Transcribe voice messages and videos.** Share a voice message, recording or video from Telegram, WhatsApp, Voice Memos, Photos or Files, and Hovir turns it into text on device.
+- **Rewrite with Apple Intelligence.** Clean up, shorten, make polite or formal, or turn dictated text into a list, on device.
+- **Listen to History.** Any saved entry can be read aloud; saved articles get their own filter.
+- **Redesigned History.** Full-width rows with type colours, the time on the right, filter chips, light and dark.
+- **New icon.** Blue with yellow bars.
+- **Fixes.** The natural voice no longer runs out of memory on long sentences; smaller fixes throughout.
+
 ## 1.1
 
 - **One-language keyboards.** Add Hovir English or Hovir Українська next to Hovir Multilang.

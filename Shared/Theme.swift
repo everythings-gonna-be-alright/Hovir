@@ -11,7 +11,7 @@ extension Color {
     static let brandSoft = dynamic(light: 0xD6E8FF, dark: 0x0B2F5E)
     /// "Recording": warm red, used for every listening state (orb, waveform, Live Activity).
     static let live = dynamic(light: 0xF04438, dark: 0xF97066)
-    /// Ukrainian yellow: the second colour of the brand glow and the logo's bars. Never under white text.
+    /// Ukrainian yellow: the second colour of the brand glow and the app icon's background. Never under white text.
     static let accent = dynamic(light: 0xFFD500, dark: 0xFFD500)
 
     /// One colour per spoken language (phrase chips in translation): Ukrainian blue, English orange, others violet.

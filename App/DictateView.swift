@@ -7,6 +7,7 @@ struct DictateView: View {
     @Namespace private var glassSpace
     @ObservedObject private var feed = PhraseFeed.shared
     @State private var copied = false
+    @State private var rewriting = false
     @State private var speakTranslation = Bridge.speakTranslation
     @AppStorage("lastTranslatePair") private var lastPair = ""
 
@@ -55,6 +56,7 @@ struct DictateView: View {
             .navigationTitle("Hovir")
             .navigationBarTitleDisplayMode(.inline)  // the page has its own headline ("Say something.")
             .toolbar { toolbar }
+            .sheet(isPresented: $rewriting) { RewriteView(original: feed.text) }
             .sensoryFeedback(trigger: copied) { _, now in now ? .success : nil }
         }
     }
@@ -318,6 +320,13 @@ struct DictateView: View {
                 }
                 .tint(.primary)  // white: blue clashed with the light behind
             }
+            if Rewriter.isAvailable {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // the dictated text (not its translation), rewritten on device: shorter, polite, formal…
+                    Button("Rewrite", systemImage: "wand.and.stars") { rewriting = true }
+                        .tint(.primary)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: copyText) {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
@@ -340,6 +349,7 @@ private struct ControlSlot<Content: View>: View {
     let caption: String
     var tint: Color = .secondary
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -351,7 +361,7 @@ private struct ControlSlot<Content: View>: View {
             Text(caption.localized)  // captions are English keys ("Tap to dictate", "Auto", "UA ⇄ EN")
                 .font(.hint.weight(on ? .semibold : .medium))
                 .foregroundStyle(Color.primary.opacity(on ? 1 : 0.8))
-                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0), radius: 3, y: 1)  // a dark halo only helps white text
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(width: OrbSize.app + Space.m)
@@ -370,8 +380,9 @@ struct CircleControl: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 20, weight: .semibold))
-            // on: white on a frosted light fill (blue would vanish in the blue light behind); off: grey
-            .foregroundStyle(active ? Color.brand : Color.white)
+            // on: blue on a white face; off: the text colour (white in dark mode, black in light mode, where a
+            // white icon vanished against the pale glass)
+            .foregroundStyle(active ? Color.brand : Color(uiColor: .label))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: CircleControl.size, height: CircleControl.size)
             .contentShape(.circle)
@@ -430,16 +441,18 @@ extension View {
     }
 }
 
-/// Hovir's wordmark, monochrome: a small sound wave (the app icon's bars) and "hovir" in heavy rounded type.
+/// Hovir's wordmark: a small sound wave and "hovir" in heavy rounded type. White in dark mode (black in light
+/// mode, where white would vanish against the pale top of the screen).
 struct Wordmark: View {
     var size: CGFloat = 24
+    var color: Color = .primary
 
     var body: some View {
         HStack(spacing: size * 0.3) {
             HStack(alignment: .center, spacing: size * 0.11) {
                 ForEach(Array([0.45, 0.9, 0.62, 0.32].enumerated()), id: \.offset) { i, h in
                     Capsule()
-                        .fill(.primary)  // monochrome: the text colour (white in dark mode, black in light)
+                        .fill(color)
                         .frame(width: size * 0.16, height: size * CGFloat(h))
                 }
             }
@@ -447,7 +460,7 @@ struct Wordmark: View {
             Text("hovir")
                 .font(.system(size: size, weight: .heavy, design: .rounded))
                 .tracking(-0.4)
-                .foregroundStyle(.primary)
+                .foregroundStyle(color)
                 .lineLimit(1)
                 .fixedSize()  // the bar's title slot would otherwise truncate it ("ho…")
         }
@@ -462,15 +475,22 @@ struct Wordmark: View {
 /// glow hugging the button. Blue at rest (breathing); red while recording, where it swells with the voice and
 /// two light cores drift around the button so it feels alive. Radial gradients with many stops on a bell-shaped
 /// falloff (no visible edges), moved with scale, offset and opacity only: cheap GPU compositing.
-private struct ButtonLight: View {
-    var active: Bool
-    var level: Float
+/// The app's background: a blue light rising from the record button (red while recording). History uses it too,
+/// rising from the tab bar.
+struct ButtonLight: View {
+    var active: Bool = false
+    var level: Float = 0
+    /// where the light's centre sits, from the bottom of the screen (the record button's centre by default)
+    var fromBottom: CGFloat = orbFromBottom
+    /// Ambient (History): dimmer and still. No clock, no breathing: a moving light behind a scrolling list
+    /// re-rendered its gradients every frame on the main thread and made scrolling stutter.
+    var ambient = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     /// the record button's centre, from the bottom of the screen
-    private static let orbFromBottom: CGFloat = 177
+    static let orbFromBottom: CGFloat = 177
 
     private var voice: CGFloat {
         #if DEBUG
@@ -489,7 +509,7 @@ private struct ButtonLight: View {
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
-            let centre = CGPoint(x: w / 2, y: g.size.height - Self.orbFromBottom)
+            let centre = CGPoint(x: w / 2, y: g.size.height - fromBottom)
             // the clock only runs while recording (the drift); at rest a phase animator breathes instead
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !on || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
@@ -500,6 +520,7 @@ private struct ButtonLight: View {
                 }
             }
             .position(centre)
+            .opacity(ambient ? (scheme == .dark ? 0.5 : 0.6) : 1)
             .animation(.smooth(duration: 0.12), value: voice)
             .animation(.smooth(duration: 0.6), value: on)
         }
@@ -510,14 +531,17 @@ private struct ButtonLight: View {
     private func light(deep: Color, core: Color, w: CGFloat, t: Double) -> some View {
         let dark = scheme == .dark
         let drift = on && !reduceMotion ? 1.0 : 0
+        let k = 1.0
         // two cores circling the button slowly, in opposite directions
-        let a = CGSize(width: cos(t * 0.9) * 22 * drift, height: sin(t * 1.1) * 14 * drift)
-        let b = CGSize(width: cos(-t * 0.7 + 2) * 26 * drift, height: sin(-t * 0.8 + 2) * 16 * drift)
+        let a = CGSize(width: cos(t * 0.9 * k) * 22 * drift, height: sin(t * 1.1 * k) * 14 * drift)
+        let b = CGSize(width: cos(-t * 0.7 * k + 2) * 26 * drift, height: sin(-t * 0.8 * k + 2) * 16 * drift)
+        let swell: CGFloat = 1
+        let breathe = !on && !ambient && !reduceMotion
         return ZStack {
             // the wide glow: fills the lower screen and fades out long before the text
             Self.blend(core, into: deep, peak: dark ? 0.75 : 0.35, radius: w * 0.95)
-                .scaleEffect(on ? 1.1 + voice * 0.4 : 1)
-                .breathing(!on && !reduceMotion, by: 1.05, period: 3.2)
+                .scaleEffect(on ? 1.1 + voice * 0.4 : swell)
+                .breathing(breathe, by: 1.05, period: 3.2)
             // two bright cores behind the button
             Self.glow(core, peak: dark ? 0.38 : 0.25, radius: w * 0.6)
                 .offset(a)
@@ -531,7 +555,8 @@ private struct ButtonLight: View {
             Self.ring(core, peak: dark ? 0.6 : 0.4, radius: OrbSize.app * 1.25)
                 .scaleEffect(on ? 1.05 + voice * 0.45 : 1)
                 .opacity(on ? 0.65 + Double(voice) * 0.35 : 0.6)
-                .breathing(!on && !reduceMotion, by: 1.08, period: 1.9)
+                .opacity(ambient && !on ? 0 : 1)  // the ring hugs the record button; History has none
+                .breathing(breathe, by: 1.08, period: 1.9)
         }
     }
 

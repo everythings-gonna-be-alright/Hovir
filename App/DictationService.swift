@@ -170,8 +170,13 @@ final class DictationService: ObservableObject {
     }
 
     /// App in front: get the session and engine ready (nothing is recorded, no mic indicator).
+    /// Listen & Translate is reading (with the screen locked too): it owns the audio session, so the mic session
+    /// is neither warmed up (that would switch it to play-and-record) nor released (that would cut the voice off).
+    /// Main thread.
+    nonisolated(unsafe) static var playbackHold = false
+
     func prewarm() {
-        guard state == .off, !opening, AVAudioApplication.shared.recordPermission == .granted else { return }
+        guard state == .off, !opening, !Self.playbackHold, AVAudioApplication.shared.recordPermission == .granted else { return }
         let audio = self.audio
         audioQueue.async {
             guard (try? self.activateSession()) != nil else { return }
@@ -181,7 +186,7 @@ final class DictationService: ObservableObject {
 
     /// App in the background: let the session go (other apps get the audio hardware back).
     func coolDown() {
-        guard state == .off else { return }
+        guard state == .off, !Self.playbackHold else { return }
         let audio = self.audio
         audioQueue.async {
             audio.shutdown()
@@ -296,7 +301,8 @@ final class DictationService: ObservableObject {
 
     func startListening() {
         // .finishing: the previous utterance's last words are still on their way; don't mix them in
-        guard state == .idle else { return }
+        // (and an audio file being transcribed has the recognizer to itself)
+        guard state == .idle, !fileBusy else { return }
         Task { @MainActor in Speaker.shared.stop() }
         #if DEBUG
         if !testingFile, let wav = ProcessInfo.processInfo.environment["HOVIR_TEST_WAV"] {
@@ -403,6 +409,69 @@ final class DictationService: ObservableObject {
         queue.async { DispatchQueue.main.async { self.stopListening() } }
     }
     #endif
+
+    // MARK: audio files
+
+    /// An audio file is being transcribed (main thread): live dictation waits until it's done.
+    @Published private(set) var fileBusy = false
+
+    struct FileTranscript {
+        var text: String
+        var lang: String
+        var duration: TimeInterval
+    }
+
+    /// A voice message, recording or video (anything MediaReader opens) through the same on-device recognizer
+    /// as the mic, as fast as it runs. progress: 0...1, on the main thread.
+    @MainActor
+    func transcribeFile(_ url: URL, progress: @escaping @MainActor (Double) -> Void) async throws -> FileTranscript {
+        guard state != .listening && state != .finishing else {
+            throw Recognizer.Failure(message: "Stop dictating first, then try again.".localized)
+        }
+        fileBusy = true
+        defer { fileBusy = false }
+        // always automatic: a voice message can be in either language, whatever the mic is set to
+        let langs = Bridge.autoLangs
+        let media = try await MediaReader.open(url)
+        return try await withCheckedThrowingContinuation { cont in
+            queue.async {
+                do {
+                    cont.resume(returning: try self.transcribeOnQueue(media, langs: langs) { p in
+                        DispatchQueue.main.async { MainActor.assumeIsolated { progress(p) } }
+                    })
+                } catch {
+                    cont.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// On `queue`.
+    private func transcribeOnQueue(_ media: MediaReader, langs: String, progress: @escaping (Double) -> Void) throws -> FileTranscript {
+        if recognizer == nil { recognizer = try Recognizer() }
+        guard let r = recognizer else { throw Recognizer.Failure(message: "speech model unavailable") }
+        var text = ""
+        func take(_ events: [Recognizer.Event]) {
+            for e in events {
+                if case .commit(let words) = e, !words.isEmpty { text = Self.join(text, words.joined(separator: " ")) }
+            }
+        }
+        r.begin(langs: langs)
+        defer { r.end() }
+        var lastReport = -1.0
+        try media.forEachChunk { chunk, p in
+            for i in stride(from: 0, to: chunk.count, by: 1600) { take(r.push(Array(chunk[i..<min(i + 1600, chunk.count)]))) }
+            if p - lastReport >= 0.01 { lastReport = p; progress(min(p, 0.99)) }
+        }
+        take(r.finish())
+        progress(1)
+        // by its letters: mostly Cyrillic is Ukrainian, else English (the recognizer's current language is just
+        // the last pass it ran, with both languages on)
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }.count
+        let lang = letters.isEmpty ? "" : cyrillic * 2 >= letters.count ? "uk" : "en"
+        return FileTranscript(text: text, lang: lang, duration: media.duration)
+    }
 
     // MARK: plumbing
 

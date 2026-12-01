@@ -24,7 +24,9 @@ final class Supertonic {
     let placement: [String]
 
     /// dir: the downloaded model (onnx/, voice_styles/). progress: (step, of) per model loaded.
-    init(dir: URL, cacheDir: URL, progress: (Int, Int) -> Void) throws {
+    /// cpuOnly: ONNX Runtime on the CPU for every model, no Core ML/GPU. iOS refuses GPU work from an app in the
+    /// background, so reading on with the screen locked needs this.
+    init(dir: URL, cacheDir: URL, cpuOnly: Bool = false, progress: (Int, Int) -> Void) throws {
         self.dir = dir
         let onnx = dir.appendingPathComponent("onnx")
         let cfg = try JSONSerialization.jsonObject(with: Data(contentsOf: onnx.appendingPathComponent("tts.json"))) as? [String: Any]
@@ -43,6 +45,11 @@ final class Supertonic {
         func load(_ name: String, _ i: Int) throws -> HVOnnxSession {
             progress(i, 4)
             let path = onnx.appendingPathComponent("\(name).onnx").path
+            if cpuOnly {
+                let s = try HVOnnxSession(path: path, format: nil, cacheDir: nil)
+                placement.append("\(name): CPU")
+                return s
+            }
             var last: Error?
             let formats = ["MLProgram", "NeuralNetwork"]
             // the format that worked for this model on this iPhone last time goes first (it rarely changes);
@@ -215,12 +222,42 @@ final class Supertonic {
             p.enumerateSubstrings(in: p.startIndex..., options: .bySentences) { s, _, _, _ in
                 if let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty { sentences.append(s) }
             }
-            for s in sentences {
+            // a sentence over the limit is broken into pieces that fit: the model's memory grows steeply with
+            // the input's length (one 250-character sentence took ~1.5 GB and got the app killed)
+            for s in sentences.flatMap({ $0.count <= maxLen ? [$0] : Self.pieces(of: $0, maxLen: maxLen) }) {
                 if current.count + s.count + 1 <= maxLen { current += (current.isEmpty ? "" : " ") + s }
                 else { if !current.isEmpty { out.append(current) }; current = s }
             }
             if !current.isEmpty { out.append(current) }
         }
+        return out
+    }
+
+    /// A long sentence in pieces of at most maxLen: whole clauses where a speaker would pause (after , ; : or a
+    /// dash), packed together; a clause still too long is cut between words.
+    private static func pieces(of sentence: String, maxLen: Int) -> [String] {
+        var clauses: [String] = []
+        var clause = ""
+        for word in sentence.split(separator: " ") {
+            clause += (clause.isEmpty ? "" : " ") + word
+            if let last = word.last, ",;:".contains(last) || word == "—" || word == "–" {
+                clauses.append(clause); clause = ""
+            }
+        }
+        if !clause.isEmpty { clauses.append(clause) }
+        let fitting = clauses.flatMap { $0.count <= maxLen ? [$0] : pack($0.split(separator: " ").map(String.init), maxLen) }
+        return pack(fitting, maxLen)
+    }
+
+    /// Joins parts with spaces into as few strings of at most maxLen as possible, in order.
+    private static func pack(_ parts: [String], _ maxLen: Int) -> [String] {
+        var out: [String] = [], current = ""
+        for p in parts {
+            if current.isEmpty { current = p }
+            else if current.count + 1 + p.count <= maxLen { current += " " + p }
+            else { out.append(current); current = p }
+        }
+        if !current.isEmpty { out.append(current) }
         return out
     }
 

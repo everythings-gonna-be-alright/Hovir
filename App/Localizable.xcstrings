@@ -2849,6 +2849,526 @@
           }
         }
       }
+    },
+    "Apple Intelligence · on this iPhone": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence · на цьому iPhone"
+          }
+        }
+      }
+    },
+    "Audio": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аудіо"
+          }
+        }
+      }
+    },
+    "Clean Up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виправити"
+          }
+        }
+      }
+    },
+    "Couldn't Transcribe": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося розпізнати"
+          }
+        }
+      }
+    },
+    "Couldn't open this file.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відкрити цей файл."
+          }
+        }
+      }
+    },
+    "Couldn't rewrite this text. Try again or pick another style.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося переписати текст. Спробуйте ще раз або виберіть інший стиль."
+          }
+        }
+      }
+    },
+    "Formal": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Офіційно"
+          }
+        }
+      }
+    },
+    "List": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Списком"
+          }
+        }
+      }
+    },
+    "No speech found in this recording.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цьому записі не знайдено мовлення."
+          }
+        }
+      }
+    },
+    "On this iPhone. Nothing is uploaded.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На цьому iPhone. Нічого не надсилається."
+          }
+        }
+      }
+    },
+    "Polite": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввічливо"
+          }
+        }
+      }
+    },
+    "Rewrite": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переписати"
+          }
+        }
+      }
+    },
+    "Rewrite with Apple Intelligence": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переписати з Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Shorter": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коротше"
+          }
+        }
+      }
+    },
+    "Stop dictating first, then try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спершу зупиніть диктування, тоді спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "This audio format isn't supported.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей аудіоформат не підтримується."
+          }
+        }
+      }
+    },
+    "Transcribe Audio File": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розпізнати аудіофайл"
+          }
+        }
+      }
+    },
+    "Transcribing…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розпізнаю…"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати ще"
+          }
+        }
+      }
+    },
+    "This video has no sound.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цьому відео немає звуку."
+          }
+        }
+      }
+    },
+    "This link isn't a web page.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це посилання не веде на вебсторінку."
+          }
+        }
+      }
+    },
+    "This page is too large to read.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця сторінка завелика для читання."
+          }
+        }
+      }
+    },
+    "Couldn't load this page.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося завантажити сторінку."
+          }
+        }
+      }
+    },
+    "There's no article to read on this page.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На цій сторінці немає статті для читання."
+          }
+        }
+      }
+    },
+    "Opening the page…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриваю сторінку…"
+          }
+        }
+      }
+    },
+    "Can't Read This Page": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдається прочитати сторінку"
+          }
+        }
+      }
+    },
+    "Read in": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читати"
+          }
+        }
+      }
+    },
+    "Original (%@)": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінал (%@)"
+          }
+        }
+      }
+    },
+    "Ukrainian": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Українська"
+          }
+        }
+      }
+    },
+    "English": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Англійська"
+          }
+        }
+      }
+    },
+    "Previous paragraph": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попередній абзац"
+          }
+        }
+      }
+    },
+    "Next paragraph": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наступний абзац"
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відтворити"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза"
+          }
+        }
+      }
+    },
+    "Read on this iPhone. Only the page itself was loaded.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читається на цьому iPhone. Завантажено лише саму сторінку."
+          }
+        }
+      }
+    },
+    "Translation isn't downloaded yet, so it's read as written.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переклад ще не завантажено, тож читаю оригінал."
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Швидкість"
+          }
+        }
+      }
+    },
+    "Save to History": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти в історію"
+          }
+        }
+      }
+    },
+    "Saved to History": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено в історію"
+          }
+        }
+      }
+    },
+    "Article": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стаття"
+          }
+        }
+      }
+    },
+    "No Articles": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає статей"
+          }
+        }
+      }
+    },
+    "Share a web page to Hovir to listen to it, then save it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поширте вебсторінку в Hovir, щоб послухати її, а тоді збережіть."
+          }
+        }
+      }
+    },
+    "Listen Again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слухати знову"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Джерело"
+          }
+        }
+      }
+    },
+    "This is a site's home page. Open an article, then share it to Hovir.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це головна сторінка сайту. Відкрийте статтю й поширте її в Hovir."
+          }
+        }
+      }
+    },
+    "Listen": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слухати"
+          }
+        }
+      }
+    },
+    "Open Original Page": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити сторінку"
+          }
+        }
+      }
+    },
+    "Articles": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статті"
+          }
+        }
+      }
+    },
+    "Couldn't play this paragraph. Tap ▶ to try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відтворити абзац. Натисніть ▶, щоб спробувати ще."
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінал"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

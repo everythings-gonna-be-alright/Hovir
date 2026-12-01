@@ -1,0 +1,189 @@
+import Foundation
+import Testing
+@testable import Hovir
+
+/// Reading an article aloud, paragraph by paragraph, optionally translated.
+@MainActor
+struct ReadingSessionTests {
+    let article = Article(title: "Trees", paragraphs: ["One.", "Two.", "Three."], lang: "en",
+                          url: URL(string: "https://example.com")!)
+
+    @Test func readsTitleThenParagraphsInOrder() async {
+        let voice = FakeVoice(autoFinish: true)
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await session.untilFinished()
+        #expect(voice.spoken == [.init(text: "Trees", lang: "en"), .init(text: "One.", lang: "en"),
+                                 .init(text: "Two.", lang: "en"), .init(text: "Three.", lang: "en")])
+        #expect(session.state == .finished)
+    }
+
+    @Test func readsTranslationsInTheTargetLanguage() async {
+        let voice = FakeVoice(autoFinish: true)
+        let session = ReadingSession(article: article, target: "uk", voice: voice, translator: FakeTranslator())
+        session.play()
+        await session.untilFinished()
+        #expect(voice.spoken.map(\.text) == ["[uk] Trees", "[uk] One.", "[uk] Two.", "[uk] Three."])
+        #expect(voice.spoken.allSatisfy { $0.lang == "uk" })
+    }
+
+    @Test func sameLanguageIsNotTranslated() async {
+        let translator = FakeTranslator()
+        let session = ReadingSession(article: article, target: "en", voice: FakeVoice(autoFinish: true), translator: translator)
+        session.play()
+        await session.untilFinished()
+        #expect(translator.calls == 0)
+    }
+
+    /// No language pack (or any translation error): the line is read as written, and the screen can say so.
+    @Test func untranslatableLinesAreReadAsWrittenAndFlagged() async {
+        let voice = FakeVoice(autoFinish: true)
+        let session = ReadingSession(article: article, target: "uk", voice: voice, translator: FailingTranslator())
+        #expect(session.translationFailed == false)
+        session.play()
+        await session.untilFinished()
+        #expect(voice.spoken.first == .init(text: "Trees", lang: "en"))
+        #expect(session.translationFailed)
+    }
+
+    @Test func pauseStopsAndPlayResumesTheSameParagraph() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)        // the title…
+        voice.finishLine()
+        await voice.waitForLine(2)        // …read; now on "One."
+        session.pause()
+        #expect(session.state == .paused)
+        #expect(voice.stops == 1)
+        #expect(session.index == 1)
+        session.play()
+        await voice.waitForLine(3)
+        #expect(voice.spoken.last?.text == "One.")   // "One." again, from its start
+    }
+
+    @Test func progressRunsFromZeroToOne() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        #expect(session.progress == 0)
+        session.play()
+        await voice.waitForLine(1)
+        voice.finishLine()
+        await voice.waitForLine(2)
+        #expect(session.progress == 0.25)   // 1 of 4 lines done
+        session.jump(to: 3)
+        await voice.waitForLine(3)          // now on the last line
+        voice.finishLine()
+        await session.untilFinished()
+        #expect(session.progress == 1)
+    }
+
+    /// 1×, 1.5×, 2×: the voice speeds up at once, and stays that fast for the following lines.
+    @Test func speedGoesToTheVoice() async {
+        let voice = FakeVoice(autoFinish: true)
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        #expect(session.speed == 1)
+        session.speed = 2
+        #expect(voice.speed == 2)
+    }
+
+    /// Save to History: the whole article, and when reading translated, the whole translation (lines not
+    /// reached yet are translated for it), title first, paragraphs separated by blank lines.
+    @Test func transcriptHoldsTheWholeArticleAndItsTranslation() async {
+        let session = ReadingSession(article: article, target: "uk", voice: FakeVoice(autoFinish: false), translator: FakeTranslator())
+        let saved = await session.transcript()
+        #expect(saved.text == "Trees\n\nOne.\n\nTwo.\n\nThree.")
+        #expect(saved.translation == "[uk] Trees\n\n[uk] One.\n\n[uk] Two.\n\n[uk] Three.")
+        let plain = ReadingSession(article: article, target: nil, voice: FakeVoice(autoFinish: true), translator: FakeTranslator())
+        #expect(await plain.transcript().translation == nil)
+    }
+
+    /// A page is read in its own language when we speak it (Ukrainian, English); anything else in English.
+    @Test(arguments: [("uk", nil), ("en", nil), ("de", "en"), ("pl", "en"), ("fr", "en")] as [(String, String?)])
+    func startsInThePagesLanguageElseEnglish(_ page: String, _ target: String?) {
+        #expect(ReadingSession.defaultTarget(forPageIn: page) == target)
+    }
+
+    /// The voice couldn't speak a line (no audio in the background, a failed model): the reader stops on that
+    /// line instead of racing through the rest of the article in silence.
+    @Test func aLineTheVoiceCouldNotSpeakPausesThereInsteadOfSkipping() async {
+        let voice = FakeVoice(autoFinish: true)
+        voice.failFrom = 2        // the title and "One." are spoken, then the voice fails
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await session.untilFinished()
+        #expect(session.state == .paused)
+        #expect(session.index == 2)               // still on "Two.", not at the end
+        #expect(session.voiceFailed)
+    }
+
+    @Test func nextAndPreviousMoveBetweenParagraphs() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)        // the title
+        session.next()
+        await voice.waitForLine(2)
+        #expect(voice.spoken.last?.text == "One.")
+        session.next()
+        await voice.waitForLine(3)
+        #expect(voice.spoken.last?.text == "Two.")
+        session.previous()
+        await voice.waitForLine(4)
+        #expect(voice.spoken.last?.text == "One.")
+        #expect(session.state == .playing)
+    }
+}
+
+/// The voice: records what it was asked to say. autoFinish: each line ends at once; else when the test says.
+@MainActor
+final class FakeVoice: ReadingVoice {
+    struct Line: Equatable { var text: String; var lang: String }
+    private(set) var spoken: [Line] = []
+    private(set) var stops = 0
+    var speed: Float = 1
+    let autoFinish: Bool
+    private var current: CheckedContinuation<Void, Never>?
+
+    init(autoFinish: Bool) { self.autoFinish = autoFinish }
+
+    /// from this line on (0-based count of lines asked for), saying fails
+    var failFrom = Int.max
+
+    func say(_ text: String, lang: String) async -> Bool {
+        spoken.append(Line(text: text, lang: lang))
+        if spoken.count > failFrom { return false }
+        if autoFinish { return true }
+        await withCheckedContinuation { current = $0 }
+        return true
+    }
+
+    func stop() {
+        stops += 1
+        current?.resume(); current = nil
+    }
+
+    /// the line being said ends by itself
+    func finishLine() { current?.resume(); current = nil }
+
+    /// Waits until n lines have been started.
+    func waitForLine(_ n: Int) async {
+        while spoken.count < n { await Task.yield() }
+    }
+}
+
+/// Translation: "[uk] One." style, counting calls.
+@MainActor
+final class FakeTranslator: ReadingTranslator {
+    private(set) var calls = 0
+    func translate(_ text: String, from: String, to: String) async throws -> String {
+        calls += 1
+        return "[\(to)] \(text)"
+    }
+}
+
+@MainActor
+final class FailingTranslator: ReadingTranslator {
+    struct NoPack: Error {}
+    func translate(_ text: String, from: String, to: String) async throws -> String { throw NoPack() }
+}

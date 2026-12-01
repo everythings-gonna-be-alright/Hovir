@@ -60,6 +60,11 @@ final class NaturalVoice: NSObject, ObservableObject {
     private var request = 0  // bumps on every speak/stop: a stale result is dropped
     private let audioEngine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
+    /// faster playback without the chipmunk voice (time-stretched, pitch kept)
+    private let timePitch = AVAudioUnitTimePitch()
+
+    /// 1 = normal, up to 2; applies to what is playing now too.
+    func setSpeed(_ speed: Float) { timePitch.rate = speed }
     private var engineFormat: AVAudioFormat?
 
     override private init() {
@@ -166,7 +171,8 @@ final class NaturalVoice: NSObject, ObservableObject {
         preload()
         request += 1
         let mine = request, voice = self.voice
-        let pieces = Supertonic.chunks(text, maxLen: 120)
+        // short pieces: the model's memory grows steeply with length (120 characters peaked at ~1 GB on an iPhone)
+        let pieces = Supertonic.chunks(text, maxLen: 80)
         queue.async { [weak self] in
             // runs after loading (same queue)
             guard let self, let tts = self.tts else {
@@ -183,6 +189,9 @@ final class NaturalVoice: NSObject, ObservableObject {
                 if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
                 #if DEBUG
                 let t0 = Date()
+                #endif
+                #if DEBUG
+                Self.log("piece (\(piece.count)): \(piece)")
                 #endif
                 let result = Result { try tts.synthesize(piece, lang: lang, voice: voice) }
                 let isFirst = first
@@ -205,6 +214,24 @@ final class NaturalVoice: NSObject, ObservableObject {
         return true
     }
 
+    /// The models run on the CPU (the app is reading in the background, where iOS refuses GPU work).
+    private(set) var onCPU = false
+
+    /// Moves the voice to the CPU (on: reading on with the screen locked) or back to the GPU. The models are
+    /// swapped on the voice's own queue, so lines already asked for wait for the new ones instead of failing.
+    func useCPU(_ on: Bool) {
+        guard on != onCPU, status == .installed, enabled else { return }
+        onCPU = on
+        queue.async { [weak self] in
+            guard let self else { return }
+            let t0 = Date()
+            self.tts = nil   // first: never both sets of models in memory at once
+            self.tts = try? Supertonic(dir: Self.dir, cacheDir: Self.cacheDir, cpuOnly: on) { _, _ in }
+            let ms = Int(Date().timeIntervalSince(t0) * 1000)
+            DispatchQueue.main.async { Self.log("moved to \(on ? "CPU" : "GPU") in \(ms) ms") }
+        }
+    }
+
     /// Loads the model and warms it up (Core ML compiles on first use), off the main thread.
     func preload() {
         guard status == .installed, enabled, !loading, engine != .ready else { return }
@@ -215,7 +242,7 @@ final class NaturalVoice: NSObject, ObservableObject {
             guard let self, self.tts == nil else { return }
             let t0 = Date()
             do {
-                let tts = try Supertonic(dir: Self.dir, cacheDir: Self.cacheDir) { step, of in
+                let tts = try Supertonic(dir: Self.dir, cacheDir: Self.cacheDir, cpuOnly: self.onCPU) { step, of in
                     DispatchQueue.main.async { if self.loading { self.engine = .loading(Double(step) / Double(of + 1)) } }
                 }
                 _ = try tts.synthesize("Hi.", lang: "en", voice: "F1")  // warm-up
@@ -274,8 +301,9 @@ final class NaturalVoice: NSObject, ObservableObject {
         samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
         if engineFormat != format {
             audioEngine.stop()
-            if engineFormat == nil { audioEngine.attach(playerNode) }
-            audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: format)
+            if engineFormat == nil { audioEngine.attach(playerNode); audioEngine.attach(timePitch) }
+            audioEngine.connect(playerNode, to: timePitch, format: format)
+            audioEngine.connect(timePitch, to: audioEngine.mainMixerNode, format: format)
             engineFormat = format
         }
         if restart { playerNode.stop(); pending = 0; allQueued = false }

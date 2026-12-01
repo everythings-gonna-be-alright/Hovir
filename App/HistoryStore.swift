@@ -14,12 +14,23 @@ struct Dictation: Identifiable, Codable, Hashable {
     var phrases: [SavedPhrase]? = nil
     /// Dictated in the app (a voice note) or through the keyboard; nil in entries saved before this existed.
     var source: Source? = nil
+    /// a web page saved from Listen & Translate: where it came from (to listen again)
+    var url: URL? = nil
 
-    enum Source: String, Codable { case app, keyboard }
+    /// file: an audio file or voice message transcribed in the app (shown with the voice notes);
+    /// web: an article saved from Listen & Translate
+    enum Source: String, Codable { case app, keyboard, file, web }
 
     /// What History shows it as.
-    enum Kind: CaseIterable { case voiceNote, keyboard, conversation }
-    var kind: Kind { session != nil ? .conversation : source == .keyboard ? .keyboard : .voiceNote }
+    enum Kind: CaseIterable { case voiceNote, keyboard, conversation, article }
+    var kind: Kind {
+        if session != nil { return .conversation }
+        switch source {
+        case .keyboard: return .keyboard
+        case .web: return .article
+        default: return .voiceNote
+        }
+    }
 }
 
 /// One phrase of a saved conversation (same id as the on-screen Phrase, so removing it there removes it here).
@@ -58,9 +69,9 @@ final class HistoryStore: ObservableObject {
     }
 
     func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
-             session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil) {
+             session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil, url: URL? = nil) {
         items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation,
-                               session: session, phrases: phrases, source: source))
+                               session: session, phrases: phrases, source: source, url: url))
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
         save()

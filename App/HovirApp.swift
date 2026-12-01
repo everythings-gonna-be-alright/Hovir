@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 @main
 struct HovirApp: App {
@@ -18,6 +19,7 @@ struct HovirApp: App {
         NaturalVoice.clearStaleDownloads()  // no download runs yet at launch
         Speaker.shared.engine = { NaturalVoice.shared.speak($0, lang: $1) }
         Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
+        Speaker.shared.engineSpeed = { NaturalVoice.shared.setSpeed($0) }
         DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard in
             Task { @MainActor in
                 let feed = PhraseFeed.shared
@@ -119,6 +121,10 @@ struct HovirApp: App {
                 .environmentObject(history)
                 // hovir://start?listen=1 comes from the keyboard's mic key when no session is open
                 .onOpenURL { url in
+                    // a voice message or recording shared from another app (Share › Hovir, Open in Hovir)
+                    if url.isFileURL { FileTranscriber.shared.open(url); return }
+                    // the Share extension left a link or a file in the inbox
+                    if url == SharedInbox.openURL { Incoming.shared.takeInbox(); return }
                     guard url.scheme == Bridge.urlScheme, url.host == "start" else { return }
                     let listen = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                         .queryItems?.contains { $0.name == "listen" && $0.value == "1" } ?? false
@@ -132,6 +138,11 @@ enum AppTab: Hashable { case dictate, history, settings }
 
 struct RootView: View {
     @EnvironmentObject private var service: DictationService
+    @ObservedObject private var transcriber = FileTranscriber.shared
+    @ObservedObject private var incoming = Incoming.shared
+    #if DEBUG
+    @State private var debugRewrite: String?
+    #endif
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarded") private var onboarded = false
     /// The user went to Settings from onboarding's last step (adding the keyboard): it counts as finished.
@@ -176,20 +187,41 @@ struct RootView: View {
         TabView(selection: $tab) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) { DictateView().tint(Color("AccentColor")) }
-            Tab("History", systemImage: "clock.arrow.circlepath", value: .history) { HistoryView().tint(Color("AccentColor")) }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
+                // high contrast: pure black in dark mode, pure white in light mode
+                HistoryView().tint(Color("AccentColor"))
+            }
             Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView().tint(Color("AccentColor")) }
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
+        #if DEBUG
+        .task {
+            // diagnostics: memory warnings (with what's left), so a silent termination can be told apart
+            NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+                NSLog("Hovir diag: MEMORY WARNING, %d MB left", os_proc_available_memory() / 1_048_576)
+            }
+            if ProcessInfo.processInfo.environment["HOVIR_MEMLOG"] != nil {
+                while !Task.isCancelled {
+                    NSLog("Hovir diag: %d MB left", os_proc_available_memory() / 1_048_576)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+        }
+        .onChange(of: scenePhase) { NSLog("Hovir diag: scene %@", String(describing: scenePhase)) }
+        #endif
         .onChange(of: scenePhase) {
             // the mic session is kept ready only while the app is in front
             if scenePhase == .background { service.coolDown() }
+            // reading a page with the screen about to lock: the voice must leave the GPU first
+            if scenePhase != .active { BackgroundPlayback.shared.leavingForeground() }
             guard scenePhase == .active else { return }
             service.prewarm()
             service.reloadLangs()
             NaturalVoice.shared.preload()
             HistoryStore.shared.importFromKeyboard()
+            incoming.takeInbox()
         }
         // dictating from another tab (or the keyboard) shows a mini "now listening" bar, like a mini player
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
@@ -205,6 +237,31 @@ struct RootView: View {
         }
         // relaunched after adding the keyboard in Settings: onboarding is done, it never shows
         .onAppear { if Self.setupFinishedInSettings { onboarded = true } }
+        // an audio file being transcribed (shared from another app, or imported in History)
+        .sheet(isPresented: Binding(get: { transcriber.phase != nil }, set: { if !$0 { transcriber.phase = nil } })) {
+            TranscribeSheet()
+        }
+        // a web page shared from Safari (or any app): Listen & Translate
+        .sheet(isPresented: Binding(get: { incoming.listenURL != nil }, set: { if !$0 { incoming.listenURL = nil } })) {
+            if let url = incoming.listenURL { ListenView(url: url) }
+        }
+        #if DEBUG
+        // HOVIR_LISTEN=https://…: open Listen on that page (simulator tests)
+        .task {
+            if let link = ProcessInfo.processInfo.environment["HOVIR_LISTEN"] { incoming.listenURL = URL(string: link) }
+        }
+        // HOVIR_REWRITE="text": open the rewrite screen on that text (simulator tests)
+        .sheet(isPresented: Binding(get: { debugRewrite != nil }, set: { if !$0 { debugRewrite = nil } })) {
+            RewriteView(original: debugRewrite ?? "")
+        }
+        .task { debugRewrite = ProcessInfo.processInfo.environment["HOVIR_REWRITE"] }
+        // HOVIR_TRANSCRIBE=/path/to/audio: transcribe that file on launch (simulator tests)
+        .task {
+            guard let path = ProcessInfo.processInfo.environment["HOVIR_TRANSCRIBE"] else { return }
+            try? await Task.sleep(for: .seconds(1))
+            transcriber.open(URL(fileURLWithPath: path))
+        }
+        #endif
     }
 }
 

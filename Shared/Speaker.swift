@@ -17,6 +17,14 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// A better engine (the app's natural voice) gets first go; returns false to fall back to Apple's.
     var engine: ((_ text: String, _ lang: String) -> Bool)?
     var engineStop: (() -> Void)?
+    /// tells the better engine the new speed
+    var engineSpeed: ((Float) -> Void)?
+
+    /// 1 = normal, up to 2 (Listen & Translate's speed control). The natural voice follows at once; Apple's
+    /// voice from its next line.
+    var speed: Float = 1 {
+        didSet { engineSpeed?(speed) }
+    }
 
     private override init() {
         super.init()
@@ -56,7 +64,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let code = lang ?? (text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } ? "uk" : "en")
         current = text
         phase = .preparing
-        if engine?(text, code) == true { naturalPlaying = true; return }
+        // the natural voice speaks Ukrainian and English; any other language goes to Apple's voice for it
+        if ["uk", "en"].contains(code), engine?(text, code) == true { naturalPlaying = true; return }
         speakSystem(text, lang: code)
     }
 
@@ -68,9 +77,14 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.voice(for: code)
-        u.rate = AVSpeechUtteranceDefaultSpeechRate
+        // Apple's rate scale isn't linear: 0.5 is normal, ~0.62 sounds like 1.5×, ~0.7 like 2×
+        u.rate = min(AVSpeechUtteranceDefaultSpeechRate + (speed - 1) * 0.2, AVSpeechUtteranceMaximumSpeechRate)
         synth.speak(u)
     }
+
+    /// Listen & Translate: Apple's voice plays through the app's own audio session (kept active, and allowed to
+    /// play in the background) instead of a separate one, which iOS doesn't start for an app in the background.
+    func useAppAudioSession(_ on: Bool) { synth.usesApplicationAudioSession = on }
 
     func stop() {
         engineStop?()
@@ -83,8 +97,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     var isSpeaking: Bool { synth.isSpeaking }
 
     private static func voice(for code: String) -> AVSpeechSynthesisVoice? {
-        let prefix = code == "uk" ? "uk" : "en"
-        let preferred = code == "uk" ? "uk-UA" : "en-US"
+        let prefix = code
+        let preferred = code == "uk" ? "uk-UA" : code == "en" ? "en-US" : code
         let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(prefix) }
         return voices.max { a, b in
             (a.quality.rawValue, a.language == preferred ? 1 : 0) < (b.quality.rawValue, b.language == preferred ? 1 : 0)
