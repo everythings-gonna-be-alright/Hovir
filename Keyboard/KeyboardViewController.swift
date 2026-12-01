@@ -1075,7 +1075,15 @@ final class KeyTouchSurface: UIView {
         logQueue.async {
             guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) else { return }
             let url = dir.appendingPathComponent("keyboard-touch.log")
-            if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(line); try? h.close() }
+            if let h = try? FileHandle(forWritingTo: url) {
+                // capped: past 1 MB the older half goes
+                if h.seekToEndOfFile() > 1_000_000, let all = try? Data(contentsOf: url) {
+                    try? h.close()
+                    try? (all.suffix(500_000) + line).write(to: url)
+                } else {
+                    h.write(line); try? h.close()
+                }
+            }
             else { try? line.write(to: url) }
         }
         #endif

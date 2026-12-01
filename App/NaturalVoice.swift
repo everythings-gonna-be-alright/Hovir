@@ -67,6 +67,14 @@ final class NaturalVoice: NSObject, ObservableObject {
 
     // MARK: download
 
+    /// Partial downloads that a killed or failed download left in tmp (90 MB seen): cleared at launch, when
+    /// no download is running.
+    static func clearStaleDownloads() {
+        let tmp = FileManager.default.temporaryDirectory
+        guard let files = try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) else { return }
+        for f in files where f.lastPathComponent.hasPrefix("CFNetworkDownload_") { try? FileManager.default.removeItem(at: f) }
+    }
+
     func download() {
         switch status {
         case .notInstalled, .failed: break

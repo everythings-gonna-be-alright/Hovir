@@ -15,6 +15,7 @@ struct HovirApp: App {
             try? FileManager.default.copyItem(at: src, to: dst)
         }
         #endif
+        NaturalVoice.clearStaleDownloads()  // no download runs yet at launch
         Speaker.shared.engine = { NaturalVoice.shared.speak($0, lang: $1) }
         Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
         DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard in

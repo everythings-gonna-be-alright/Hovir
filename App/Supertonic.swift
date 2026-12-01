@@ -44,14 +44,29 @@ final class Supertonic {
             progress(i, 4)
             let path = onnx.appendingPathComponent("\(name).onnx").path
             var last: Error?
-            for format in ["MLProgram", "NeuralNetwork"] {
+            let formats = ["MLProgram", "NeuralNetwork"]
+            // the format that worked for this model on this iPhone last time goes first (it rarely changes);
+            // a failed format isn't tried again on every launch, which also left its half-built cache behind
+            let remembered = UserDefaults.standard.string(forKey: "ttsFormat.\(name)")
+            let order = remembered.map { r in [r] + formats.filter { $0 != r } } ?? formats
+            for format in order {
+                let dir = cacheDir.appendingPathComponent("\(name)-\(format)")
                 do {
-                    let dir = cacheDir.appendingPathComponent("\(name)-\(format)")
                     let s = try HVOnnxSession(path: path, format: format, cacheDir: dir.path)
                     placement.append("\(name): \(format)")
+                    UserDefaults.standard.set(format, forKey: "ttsFormat.\(name)")
                     Self.pruneCache(dir)
+                    // the other format's compiled copies are never used now: hundreds of MB
+                    for other in formats where other != format {
+                        try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("\(name)-\(other)"))
+                    }
                     return s
-                } catch { last = error; Self.debugLog("\(name) \(format) failed: \(error.localizedDescription.prefix(160))") }
+                } catch {
+                    last = error
+                    Self.debugLog("\(name) \(format) failed: \(error.localizedDescription.prefix(160))")
+                    // a failed build leaves 100-600 MB of partial output: drop it at once (leaked GBs before)
+                    try? FileManager.default.removeItem(at: dir)
+                }
             }
             if let s = try? HVOnnxSession(path: path, format: nil, cacheDir: nil) {
                 placement.append("\(name): CPU")
