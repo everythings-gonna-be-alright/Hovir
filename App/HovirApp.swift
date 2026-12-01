@@ -100,12 +100,6 @@ struct HovirApp: App {
                 }
                 #endif
                 .task {
-                    // HOVIR_INTENT_TEST=/path/to.wav: the Action Button dictation, end to end, with that speech
-                    guard let wav = ProcessInfo.processInfo.environment["HOVIR_INTENT_TEST"] else { return }
-                    try? await Task.sleep(for: .seconds(2))
-                    await DictationService.shared.runIntentTest(wav)
-                }
-                .task {
                     guard let kind = ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] else { return }
                     service.translatePair = kind.hasPrefix("plain") ? "" : "uk-en"
                     try? await Task.sleep(for: .seconds(1))  // after the pair change has retranslated the (empty) feed

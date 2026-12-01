@@ -226,15 +226,6 @@ extension Bridge {
     private static var micSoundOffURL: URL { dir.appendingPathComponent("mic-sound-off") }
     private static var hapticsOnURL: URL { dir.appendingPathComponent("haptics-on") }
 
-    private static var typedURL: URL { dir.appendingPathComponent("keyboard-typed.txt") }
-
-    /// The app's utterance the Hovir keyboard last typed into a text field (written as it inserts the app's
-    /// dictation). The Action Button dictation copies its text only when the keyboard didn't type it.
-    static var keyboardTypedUtterance: Int {
-        get { Int((try? String(contentsOf: typedURL, encoding: .utf8)) ?? "") ?? -1 }
-        set { try? String(newValue).write(to: typedURL, atomically: true, encoding: .utf8) }
-    }
-
     private static var keyboardHistoryOffURL: URL { dir.appendingPathComponent("keyboard-history-off") }
 
     /// Whether what's dictated through the keyboard goes into History (Settings › Input History; on by

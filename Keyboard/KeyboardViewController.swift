@@ -396,8 +396,6 @@ final class KeyboardModel: ObservableObject {
         guard s.committed.count > inserted else { return }
         insert(String(s.committed.dropFirst(inserted)))
         inserted = s.committed.count
-        // tells the app this utterance went into a text field (the Action Button dictation then skips the clipboard)
-        if Bridge.keyboardTypedUtterance != s.utterance { Bridge.keyboardTypedUtterance = s.utterance }
     }
 
     /// iOS's begin_record / end_record tones (the ones system dictation plays).

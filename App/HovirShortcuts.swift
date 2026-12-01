@@ -1,9 +1,11 @@
 import AppIntents
 
-/// The one action Hovir offers iOS: Dictate with Hovir, for the Action Button (Settings › Action Button › Shortcut).
+/// "Hey Siri, start Hovir", and the action in Shortcuts / the Action button list.
 struct HovirShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: DictateIntent(), phrases: ["Dictate with \(.applicationName)", "\(.applicationName) dictate"],
-                    shortTitle: "Dictate", systemImageName: "mic.fill")
+        AppShortcut(intent: StartSessionIntent(), phrases: ["Start \(.applicationName)", "Turn on \(.applicationName)"],
+                    shortTitle: "Start Hovir", systemImageName: "waveform")
+        AppShortcut(intent: StopSessionIntent(), phrases: ["Stop \(.applicationName)", "Turn off \(.applicationName)"],
+                    shortTitle: "Stop Hovir", systemImageName: "stop.fill")
     }
 }

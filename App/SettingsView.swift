@@ -1,4 +1,3 @@
-import AppIntents
 import SwiftUI
 
 /// Language choices, shared with the keyboard's picker.
@@ -63,9 +62,6 @@ struct SettingsView: View {
                         } label: {
                             SettingsLabel("Keyboard", symbol: "keyboard.badge.ellipsis", color: .indigo)
                         }
-                    }
-                    NavigationLink { ActionButtonSettings() } label: {
-                        SettingsLabel("Action Button", symbol: "button.horizontal.top.press.fill", color: .orange)
                     }
                     NavigationLink { HistorySettings() } label: {
                         LabeledContent {
@@ -275,57 +271,6 @@ private struct KeyboardSettings: View {
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// The Action Button (or any shortcut): Hovir's Dictate action, and how to set it up. Apps can't assign the
-/// Action Button themselves; iOS lets the user pick the action in Settings.
-private struct ActionButtonSettings: View {
-    var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    Label("Press to dictate, press again to stop", systemImage: "button.horizontal.top.press.fill")
-                        .font(.headline)
-                    Text("Hovir listens in the background. With the Hovir keyboard open, your words are typed as you speak. Otherwise your shortcut copies the text when you stop: long-press the field and tap Paste.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, Space.xs)
-            }
-
-            Section {
-                Step(number: 1, text: "In Shortcuts, tap + and add the action Dictate with Hovir.")
-                Step(number: 2, text: "Add the action Copy to Clipboard under it, and name the shortcut Hovir.")
-                Step(number: 3, text: "In iOS Settings › Action Button, swipe to Shortcut and choose Hovir.")
-                Button {
-                    if let url = URL(string: "shortcuts://create-shortcut") { UIApplication.shared.open(url) }
-                } label: {
-                    Label("Open Shortcuts", systemImage: "square.2.layers.3d")
-                }
-            } header: {
-                Text("Set Up")
-            } footer: {
-                Text("The Copy to Clipboard step is what lets you paste the text: iOS doesn't let apps in the background use the clipboard. The Action Button is on iPhone 15 Pro and later.")
-            }
-        }
-        .navigationTitle("Action Button")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private struct Step: View {
-        let number: Int
-        let text: String
-        var body: some View {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Text("\(number)")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(Color.brand, in: .circle)
-                Text(text.localized)
-            }
-        }
     }
 }
 
