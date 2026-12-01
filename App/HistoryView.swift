@@ -17,29 +17,22 @@ struct HistoryView: View {
     private var selecting: Bool { editMode.isEditing }
     /// a long press started select mode (the haptic)
     @State private var heldToSelect = 0
-    /// the finger that held is still to lift: its release must not count as a tap (it would untick the entry)
-    @State private var ignoreNextTap = false
-    /// the entry under a finger that is holding (its card shrinks a little, like in Apple's apps)
-    @GestureState private var holding: UUID?
 
-    /// Touch and hold an entry: the card sinks under the finger, then a crisp haptic, and select mode springs
-    /// in with that entry selected.
-    private func selectOnHold(_ id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.45)
-            .updating($holding) { _, state, _ in if !selecting { state = id } }
-            .onEnded { _ in
-                guard !selecting else { return }
-                heldToSelect += 1
-                ignoreNextTap = true
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-                    editMode = .active
-                    selection = [id]
-                }
-            }
+    /// when a hold started select mode: the finger's release right after must not count as a tap (it would
+    /// untick the entry); a time, not a flag, so a cancelled release can't swallow a later tap
+    @State private var heldAt: Date?
+
+    /// Touch and hold an entry: a crisp haptic, and select mode springs in with that entry selected.
+    /// UIKit's long press (not SwiftUI's): it gives way to the list's scrolling, SwiftUI's held on to swipes.
+    private func holdToSelect(_ id: UUID) {
+        guard !selecting else { return }
+        heldToSelect += 1
+        heldAt = Date()
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+            editMode = .active
+            selection = [id]
+        }
     }
-
-    /// the card's press: sinks slowly while held (it reads as "keep holding"), springs back on release
-    private func pressScale(_ id: UUID) -> CGFloat { holding == id ? 0.95 : 1 }
 
     /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
     /// same place, so no card changes size and nothing moves); otherwise it opens the entry.
@@ -50,13 +43,10 @@ struct HistoryView: View {
             else { HistoryRow(item: entry.items[0], mark: mark) }
         }
         .historyCard(chevron: !selecting)
-        .scaleEffect(pressScale(entry.id))
-        .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6),
-                   value: holding == entry.id)
         // one button in both modes (a link while browsing and a button while selecting were two different
         // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
         Button {
-            if ignoreNextTap { ignoreNextTap = false; return }
+            if let h = heldAt, Date().timeIntervalSince(h) < 1.5 { heldAt = nil; return }
             if selecting {
                 withAnimation(.snappy(duration: 0.25)) {
                     if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
@@ -126,7 +116,7 @@ struct HistoryView: View {
                                         Button { copy(entry.items[0]) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
                                     }
                                 }
-                                .simultaneousGesture(selectOnHold(entry.id))
+                                .gesture(HoldGesture { holdToSelect(entry.id) })
                         }
                     } header: {
                         Text(Self.dayTitle(group.day))
@@ -626,7 +616,9 @@ private extension View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24, style: .continuous))
+        // the translation bubbles' material: a dark backing under neutral Liquid Glass
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(uiColor: .systemBackground).opacity(0.62)))
+        .glass(in: .rect(cornerRadius: 24, style: .continuous), tint: nil)
     }
 
     /// The row around a card: no background, separator or system chevron of its own; the page's margins.
@@ -661,11 +653,32 @@ private extension View {
 
 /// A swipe action as its icon alone, filled and larger; the title stays for VoiceOver.
 /// A history card's tap: dims a touch while pressed (what a list row's highlight did).
+/// Held, the card sinks slowly (it reads as "keep holding"); released, it springs back. A button's press is
+/// cancelled the moment the list starts scrolling, so this never fights a swipe.
 private struct CardPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6),
+                       value: configuration.isPressed)
+    }
+}
+
+/// UIKit's long press as a SwiftUI gesture: it fails as soon as the finger moves (so the list scrolls).
+private struct HoldGesture: UIGestureRecognizerRepresentable {
+    let action: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let r = UILongPressGestureRecognizer()
+        r.minimumPressDuration = 0.45
+        r.allowableMovement = 10
+        r.cancelsTouchesInView = false  // the card's own press (sink) keeps running
+        return r
+    }
+
+    func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) {
+        if r.state == .began { action() }
     }
 }
 
