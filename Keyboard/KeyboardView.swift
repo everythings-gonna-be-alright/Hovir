@@ -1168,12 +1168,12 @@ private struct RecordingBar: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)],
                                          startPoint: .leading, endPoint: .trailing))
-                    .contentTransition(.opacity)
-                    .animation(.easeOut(duration: 0.15), value: words)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
+        .animation(.easeOut(duration: 0.2), value: model.liveWords.isEmpty)  // words fade in and out quickly
         .accessibilityElement()
         .accessibilityLabel("Recording, tap to stop")
     }
