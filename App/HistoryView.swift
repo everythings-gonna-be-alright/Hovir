@@ -38,6 +38,31 @@ struct HistoryView: View {
     /// the card's press: sinks slowly while held (it reads as "keep holding"), springs back on release
     private func pressScale(_ id: UUID) -> CGFloat { holding == id ? 0.95 : 1 }
 
+    /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
+    /// same place, so no card changes size and nothing moves); otherwise it opens the entry.
+    @ViewBuilder private func entryRow(_ entry: Entry) -> some View {
+        let mark: Bool? = selecting ? selection.contains(entry.id) : nil
+        let card = Group {
+            if entry.isConversation { ConversationRow(items: entry.items, mark: mark) }
+            else { HistoryRow(item: entry.items[0], mark: mark) }
+        }
+        .historyCard(chevron: !selecting)
+        .scaleEffect(pressScale(entry.id))
+        .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6),
+                   value: holding == entry.id)
+        if selecting {
+            Button {
+                if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
+            } label: { card }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: selection.contains(entry.id))
+        } else if entry.isConversation {
+            NavigationLink(value: Route.conversation(entry.id)) { card }
+        } else {
+            NavigationLink(value: Route.dictation(entry.items[0])) { card }
+        }
+    }
+
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
         let id: UUID
@@ -75,39 +100,25 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            List(selection: $selection) {
+            List {
                 ForEach(days, id: \.day) { group in
                     Section {
                         ForEach(group.entries) { entry in
-                            if entry.isConversation {
-                                NavigationLink(value: Route.conversation(entry.id)) {
-                                    ConversationRow(items: entry.items).historyCard()
-                                        .scaleEffect(pressScale(entry.id))
-                                        .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6), value: holding == entry.id)
-                                }
-                                    .historyCardRow()
-                                    .tag(entry.id)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                        Button(role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
-                                    }
-                                    .simultaneousGesture(selectOnHold(entry.id))
-                            } else {
-                                let item = entry.items[0]
-                            NavigationLink(value: Route.dictation(item)) {
-                                HistoryRow(item: item).historyCard()
-                                    .scaleEffect(pressScale(entry.id))
-                                    .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6), value: holding == entry.id)
-                            }
+                            entryRow(entry)
                                 .historyCardRow()
-                                .tag(entry.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) { withAnimation(.smooth) { history.delete(item) } } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
+                                    Button(role: .destructive) {
+                                        withAnimation(.smooth) {
+                                            if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
+                                        }
+                                    } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
                                 }
                                 .swipeActions(edge: .leading) {
-                                    Button { copy(item) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
+                                    if !entry.isConversation {
+                                        Button { copy(entry.items[0]) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
+                                    }
                                 }
                                 .simultaneousGesture(selectOnHold(entry.id))
-                            }
                         }
                     } header: {
                         Text(Self.dayTitle(group.day))
@@ -164,8 +175,9 @@ struct HistoryView: View {
                 }
             }
             .searchable(text: $query, prompt: "Search dictations")
-            .navigationTitle("History")
-            .environment(\.editMode, $editMode)
+            // while selecting, the title itself counts ("2 Selected"), like Mail and Photos: a subtitle line
+            // under it pushed the whole list down
+            .navigationTitle(selecting ? String(format: "%lld Selected".localized, selection.count) : "History".localized)
             .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.9), trigger: heldToSelect)
             #if DEBUG
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
@@ -221,7 +233,6 @@ struct HistoryView: View {
                 }
             }
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
-            .navigationSubtitleCount(selecting ? selection.count : nil)
             .confirmationDialog(String(format: "Delete %lld items?".localized, selection.count),
                                 isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { deleteSelected() }
@@ -345,10 +356,12 @@ struct HistoryView: View {
 
 private struct HistoryRow: View {
     let item: Dictation
+    /// selecting: whether it is ticked (nil: not selecting)
+    var mark: Bool? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            KindBadge(kind: item.kind)
+            KindBadge(kind: item.kind, mark: mark)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.text)
                     .font(.body)
@@ -389,13 +402,26 @@ private struct MetaLine: View {
 /// The entry's kind at a glance: a small tinted circle with its symbol.
 private struct KindBadge: View {
     let kind: Dictation.Kind
+    /// selecting: a check circle in the badge's place (nil: the kind's symbol)
+    var mark: Bool? = nil
     var body: some View {
-        // monochrome like the rest of the app: the symbol tells the kind apart, not a colour
-        Image(systemName: HistoryView.icon(kind))
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.primary.opacity(0.85))
-            .frame(width: 32, height: 32)
-            .background(Color.primary.opacity(0.1), in: .circle)
+        ZStack {
+            // monochrome like the rest of the app: the symbol tells the kind apart, not a colour
+            Image(systemName: HistoryView.icon(kind))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary.opacity(0.85))
+                .frame(width: 32, height: 32)
+                .background(Color.primary.opacity(0.1), in: .circle)
+                .opacity(mark == nil ? 1 : 0)
+                .scaleEffect(mark == nil ? 1 : 0.6)
+            Image(systemName: mark == true ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(mark == true ? Color.brand : Color.secondary)
+                .contentTransition(.symbolEffect(.replace.offUp))
+                .opacity(mark == nil ? 0 : 1)
+                .scaleEffect(mark == nil ? 0.6 : 1)
+        }
+        .frame(width: 32, height: 32)
             .accessibilityHidden(true)
     }
 }
@@ -477,6 +503,8 @@ struct DictationDetail: View {
 private struct ConversationRow: View {
     /// newest first, as stored
     let items: [Dictation]
+    /// selecting: whether it is ticked (nil: not selecting)
+    var mark: Bool? = nil
 
     private var phrases: [SavedPhrase] { items.reversed().flatMap { $0.phrases ?? [] } }
     private var langs: [String] {
@@ -487,7 +515,7 @@ private struct ConversationRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            KindBadge(kind: .conversation)
+            KindBadge(kind: .conversation, mark: mark)
             VStack(alignment: .leading, spacing: 4) {
                 // how it started, and the reply (each in its speaker's colour)
                 ForEach(phrases.prefix(2)) { p in
@@ -576,12 +604,14 @@ struct ConversationDetail: View {
 
 private extension View {
     /// An entry as a card: its own rounded background and chevron, so it moves as one when swiped.
-    func historyCard() -> some View {
+    /// chevron: hidden (not removed, so nothing reflows) while selecting
+    func historyCard(chevron: Bool = true) -> some View {
         HStack(spacing: 8) {
             self.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
+                .opacity(chevron ? 1 : 0)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
