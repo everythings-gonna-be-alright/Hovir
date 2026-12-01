@@ -15,20 +15,28 @@ struct HistoryView: View {
     @State private var showIndex = false
     @State private var hideIndex: Task<Void, Never>?
     private var selecting: Bool { editMode.isEditing }
-    /// a long press started select mode (light haptic)
+    /// a long press started select mode (the haptic)
     @State private var heldToSelect = 0
+    /// the entry under a finger that is holding (its card shrinks a little, like in Apple's apps)
+    @GestureState private var holding: UUID?
 
-    /// Touch and hold an entry: select mode, with that entry selected.
+    /// Touch and hold an entry: the card sinks under the finger, then a crisp haptic, and select mode springs
+    /// in with that entry selected.
     private func selectOnHold(_ id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-            guard !selecting else { return }
-            withAnimation(.smooth) {
-                editMode = .active
-                selection = [id]
+        LongPressGesture(minimumDuration: 0.45)
+            .updating($holding) { _, state, _ in if !selecting { state = id } }
+            .onEnded { _ in
+                guard !selecting else { return }
+                heldToSelect += 1
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                    editMode = .active
+                    selection = [id]
+                }
             }
-            heldToSelect += 1
-        }
     }
+
+    /// the card's press: sinks slowly while held (it reads as "keep holding"), springs back on release
+    private func pressScale(_ id: UUID) -> CGFloat { holding == id ? 0.95 : 1 }
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
@@ -72,7 +80,11 @@ struct HistoryView: View {
                     Section {
                         ForEach(group.entries) { entry in
                             if entry.isConversation {
-                                NavigationLink(value: Route.conversation(entry.id)) { ConversationRow(items: entry.items).historyCard() }
+                                NavigationLink(value: Route.conversation(entry.id)) {
+                                    ConversationRow(items: entry.items).historyCard()
+                                        .scaleEffect(pressScale(entry.id))
+                                        .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6), value: holding == entry.id)
+                                }
                                     .historyCardRow()
                                     .tag(entry.id)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -81,7 +93,11 @@ struct HistoryView: View {
                                     .simultaneousGesture(selectOnHold(entry.id))
                             } else {
                                 let item = entry.items[0]
-                            NavigationLink(value: Route.dictation(item)) { HistoryRow(item: item).historyCard() }
+                            NavigationLink(value: Route.dictation(item)) {
+                                HistoryRow(item: item).historyCard()
+                                    .scaleEffect(pressScale(entry.id))
+                                    .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6), value: holding == entry.id)
+                            }
                                 .historyCardRow()
                                 .tag(entry.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -150,7 +166,7 @@ struct HistoryView: View {
             .searchable(text: $query, prompt: "Search dictations")
             .navigationTitle("History")
             .environment(\.editMode, $editMode)
-            .sensoryFeedback(.impact(weight: .medium), trigger: heldToSelect)
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.9), trigger: heldToSelect)
             #if DEBUG
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
@@ -199,7 +215,7 @@ struct HistoryView: View {
                     ToolbarItem(placement: .topBarTrailing) { filterMenu.tint(.primary) }  // white, like Dictate
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Select") { withAnimation { editMode = .active } }
+                        Button("Select") { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { editMode = .active } }
                             .tint(.primary)
                     }
                 }
@@ -249,7 +265,7 @@ struct HistoryView: View {
     }
 
     private func endSelecting() {
-        withAnimation {
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
             editMode = .inactive
             selection = []
         }
