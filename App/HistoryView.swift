@@ -479,6 +479,8 @@ struct DictationDetail: View {
                 .accessibilityLabel("More")
             }
         }
+        // white toolbar (and back button), like the rest of the app; Delete in the menu stays red
+        .tint(.primary)
         .confirmationDialog("Delete this dictation?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 history.delete(item)
@@ -590,6 +592,8 @@ struct ConversationDetail: View {
                 .accessibilityLabel("More")
             }
         }
+        // white toolbar (and back button), like the rest of the app; Delete in the menu stays red
+        .tint(.primary)
         .confirmationDialog("Delete this conversation?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 history.deleteSession(session)
@@ -616,9 +620,7 @@ private extension View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        // the translation bubbles' material: a dark backing under neutral Liquid Glass
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(uiColor: .systemBackground).opacity(0.62)))
-        .glass(in: .rect(cornerRadius: 24, style: .continuous), tint: nil)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24, style: .continuous))
     }
 
     /// The row around a card: no background, separator or system chevron of its own; the page's margins.
