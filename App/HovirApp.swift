@@ -178,6 +178,8 @@ struct RootView: View {
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) { HistoryView() }
             Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView() }
         }
+        // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
+        .tint(.primary)
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }

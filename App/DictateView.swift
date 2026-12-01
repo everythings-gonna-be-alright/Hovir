@@ -25,10 +25,9 @@ struct DictateView: View {
             Group {
                 if hasText && translating { conversation } else { page }
             }
-            .background(alignment: .top) {
-                Aura(active: listening, level: service.level)
-                    .frame(height: 460)
-                    .ignoresSafeArea(edges: .top)
+            .background {
+                ButtonLight(active: listening, level: service.level)
+                    .ignoresSafeArea()
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
@@ -201,7 +200,7 @@ struct DictateView: View {
                         .glassID("mic", in: glassSpace)
                     }
 
-                    ControlSlot(caption: translateCaption, tint: translating ? .brand : .secondary) {
+                    ControlSlot(caption: translateCaption, tint: translating ? .primary : .secondary) {
                         translateButton
                     }
                 }
@@ -210,7 +209,7 @@ struct DictateView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Space.s)
-        .padding(.bottom, Space.m)
+        .padding(.bottom, Space.xl)  // a clear gap above the tab bar
     }
 
     /// Recognition language (Auto / Українська / English), moved down beside the mic from the toolbar.
@@ -220,7 +219,7 @@ struct DictateView: View {
                 ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
             }
         } label: {
-            CircleControl(systemImage: "globe", active: !service.langs.isEmpty)
+            CircleControl(systemImage: "globe")  // a picker, not a toggle: never shown "on"
         }
         .menuStyle(.button)
         .buttonStyle(PressableStyle())
@@ -330,9 +329,13 @@ private struct ControlSlot<Content: View>: View {
         VStack(spacing: Space.s) {
             content
                 .frame(width: OrbSize.app, height: OrbSize.app)
+            // white (black in light mode) with a soft shadow: grey or red text was lost in the light behind;
+            // active captions full strength, the rest a little dimmer
+            let on = tint != .secondary
             Text(caption.localized)  // captions are English keys ("Tap to dictate", "Auto", "UA ⇄ EN")
-                .font(.hint)
-                .foregroundStyle(tint)
+                .font(.hint.weight(on ? .semibold : .medium))
+                .foregroundStyle(Color.primary.opacity(on ? 1 : 0.8))
+                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(width: OrbSize.app + Space.m)
@@ -351,12 +354,15 @@ struct CircleControl: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(active ? Color.brand : Color.primary)
+            // on: white on a frosted light fill (blue would vanish in the blue light behind); off: grey
+            .foregroundStyle(active ? Color.brand : Color.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: CircleControl.size, height: CircleControl.size)
             .contentShape(.circle)
-            // pure interactive glass (it draws its own edge and depth: no hairline, no shadow); brand-tinted when on
-            .glass(in: Circle(), tint: active ? Color.brand.opacity(0.3) : nil, interactive: true)
+            // on: a solid white face with a blue icon (the light behind doesn't show through it)
+            .background(Circle().fill(Color.activeFace).opacity(active ? 1 : 0))
+            // pure interactive glass (it draws its own edge and depth: no hairline, no shadow)
+            .glass(in: Circle(), tint: nil, interactive: true)
             .animation(.smooth(duration: 0.25), value: active)
     }
 
@@ -433,4 +439,139 @@ struct Wordmark: View {
         .accessibilityLabel("Hovir")
         .accessibilityAddTraits(.isHeader)
     }
+}
+
+/// The background: a soft light rising from behind the record button, as if the button glows, with a tighter
+/// glow hugging the button. Blue at rest (breathing); red while recording, where it swells with the voice and
+/// two light cores drift around the button so it feels alive. Radial gradients with many stops on a bell-shaped
+/// falloff (no visible edges), moved with scale, offset and opacity only: cheap GPU compositing.
+private struct ButtonLight: View {
+    var active: Bool
+    var level: Float
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    /// the record button's centre, from the bottom of the screen
+    private static let orbFromBottom: CGFloat = 177
+
+    private var voice: CGFloat {
+        #if DEBUG
+        // HOVIR_LIGHT_LIVE=0.6: a steady fake voice level (simulator screenshots of recording)
+        if let v = ProcessInfo.processInfo.environment["HOVIR_LIGHT_LIVE"].flatMap(Double.init) { return v }
+        #endif
+        return active ? CGFloat(min(level, 1)) : 0
+    }
+    private var on: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HOVIR_LIGHT_LIVE"] != nil { return true }
+        #endif
+        return active
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            let centre = CGPoint(x: w / 2, y: g.size.height - Self.orbFromBottom)
+            // the clock only runs while recording (the drift); at rest a phase animator breathes instead
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !on || reduceMotion)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    // blue at rest and red while recording, cross-faded (colours themselves don't animate smoothly)
+                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : 1)
+                    light(deep: .liveDeep, core: .liveCore, w: w, t: t).opacity(on ? 1 : 0)
+                }
+            }
+            .position(centre)
+            .animation(.smooth(duration: 0.12), value: voice)
+            .animation(.smooth(duration: 0.6), value: on)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func light(deep: Color, core: Color, w: CGFloat, t: Double) -> some View {
+        let dark = scheme == .dark
+        let drift = on && !reduceMotion ? 1.0 : 0
+        // two cores circling the button slowly, in opposite directions
+        let a = CGSize(width: cos(t * 0.9) * 22 * drift, height: sin(t * 1.1) * 14 * drift)
+        let b = CGSize(width: cos(-t * 0.7 + 2) * 26 * drift, height: sin(-t * 0.8 + 2) * 16 * drift)
+        return ZStack {
+            // the wide glow: fills the lower screen and fades out long before the text
+            Self.blend(core, into: deep, peak: dark ? 0.75 : 0.35, radius: w * 0.95)
+                .scaleEffect(on ? 1.1 + voice * 0.4 : 1)
+                .breathing(!on && !reduceMotion, by: 1.05, period: 3.2)
+            // two bright cores behind the button
+            Self.glow(core, peak: dark ? 0.38 : 0.25, radius: w * 0.6)
+                .offset(a)
+                .scaleEffect(on ? 1.15 + voice * 0.9 : 1)
+                .opacity(on ? 0.7 + Double(voice) * 0.3 : 0.5)
+            Self.glow(core, peak: dark ? 0.28 : 0.18, radius: w * 0.52)
+                .offset(b)
+                .scaleEffect(on ? 1.1 + voice * 0.7 : 0.9)
+                .opacity(on ? 0.6 + Double(voice) * 0.4 : 0.35)
+            // a soft glow hugging the button's edge
+            Self.ring(core, peak: dark ? 0.6 : 0.4, radius: OrbSize.app * 1.25)
+                .scaleEffect(on ? 1.05 + voice * 0.45 : 1)
+                .opacity(on ? 0.65 + Double(voice) * 0.35 : 0.6)
+                .breathing(!on && !reduceMotion, by: 1.08, period: 1.9)
+        }
+    }
+
+    /// 1 at the centre to 0 at the edge along a smootherstep curve: no knee where the fade starts or ends.
+    private static func fade(_ x: Double) -> Double { 1 - x * x * x * (x * (x * 6 - 15) + 10) }
+
+    /// A round light with a smooth falloff: many stops, so no visible edge or banding.
+    private static func glow(_ color: Color, peak: Double, radius: CGFloat) -> some View {
+        let stops = (0...16).map { i -> Gradient.Stop in
+            let x = Double(i) / 16
+            return .init(color: color.opacity(peak * fade(x)), location: x)
+        }
+        return RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)
+            .frame(width: radius * 2, height: radius * 2)
+    }
+
+    /// Like glow, but its colour also shifts gradually from `core` (centre) to `deep` (outside): the bright
+    /// centre melts into the deep glow instead of sitting on top of it.
+    private static func blend(_ core: Color, into deep: Color, peak: Double, radius: CGFloat) -> some View {
+        let stops = (0...20).map { i -> Gradient.Stop in
+            let x = Double(i) / 20
+            let tone = core.mix(with: deep, by: min(1, x * 1.6))
+            return .init(color: tone.opacity(peak * fade(x)), location: x)
+        }
+        return RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)
+            .frame(width: radius * 2, height: radius * 2)
+    }
+
+    /// A soft ring of light (brightest just outside the button), smooth on both sides.
+    private static func ring(_ color: Color, peak: Double, radius: CGFloat) -> some View {
+        let stops = (0...14).map { i -> Gradient.Stop in
+            let x = Double(i) / 14
+            let d = (x - 0.45) / 0.36
+            return .init(color: color.opacity(peak * exp(-d * d) * (1 - x * x * x)), location: x)  // exactly 0 at the edge: no visible box
+        }
+        return RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)
+            .frame(width: radius * 2, height: radius * 2)
+    }
+}
+
+private extension View {
+    /// grows and shrinks slowly while `on`
+    func breathing(_ on: Bool, by scale: CGFloat, period: Double) -> some View {
+        phaseAnimator([false, true]) { v, up in
+            v.scaleEffect(on && up ? scale : 1)
+        } animation: { _ in
+            .easeInOut(duration: period)
+        }
+    }
+}
+
+private extension Color {
+    /// the face of an active round control: solid white (its icon is blue)
+    static let activeFace = Color.white
+    /// blue at rest (deep glow, lighter core) and red while recording
+    static let restDeep = Color(red: 0.05, green: 0.30, blue: 0.85)
+    static let restCore = Color(red: 0.35, green: 0.68, blue: 1.0)
+    static let liveDeep = Color(red: 0.75, green: 0.08, blue: 0.10)
+    static let liveCore = Color(red: 1.0, green: 0.38, blue: 0.32)
 }
