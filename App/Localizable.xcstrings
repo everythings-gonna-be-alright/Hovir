@@ -2278,17 +2278,6 @@
         }
       }
     },
-    "Add the Hovir keyboard": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Додайте клавіатуру Hovir"
-          }
-        }
-      }
-    },
     "Tap 🌐 in any text field to switch to Hovir.": {
       "extractionState": "manual",
       "localizations": {
@@ -2296,94 +2285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Торкніться 🌐 у будь-якому текстовому полі, щоб перейти на Hovir."
-          }
-        }
-      }
-    },
-    "Full Access lets the keyboard use the microphone. Nothing is sent anywhere.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повний доступ дозволяє клавіатурі користуватися мікрофоном. Нічого нікуди не надсилається."
-          }
-        }
-      }
-    },
-    "Keyboards": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Клавіатури"
-          }
-        }
-      }
-    },
-    "Open Keyboards › Add New Keyboard.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкрийте Клавіатури › Додати нову клавіатуру."
-          }
-        }
-      }
-    },
-    "Choose Hovir from the list.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виберіть Hovir у списку."
-          }
-        }
-      }
-    },
-    "Full Access": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повний доступ"
-          }
-        }
-      }
-    },
-    "Tap Hovir and allow Full Access.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Торкніться Hovir і дозвольте повний доступ."
-          }
-        }
-      }
-    },
-    "Switch": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перемикання"
-          }
-        }
-      }
-    },
-    "Hold 🌐 in any text field and pick Hovir.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Утримуйте 🌐 у будь-якому текстовому полі й виберіть Hovir."
           }
         }
       }
@@ -2736,6 +2637,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Звуки запису — короткий сигнал на початку й наприкінці запису. Клавіатура друкує сказане без перекладу, усе на цьому iPhone."
+          }
+        }
+      }
+    },
+    "Add the keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додайте клавіатуру"
+          }
+        }
+      }
+    },
+    "English and Ukrainian in one keyboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Англійська й українська в одній клавіатурі."
+          }
+        }
+      }
+    },
+    "Tap **Keyboards**": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкніться **Клавіатури**"
+          }
+        }
+      }
+    },
+    "Turn on **Hovir Multilang**": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкніть **Hovir Multilang**"
+          }
+        }
+      }
+    },
+    "Turn on **Allow Full Access**": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкніть **Повний доступ**"
+          }
+        }
+      }
+    },
+    "Full Access is only for the mic.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний доступ — лише для мікрофона."
           }
         }
       }

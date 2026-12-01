@@ -88,6 +88,8 @@ struct OnboardingView: View {
         #if DEBUG
         // HOVIR_ONBOARD_STEP=n: open on that step (simulator screenshots)
         .onAppear { if let n = ProcessInfo.processInfo.environment["HOVIR_ONBOARD_STEP"].flatMap(Int.init) { step = n } }
+        // HOVIR_ONBOARD_NOKB: the last step as before the keyboard is added
+        .task { if ProcessInfo.processInfo.environment["HOVIR_ONBOARD_NOKB"] != nil { try? await Task.sleep(for: .seconds(1)); keyboardReady = false } }
         #endif
     }
 
@@ -133,18 +135,27 @@ struct OnboardingView: View {
 
     private var addKeyboard: some View {
         StepLayout(symbol: keyboardReady ? "checkmark.circle.fill" : "keyboard.badge.ellipsis",
-                   title: keyboardReady ? "You're set" : "Add the Hovir keyboard",
+                   title: keyboardReady ? "You're set" : "Add the keyboard",
                    text: keyboardReady ? "Tap 🌐 in any text field to switch to Hovir."
-                                       : "Full Access lets the keyboard use the microphone. Nothing is sent anywhere.") {
+                                       : "English and Ukrainian in one keyboard.") {
             if !keyboardReady {
-                VStack(alignment: .leading, spacing: 16) {
-                    Feature(symbol: "1.circle.fill", title: "Keyboards", text: "Open Keyboards › Add New Keyboard.")
-                    Feature(symbol: "2.circle.fill", title: "Hovir", text: "Choose Hovir from the list.")
-                    Feature(symbol: "3.circle.fill", title: "Full Access", text: "Tap Hovir and allow Full Access.")
-                    Feature(symbol: "4.circle.fill", title: "Switch", text: "Hold 🌐 in any text field and pick Hovir.")
+                VStack(spacing: 14) {
+                    // the three taps on Hovir's page in iOS Settings (where Open Settings lands)
+                    VStack(spacing: 0) {
+                        SetupRow(number: 1, text: "Tap **Keyboards**")
+                        Divider().padding(.leading, 56)
+                        SetupRow(number: 2, text: "Turn on **Hovir Multilang**", recommended: true)
+                        Divider().padding(.leading, 56)
+                        SetupRow(number: 3, text: "Turn on **Allow Full Access**")
+                    }
+                    .padding(.vertical, 4)
+                    .glass(in: .rect(cornerRadius: Radius.card))
+
+                    Label("Full Access is only for the mic.", systemImage: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .padding(20)
-                .glass(in: .rect(cornerRadius: Radius.card))
                 .padding(.horizontal, 24)
             }
         }
@@ -236,6 +247,38 @@ private struct StepLayout<Extra: View>: View {
             extra
             Spacer(minLength: 12)
         }
+    }
+}
+
+/// One tap in iOS Settings: a numbered badge and what to do, the setting's name in bold.
+private struct SetupRow: View {
+    let number: Int
+    let text: LocalizedStringKey
+    var recommended = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(verbatim: "\(number)")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Color.brand, in: .circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                    .font(.body)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                if recommended {
+                    Text("Recommended")
+                        .font(.caption2.weight(.bold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.brand)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 52)
     }
 }
 
