@@ -45,9 +45,13 @@ struct LanguageChip: View {
 
     var body: some View {
         Text(Bridge.shortName(code))
-            .font(.caption.weight(.heavy))
+            .font(.caption2.weight(.bold))
             .monospaced()
-            .foregroundStyle(Color.language(code).opacity(faded ? 0.5 : 1))
+            .foregroundStyle(Color.language(code))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Color.language(code).opacity(0.16), in: .capsule)
+            .opacity(faded ? 0.55 : 1)
             .accessibilityLabel(Locale.current.localizedString(forLanguageCode: code) ?? code)
     }
 }
@@ -98,8 +102,8 @@ struct PhraseBubble: View {
         // a dark backing under the glass: the record button's light behind the list shows only faintly
         // through a bubble instead of washing over its text
         .background(bubble.fill(Color(uiColor: .systemBackground).opacity(0.62)))
-        // Liquid Glass, faintly tinted with the speaker's language (no flat fill, no outline)
-        .glass(in: bubble, tint: Color.language(phrase.lang).opacity(0.12))
+        // neutral Liquid Glass: the language shows in the chips, not as a tint (warm tints turned brown)
+        .glass(in: bubble, tint: nil)
         .padding(trailingSide ? .leading : .trailing, Space.xxl)
         .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)
         .animation(.smooth(duration: 0.25), value: phrase)
@@ -113,30 +117,20 @@ struct PhraseBubble: View {
                                       style: .continuous)
     }
 
-    /// UA → EN chips, the proofreading state, and a speaker button for the translation.
+    /// UA → EN chips, the proofreading state, and a speak button for the translation.
     private var header: some View {
-        HStack(spacing: Space.xs) {
+        HStack(spacing: 5) {
             LanguageChip(code: phrase.lang, faded: !phrase.closed)
             if let to = phrase.target, translation != nil {
                 Image(systemName: "arrow.right")
-                    .font(.caption2.weight(.bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.tertiary)
                 LanguageChip(code: to, faded: !phrase.done)
             }
             status
             Spacer(minLength: Space.s)
             if let t = translation, let to = phrase.target {
-                Button {
-                    Speaker.shared.speak(t, lang: to)
-                } label: {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .font(.footnote)
-                        .foregroundStyle(Color.language(to))
-                        .frame(width: 30, height: 24)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Read aloud")
+                SpeakButton(text: t, lang: to)
             }
         }
     }
@@ -152,6 +146,45 @@ struct PhraseBubble: View {
                 .padding(.leading, Space.xs)
                 .accessibilityLabel("Corrected")
         }
+    }
+}
+
+/// Reads a translation aloud. At rest a speaker; while the natural voice is generating, a spinner and
+/// "Preparing…"; while it plays, moving waves and "Stop" (tap to stop).
+struct SpeakButton: View {
+    let text: String
+    let lang: String
+    @ObservedObject private var speaker = Speaker.shared
+
+    private var phase: Speaker.Phase { speaker.isActive(text) ? speaker.phase : .idle }
+
+    var body: some View {
+        Button {
+            if phase == .idle { Speaker.shared.speak(text, lang: lang) } else { Speaker.shared.stop() }
+        } label: {
+            HStack(spacing: 6) {
+                switch phase {
+                case .idle:
+                    Image(systemName: "speaker.wave.2.fill")
+                case .preparing:
+                    ProgressView().controlSize(.mini).tint(Color.language(lang))
+                    Text("Preparing…")
+                case .speaking:
+                    Image(systemName: "speaker.wave.3.fill")
+                        .symbolEffect(.variableColor.iterative.dimInactiveLayers, isActive: true)
+                    Text("Stop")
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.language(lang))
+            .padding(.horizontal, phase == .idle ? 0 : 10)
+            .frame(minWidth: 34, minHeight: 30)
+            .background(Color.language(lang).opacity(phase == .idle ? 0.12 : 0.2), in: .capsule)
+            .contentShape(.capsule)
+            .animation(.smooth(duration: 0.2), value: phase)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(phase == .idle ? "Read aloud" : "Stop")
     }
 }
 

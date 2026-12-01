@@ -2706,6 +2706,17 @@
           }
         }
       }
+    },
+    "Preparing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готую голос…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

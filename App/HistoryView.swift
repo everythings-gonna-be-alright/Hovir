@@ -597,13 +597,14 @@ private extension View {
 }
 
 /// A swipe action as its icon alone, filled and larger; the title stays for VoiceOver.
-private struct SwipeIcon: View {
+/// A swipe action as a large icon only (its title is kept for VoiceOver).
+struct SwipeIcon: View {
     let symbol: String
     let title: String
     init(_ symbol: String, _ title: String) { self.symbol = symbol; self.title = title }
     var body: some View {
         Label(title.localized, systemImage: symbol)
             .labelStyle(.iconOnly)
-            .font(.title2.weight(.semibold))
+            .font(.title.weight(.semibold))
     }
 }

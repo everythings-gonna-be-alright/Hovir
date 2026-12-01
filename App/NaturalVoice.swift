@@ -174,6 +174,10 @@ final class NaturalVoice: NSObject, ObservableObject {
                 return
             }
             var first = true
+            defer {
+                // every sentence handed to the player: playback ends when the queue drains
+                DispatchQueue.main.async { if self.request == mine { self.allQueued = true; self.finishIfDrained() } }
+            }
             for piece in pieces.isEmpty ? [text] : pieces {
                 // stopped or replaced meanwhile: don't synthesize the rest
                 if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
@@ -234,7 +238,17 @@ final class NaturalVoice: NSObject, ObservableObject {
 
     func stop() {
         request += 1
+        pending = 0
+        allQueued = false
         playerNode.stop()
+    }
+
+    /// sentences scheduled but not yet played, and whether synthesis of the current text is complete
+    private var pending = 0
+    private var allQueued = false
+
+    private func finishIfDrained() {
+        if allQueued && pending == 0 { Speaker.shared.didFinishSpeaking() }
     }
 
     private func unload() {
@@ -264,10 +278,19 @@ final class NaturalVoice: NSObject, ObservableObject {
             audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: format)
             engineFormat = format
         }
-        if restart { playerNode.stop() }
+        if restart { playerNode.stop(); pending = 0; allQueued = false }
         if !audioEngine.isRunning { try? audioEngine.start() }
-        playerNode.scheduleBuffer(buffer)
+        pending += 1
+        let mine = request
+        playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.request == mine else { return }
+                self.pending = max(0, self.pending - 1)
+                self.finishIfDrained()
+            }
+        }
         if !playerNode.isPlaying { playerNode.play() }
+        Speaker.shared.didStartSpeaking()
     }
 
     /// 16-bit mono WAV in memory.

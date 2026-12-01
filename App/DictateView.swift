@@ -303,6 +303,7 @@ struct DictateView: View {
                         feed.clear()
                     }
                 }
+                .tint(.primary)  // white: blue clashed with the light behind
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: copyText) {
@@ -310,10 +311,12 @@ struct DictateView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityLabel((copied ? "Copied" : "Copy").localized)
+                .tint(.primary)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: outputText) { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
+                    .tint(.primary)
             }
         }
     }
@@ -399,7 +402,7 @@ extension View {
     /// touch and hold for Copy / Speak / Remove.
     func phraseActions(_ p: Phrase, remove: @escaping () -> Void) -> some View {
         self.swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(role: .destructive, action: remove) { Label("Remove", systemImage: "trash") }
+                Button(role: .destructive, action: remove) { SwipeIcon("trash.fill", "Remove") }
                     .tint(.red)  // explicit: the screen tint would otherwise turn it blue
             }
             .contextMenu {

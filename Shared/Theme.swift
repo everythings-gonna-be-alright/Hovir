@@ -18,7 +18,7 @@ extension Color {
     static func language(_ code: String) -> Color {
         switch code {
         case "uk": brand
-        case "en": dynamic(light: 0xC2410C, dark: 0xFB923C)
+        case "en": dynamic(light: 0xB45309, dark: 0xFFB547)
         case "": .secondary
         default: dynamic(light: 0x7C3AED, dark: 0xA78BFA)
         }
