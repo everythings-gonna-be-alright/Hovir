@@ -292,6 +292,17 @@ private struct KeyboardSettings: View {
             } footer: {
                 Text("The keyboard types what you say, without translating. Everything runs on this iPhone.")
             }
+
+            // the three keyboards iOS lists for Hovir: add whichever you like in iOS Settings › Keyboards
+            Section {
+                LabeledContent("Hovir", value: "English · Українська")
+                LabeledContent("Hovir English", value: "English")
+                LabeledContent("Hovir Українська", value: "Українська")
+            } header: {
+                Text("Keyboards")
+            } footer: {
+                Text("Add them in iOS Settings › General › Keyboard › Keyboards. Hovir switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.")
+            }
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)

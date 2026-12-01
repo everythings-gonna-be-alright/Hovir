@@ -289,6 +289,7 @@ private struct FullKeyboard: View {
             }
         }
         .onAppear {
+            if let fixed = keyboardFixedLanguage, typingLang != fixed { typingLang = fixed }  // its one language
             connectTouches()
             refreshShift()
             // the height that goes with what's showing (a search left open last time doesn't keep it tall)
@@ -311,7 +312,7 @@ private struct FullKeyboard: View {
                     // "search:<query>": emoji search with that query
                     if p.hasPrefix("search:") { startEmojiSearch(); searchQuery = String(p.dropFirst(7)) }
                 }
-                if let l = try? String(contentsOf: dir.appendingPathComponent("debug-lang"), encoding: .utf8) {
+                if keyboardFixedLanguage == nil, let l = try? String(contentsOf: dir.appendingPathComponent("debug-lang"), encoding: .utf8) {
                     typingLang = l.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
@@ -549,10 +550,11 @@ private struct FullKeyboard: View {
                         }
                         .font(.system(size: 16))
                         .foregroundStyle(.secondary)
-                        // faint ‹ › at the sides: the space bar can be swiped to switch the language
+                        // faint ‹ › at the sides: the space bar can be swiped to switch the language (not on a
+                        // single-language keyboard)
                         .frame(maxWidth: .infinity)
                         .overlay {
-                            HStack {
+                            if keyboardFixedLanguage == nil { HStack {
                                 Image(systemName: "chevron.compact.left")
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.compact.right")
@@ -560,7 +562,7 @@ private struct FullKeyboard: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 10)
-                            .accessibilityHidden(true)
+                            .accessibilityHidden(true) }
                         }
                         .opacity(spaceMode == .trackpad ? 0 : 1)
                         .transition(.blurReplace)
@@ -571,7 +573,7 @@ private struct FullKeyboard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Self.keyRadius, style: .continuous))
             }
             .animation(.smooth(duration: 0.2), value: model.showsRecording)  // into and out of recording, from the press
-            .accessibilityAction(named: Text(typingLang == "uk" ? "Switch to English" : "Switch to Ukrainian")) { switchLanguage() }
+            .modifier(LanguageSwitchAction(typingLang: typingLang, action: switchLanguage))
             // search: a magnifying glass; inactive (dimmed) while a field that asks for it is empty, blue when an
             // action key (search, go, send…) can act, as on the system keyboard
             let retOn = emojiSearch || model.returnEnabled
@@ -827,7 +829,10 @@ private struct FullKeyboard: View {
             switch spaceMode {
             case .tap:
                 // moving before the hold: a swipe (switches the language on release)
-                if abs(d.width) > 14 && abs(d.width) > abs(d.height) { spaceMode = .swipe; spaceTimer?.invalidate() }
+                // (a single-language keyboard has nothing to swipe to: sideways is just a tap)
+                if keyboardFixedLanguage == nil, abs(d.width) > 14 && abs(d.width) > abs(d.height) {
+                    spaceMode = .swipe; spaceTimer?.invalidate()
+                }
             case .trackpad:
                 let steps = Int((d.width - cursorX) / Self.cursorStep)
                 if steps != 0 {
@@ -853,6 +858,7 @@ private struct FullKeyboard: View {
     }
 
     private func switchLanguage() {
+        guard keyboardFixedLanguage == nil else { return }  // "Hovir English" / "Hovir Українська": fixed
         model.gestureHaptic()
         // the label: the old one slides out with the swipe, the new one in from the other side (both directions)
         let dir: CGFloat = spaceDX < 0 ? -1 : 1
@@ -1419,4 +1425,17 @@ private extension Color {
     static let micGreyTint = Color(uiColor: .systemGray)
     static let micPressed = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0.00, green: 0.44, blue: 0.85, alpha: 1) : UIColor(red: 0.00, green: 0.38, blue: 0.80, alpha: 1) })
+}
+
+/// VoiceOver's "Switch to …" on the space bar, only where there's something to switch to.
+private struct LanguageSwitchAction: ViewModifier {
+    let typingLang: String
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        if keyboardFixedLanguage == nil {
+            content.accessibilityAction(named: Text(typingLang == "uk" ? "Switch to English" : "Switch to Ukrainian"), action)
+        } else {
+            content
+        }
+    }
 }

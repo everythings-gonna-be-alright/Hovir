@@ -2684,6 +2684,17 @@
           }
         }
       }
+    },
+    "Add them in iOS Settings › General › Keyboard › Keyboards. Hovir switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додайте їх у Параметри iOS › Загальні › Клавіатура › Клавіатури. Hovir змінює мову проведенням по пробілу; одномовні клавіатури перемикаються 🌐, як у Apple."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

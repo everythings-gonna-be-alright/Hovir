@@ -4,6 +4,10 @@ import UIKit
 
 /// The keyboard is a thin client: iOS gives keyboard extensions no microphone and ~50-70 MB of memory,
 /// so the Hovir app records and transcribes; this only starts/stops it and inserts the text.
+/// The language a single-language keyboard is fixed to ("Hovir English": en, "Hovir Українська": uk, from its
+/// Info.plist); nil for the bilingual "Hovir", whose space bar swipes between the two.
+let keyboardFixedLanguage = Bundle.main.object(forInfoDictionaryKey: "HovirLanguage") as? String
+
 final class KeyboardViewController: UIInputViewController {
     private lazy var model = KeyboardModel(controller: self)
     private var height: NSLayoutConstraint!
@@ -432,7 +436,7 @@ final class KeyboardModel: ObservableObject {
         if webListening { return web.stop() }
         // the full layout dictates in the language on its UA/EN key; the voice layout in the app's choice
         let typing = UserDefaults.standard.string(forKey: "typingLang") ?? typingLang
-        let dictationLang = layout == .full ? typing : ""
+        let dictationLang = keyboardFixedLanguage ?? (layout == .full ? typing : "")
         if Bridge.keyboardDictationLang != dictationLang { Bridge.keyboardDictationLang = dictationLang }
         // in-keyboard path first; while an app session is busy, let it finish its own utterance
         if webUsable && !(shared.alive && shared.state != "idle") {

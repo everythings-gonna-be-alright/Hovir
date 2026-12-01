@@ -38,6 +38,8 @@ targets:
       - sdk: libz.tbd
       - sdk: libsqlite3.tbd
       - target: HovirKeyboard
+      - target: HovirKeyboardEN
+      - target: HovirKeyboardUK
       - target: HovirWidgets
     entitlements:
       path: App/Hovir.entitlements
@@ -73,7 +75,8 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - Keyboard
+      - path: Keyboard
+        excludes: ["Info*.plist"]  # each keyboard's own Info.plist is set below, not copied as a resource
       - Shared
     entitlements:
       path: Keyboard/Keyboard.entitlements
@@ -97,6 +100,68 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard
+        TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
+  HovirKeyboardEN:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+        excludes: ["Info*.plist"]  # each keyboard's own Info.plist is set below, not copied as a resource
+      - Shared
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
+    info:
+      path: Keyboard/Info-en.plist
+      properties:
+        CFBundleDisplayName: Hovir English
+        HovirLanguage: en  # one fixed language: no space-bar language swipe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard.en
+        TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
+  HovirKeyboardUK:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+        excludes: ["Info*.plist"]  # each keyboard's own Info.plist is set below, not copied as a resource
+      - Shared
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
+    info:
+      path: Keyboard/Info-uk.plist
+      properties:
+        CFBundleDisplayName: Hovir Українська
+        HovirLanguage: uk  # one fixed language: no space-bar language swipe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: uk-UA
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard.uk
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
   HovirWidgets:
     type: app-extension
