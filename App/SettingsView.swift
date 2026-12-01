@@ -72,6 +72,15 @@ struct SettingsView: View {
                     }
                 }
 
+                #if DEBUG
+                // trial of background styles: pick one, go to the Dictate tab and speak
+                Section {
+                    BackgroundPicker()
+                } footer: {
+                    Text(verbatim: "Debug only. Try each on the Dictate tab and while speaking.")
+                }
+                #endif
+
                 TipJarSection()
 
                 Section {
@@ -432,3 +441,17 @@ private struct KeyboardRow: View {
         .padding(.vertical, 2)
     }
 }
+
+#if DEBUG
+private struct BackgroundPicker: View {
+    @AppStorage(AuraStyle.key) private var style = AuraStyle.classic.rawValue
+
+    var body: some View {
+        Picker(selection: $style) {
+            ForEach(AuraStyle.allCases) { Text(verbatim: $0.name).tag($0.rawValue) }
+        } label: {
+            SettingsLabel("Background", symbol: "sparkles", color: .purple)
+        }
+    }
+}
+#endif
