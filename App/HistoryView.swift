@@ -15,6 +15,20 @@ struct HistoryView: View {
     @State private var showIndex = false
     @State private var hideIndex: Task<Void, Never>?
     private var selecting: Bool { editMode.isEditing }
+    /// a long press started select mode (light haptic)
+    @State private var heldToSelect = 0
+
+    /// Touch and hold an entry: select mode, with that entry selected.
+    private func selectOnHold(_ id: UUID) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+            guard !selecting else { return }
+            withAnimation(.smooth) {
+                editMode = .active
+                selection = [id]
+            }
+            heldToSelect += 1
+        }
+    }
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
@@ -64,13 +78,7 @@ struct HistoryView: View {
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
                                     }
-                                    .contextMenu {
-                                        Button("Copy", systemImage: "doc.on.doc") {
-                                            UIPasteboard.general.string = ConversationDetail.transcript(entry.items.reversed())
-                                            copied.toggle()
-                                        }
-                                        Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } }
-                                    }
+                                    .simultaneousGesture(selectOnHold(entry.id))
                             } else {
                                 let item = entry.items[0]
                             NavigationLink(value: Route.dictation(item)) { HistoryRow(item: item).historyCard() }
@@ -82,13 +90,7 @@ struct HistoryView: View {
                                 .swipeActions(edge: .leading) {
                                     Button { copy(item) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
                                 }
-                                .contextMenu {
-                                    Button("Copy", systemImage: "doc.on.doc") { copy(item) }
-                                    ShareLink(item: item.text)
-                                    Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.delete(item) } }
-                                } preview: {
-                                    Text(item.text).padding().frame(width: 320, alignment: .leading)
-                                }
+                                .simultaneousGesture(selectOnHold(entry.id))
                             }
                         }
                     } header: {
@@ -148,6 +150,7 @@ struct HistoryView: View {
             .searchable(text: $query, prompt: "Search dictations")
             .navigationTitle("History")
             .environment(\.editMode, $editMode)
+            .sensoryFeedback(.impact(weight: .medium), trigger: heldToSelect)
             #if DEBUG
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
@@ -165,9 +168,10 @@ struct HistoryView: View {
                         Button(selection == all && !all.isEmpty ? "Deselect All" : "Select All") {
                             selection = selection == all ? [] : all
                         }
+                        .tint(.primary)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") { endSelecting() }.fontWeight(.semibold)
+                        Button("Done") { endSelecting() }.fontWeight(.semibold).tint(.primary)
                     }
                     // one glass capsule in the middle (separate items float as separate circles over the rows)
                     if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
@@ -177,14 +181,17 @@ struct HistoryView: View {
                             Label("Copy", systemImage: "doc.on.doc").padding(.horizontal, 10)
                         }
                         .disabled(selection.isEmpty)
+                        .tint(.primary)
                         ShareLink(item: selectedText) {
                             Label("Share", systemImage: "square.and.arrow.up").padding(.horizontal, 10)
                         }
                         .disabled(selection.isEmpty)
+                        .tint(.primary)
                         Button(role: .destructive) { confirmDeleteSelected = true } label: {
                             Label("Delete", systemImage: "trash").padding(.horizontal, 10)
                         }
                         .disabled(selection.isEmpty)
+                        .tint(.red)
                     }
                     if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                 } else if !history.items.isEmpty {
