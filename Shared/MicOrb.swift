@@ -44,28 +44,30 @@ private struct OrbStyle: ButtonStyle {
                 .animation(.smooth(duration: 0.15), value: level)
                 .animation(.smooth, value: listening)
 
-            Color.clear
-                .frame(width: size, height: size)
-                .phaseAnimator([false, true]) { slot, grown in
-                    let d = size * (breathing && !pressed && grown ? 1.07 : 1)
-                    slot.overlay {
-                        // the icon scaled inside the glass, the glass itself resized: they grow together
-                        // (a font-size change would cross-fade; a scale outside the glass slid the icon)
-                        Image(systemName: listening ? "stop.fill" : "mic.fill")
-                            .font(.system(size: size * 0.32, weight: .semibold))
-                            // blue mic, red stop: on a solid white face it stands out from the light behind
-                            .foregroundStyle(listening ? Color.live : Color.brand)
-                            .contentTransition(.symbolEffect(.replace))
-                            .scaleEffect(d / size)
-                            .frame(width: d, height: d)
-                            // a solid white face under interactive glass: high contrast on the coloured light
-                            .background(Circle().fill(Color.white))
-                            .glass(in: Circle(), tint: nil, interactive: true)
-                    }
-                } animation: { _ in
-                    .easeInOut(duration: 1.3)
-                }
-                .animation(.smooth(duration: 0.2), value: pressed)
+            // The pulse runs on its own clock (not a phase animator, whose slow animation also smeared the
+            // mic -> stop swap over a second); the icon swap has its own short animation.
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !breathing || pressed)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let grow = breathing && !pressed ? 0.035 * (1 - cos(t * 2 * .pi / 2.6)) : 0
+                let d = size * (1 + grow)
+                // the icon scaled inside the glass, the glass itself resized: they grow together
+                // (a font-size change would cross-fade; a scale outside the glass slid the icon)
+                Image(systemName: listening ? "stop.fill" : "mic.fill")
+                    .font(.system(size: size * 0.32, weight: .semibold))
+                    // blue mic, red stop: on a solid white face it stands out from the light behind
+                    .foregroundStyle(listening ? Color.live : Color.brand)
+                    // the old icon fades out in place, the new one rises in: no downward slide
+                    .contentTransition(.symbolEffect(.replace.offUp))
+                    .animation(.snappy(duration: 0.25), value: listening)
+                    .scaleEffect(d / size)
+                    .frame(width: d, height: d)
+                    // a solid white face under interactive glass: high contrast on the coloured light
+                    .background(Circle().fill(Color.white))
+                    .glass(in: Circle(), tint: nil, interactive: true)
+            }
+            .frame(width: size * 1.07, height: size * 1.07)
+            .animation(.smooth(duration: 0.25), value: breathing)
+            .animation(.smooth(duration: 0.2), value: pressed)
         }
         .contentShape(Circle())
     }

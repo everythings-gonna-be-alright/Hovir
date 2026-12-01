@@ -12,7 +12,9 @@ struct DictateView: View {
 
     /// recording: only once the mic is really live (the iPhone takes ~1 s to switch it on; until then the
     /// button shows "Starting…", so nobody speaks into a mic that isn't on yet)
-    private var listening: Bool { service.state == .listening }
+    private var listening: Bool { service.state == .listening || fakeListening }
+    /// DEBUG: HOVIR_FAKE_TOGGLE flips the recording look on and off (to film the transition in the simulator)
+    @State private var fakeListening = false
     private var hasText: Bool { !feed.isEmpty }
     private var translating: Bool { !service.translatePair.isEmpty }
     /// What Copy and Share hand out: the translation when one is on.
@@ -42,6 +44,13 @@ struct DictateView: View {
             .onAppear {
                 if translating && speakTranslation { NaturalVoice.shared.preload() }
                 service.prewarm()  // the mic session ready before the first press
+                #if DEBUG
+                if ProcessInfo.processInfo.environment["HOVIR_FAKE_TOGGLE"] != nil {
+                    Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in
+                        Task { @MainActor in fakeListening.toggle() }
+                    }
+                }
+                #endif
             }
             .navigationTitle("Hovir")
             .navigationBarTitleDisplayMode(.inline)  // the page has its own headline ("Say something.")
