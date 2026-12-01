@@ -1904,6 +1904,17 @@
           }
         }
       }
+    },
+    "Dictation language: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мова диктування: %@"
+          }
+        }
+      }
     }
   }
 }

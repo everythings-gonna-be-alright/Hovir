@@ -65,6 +65,9 @@ private struct VoiceKeyboard: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) {
+            VoiceLanguageTag().padding(10)
+        }
         .overlay(alignment: .bottomLeading) {
             if model.needsGlobe {
                 Button(action: model.nextKeyboard) {
@@ -83,6 +86,25 @@ private struct VoiceKeyboard: View {
             DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
                 .padding(10)
         }
+    }
+}
+
+/// The language this keyboard dictates in: its one language, or both for Hovir Multilang (detected as you speak).
+private struct VoiceLanguageTag: View {
+    var body: some View {
+        let (code, name) = switch keyboardFixedLanguage {
+        case "uk": ("UA", "Українська")
+        case "en": ("EN", "English")
+        default: ("EN · UA", "English · Українська")
+        }
+        Text(verbatim: code)
+            .font(.system(size: 12, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.keyGlass, in: .capsule)
+            .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
     }
 }
 
