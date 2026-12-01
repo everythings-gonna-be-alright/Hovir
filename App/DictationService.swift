@@ -97,7 +97,12 @@ final class DictationService: ObservableObject {
             if listenWhenReady { listenWhenReady = false; startListening() }
             return
         }
-        if listenWhenReady { starting = true }
+        if listenWhenReady {
+            starting = true
+            // the button shows recording from the press: no waveform or level left over from the last one
+            levels = []
+            level = 0
+        }
         if AVAudioApplication.shared.recordPermission == .granted { return openSession() }
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
