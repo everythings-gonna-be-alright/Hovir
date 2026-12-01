@@ -53,12 +53,14 @@ private struct OrbStyle: ButtonStyle {
                         // (a font-size change would cross-fade; a scale outside the glass slid the icon)
                         Image(systemName: listening ? "stop.fill" : "mic.fill")
                             .font(.system(size: size * 0.32, weight: .semibold))
-                            .foregroundStyle(.white)
+                            // blue mic, red stop: on a solid white face it stands out from the light behind
+                            .foregroundStyle(listening ? Color.live : Color.brand)
                             .contentTransition(.symbolEffect(.replace))
                             .scaleEffect(d / size)
                             .frame(width: d, height: d)
-                            // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
-                            .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
+                            // a solid white face under interactive glass: high contrast on the coloured light
+                            .background(Circle().fill(Color.white))
+                            .glass(in: Circle(), tint: nil, interactive: true)
                     }
                 } animation: { _ in
                     .easeInOut(duration: 1.3)
