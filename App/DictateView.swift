@@ -195,7 +195,7 @@ struct DictateView: View {
                     }
 
                     ControlSlot(caption: hint, tint: listening ? .live : .secondary) {
-                        MicOrb(listening: listening, busy: service.state == .finishing, level: service.level) {
+                        MicOrb(listening: listening, busy: service.state == .finishing, level: service.level, pulse: true) {
                             service.toggleListening()
                         }
                         .glassID("mic", in: glassSpace)

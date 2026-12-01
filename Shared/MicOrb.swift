@@ -7,7 +7,12 @@ struct MicOrb: View {
     var busy = false
     var level: Float = 0
     var size: CGFloat = OrbSize.app
+    /// breathe (grow and shrink slowly) while waiting to be tapped: the app's main button, not the keyboard's
+    var pulse = false
     var action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var breathing: Bool { pulse && !listening && !busy && !reduceMotion }
 
     var body: some View {
         Button(action: action) {
@@ -28,6 +33,11 @@ struct MicOrb: View {
                     .frame(width: size, height: size)
                     // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
                     .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
+                    .phaseAnimator([false, true]) { orb, grown in
+                        orb.scaleEffect(breathing && grown ? 1.07 : 1)
+                    } animation: { _ in
+                        .easeInOut(duration: 1.3)
+                    }
             }
         }
         .buttonStyle(.plain)
