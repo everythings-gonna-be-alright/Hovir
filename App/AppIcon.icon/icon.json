@@ -1,0 +1,29 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.30,0.60,1.00,1.00",
+      "display-p3:0.00,0.22,0.64,1.00"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : true, "image-name" : "wave.svg", "name" : "wave" }
+      ],
+      "position" : { "scale" : 1.08, "translation-in-points" : [ 0, 0 ] },
+      "shadow" : { "kind" : "neutral", "opacity" : 0.45 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    },
+    {
+      "layers" : [
+        { "glass" : true, "image-name" : "frame.svg", "name" : "frame" }
+      ],
+      "position" : { "scale" : 1.08, "translation-in-points" : [ 0, 0 ] },
+      "shadow" : { "kind" : "neutral", "opacity" : 0.45 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
