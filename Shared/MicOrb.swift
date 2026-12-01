@@ -15,45 +15,57 @@ struct MicOrb: View {
     private var breathing: Bool { pulse && !listening && !busy && !reduceMotion }
 
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(Color.live.opacity(0.22))
-                    .frame(width: size, height: size)
-                    .scaleEffect(listening ? 1.08 + CGFloat(min(level, 1)) * 0.45 : 1)
-                    .opacity(listening ? 1 : 0)
-                    .animation(.smooth(duration: 0.15), value: level)
-                    .animation(.smooth, value: listening)
-
-                Image(systemName: busy ? "ellipsis" : listening ? "stop.fill" : "mic.fill")
-                    .font(.system(size: size * 0.32, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.variableColor.iterative, isActive: busy)
-                    .frame(width: size, height: size)
-                    // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
-                    .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
-            }
-        }
-        .buttonStyle(OrbButtonStyle(breathing: breathing))
-        .disabled(busy)
-        .sensoryFeedback(.impact(weight: .medium), trigger: listening)
-        .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
+        Button(action: action) { EmptyView() }
+            .buttonStyle(OrbStyle(listening: listening, busy: busy, level: level, size: size, breathing: breathing))
+            .disabled(busy)
+            .sensoryFeedback(.impact(weight: .medium), trigger: listening)
+            .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
     }
 }
 
-/// Plain button that breathes (the whole orb, icon included, as one piece) and holds still while pressed.
-private struct OrbButtonStyle: ButtonStyle {
+/// Draws the orb. Breathing changes its real size (circle and icon together), not a scale transform:
+/// Liquid Glass renders its content in a layer of its own, and a scaled orb slid its icon sideways.
+/// Holds still while pressed.
+private struct OrbStyle: ButtonStyle {
+    let listening: Bool
+    let busy: Bool
+    let level: Float
+    let size: CGFloat
     let breathing: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
-        configuration.label
-            .phaseAnimator([false, true]) { orb, grown in
-                orb.scaleEffect(breathing && !pressed && grown ? 1.07 : 1)
-            } animation: { _ in
-                .easeInOut(duration: 1.3)
-            }
-            .animation(.smooth(duration: 0.2), value: pressed)
+        ZStack {
+            Circle()
+                .fill(Color.live.opacity(0.22))
+                .frame(width: size, height: size)
+                .scaleEffect(listening ? 1.08 + CGFloat(min(level, 1)) * 0.45 : 1)
+                .opacity(listening ? 1 : 0)
+                .animation(.smooth(duration: 0.15), value: level)
+                .animation(.smooth, value: listening)
+
+            Color.clear
+                .frame(width: size, height: size)
+                .phaseAnimator([false, true]) { slot, grown in
+                    let d = size * (breathing && !pressed && grown ? 1.07 : 1)
+                    slot.overlay {
+                        // the icon scaled inside the glass, the glass itself resized: they grow together
+                        // (a font-size change would cross-fade; a scale outside the glass slid the icon)
+                        Image(systemName: busy ? "ellipsis" : listening ? "stop.fill" : "mic.fill")
+                            .font(.system(size: size * 0.32, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace))
+                            .symbolEffect(.variableColor.iterative, isActive: busy)
+                            .scaleEffect(d / size)
+                            .frame(width: d, height: d)
+                            // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
+                            .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
+                    }
+                } animation: { _ in
+                    .easeInOut(duration: 1.3)
+                }
+                .animation(.smooth(duration: 0.2), value: pressed)
+        }
+        .contentShape(Circle())
     }
 }
