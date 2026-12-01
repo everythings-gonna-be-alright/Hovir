@@ -15,7 +15,19 @@
 @end
 
 static Ort::Env &sharedEnv() {
-    static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "hovir");
+    static Ort::Env env = [] {
+        // read when the environment is built (DisableTelemetryEvents alone came too late: the 1DS client had
+        // already connected to Microsoft)
+#if DEBUG
+        if (!getenv("HOVIR_ORT_TELEMETRY_AB"))  // A/B check only: lets the telemetry through to prove the fix
+#endif
+        setenv("ORT_DISABLE_TELEMETRY", "1", 1);
+        Ort::Env e(ORT_LOGGING_LEVEL_WARNING, "hovir");
+        // Microsoft's ONNX Runtime build ships 1DS telemetry that reports to mobile.events.data.microsoft.com.
+        // Hovir sends nothing anywhere: switched off before any session is created.
+        e.DisableTelemetryEvents();
+        return e;
+    }();
     return env;
 }
 
