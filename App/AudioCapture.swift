@@ -2,8 +2,8 @@ import AVFoundation
 
 /// Microphone -> 16 kHz mono float32 (what tinyasr wants), delivered on the audio thread.
 final class AudioCapture {
-    /// A fresh engine for every start: one created before the session was configured (at launch) keeps a stale
-    /// route and failed to start in the background (Core Audio 'what', from the Action Button).
+    /// Reused between starts (building one costs time); replaced by a fresh one only when a start fails, since
+    /// an engine made before the session was configured can keep a stale route (Core Audio 'what').
     private var engine = AVAudioEngine()
     private var converter: AVAudioConverter?
     private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
@@ -13,19 +13,20 @@ final class AudioCapture {
 
     func start() throws {
         do {
-            try startOnce()
+            try startOnce(fresh: false)
         } catch {
-            // the route may still be settling right after activation (background start): once more, shortly
+            // the route may still be settling right after activation: once more, shortly, with a fresh engine
+            // (this runs on the service's audio queue, never the main thread)
             engine.stop()
             Thread.sleep(forTimeInterval: 0.3)
-            try startOnce()
+            try startOnce(fresh: true)
         }
     }
 
-    private func startOnce() throws {
+    private func startOnce(fresh: Bool) throws {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        engine = AVAudioEngine()
+        if fresh { engine = AVAudioEngine() }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { throw Recognizer.Failure(message: "no microphone input") }

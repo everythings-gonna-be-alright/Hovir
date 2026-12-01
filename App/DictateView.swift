@@ -10,7 +10,8 @@ struct DictateView: View {
     @State private var speakTranslation = Bridge.speakTranslation
     @AppStorage("lastTranslatePair") private var lastPair = ""
 
-    private var listening: Bool { service.state == .listening }
+    /// recording, or about to: the press shows at once while the audio session opens in the background
+    private var listening: Bool { service.state == .listening || service.starting }
     private var hasText: Bool { !feed.isEmpty }
     private var translating: Bool { !service.translatePair.isEmpty }
     /// What Copy and Share hand out: the translation when one is on.

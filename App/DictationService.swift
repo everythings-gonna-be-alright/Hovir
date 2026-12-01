@@ -11,6 +11,9 @@ final class DictationService: ObservableObject {
     enum State: String { case off, idle, listening, finishing }
 
     @Published private(set) var state: State = .off
+    /// Record was pressed and the audio session is still opening (off the main thread): the button shows
+    /// recording at once instead of waiting for it.
+    @Published private(set) var starting = false
     @Published private(set) var committed = ""
     @Published private(set) var partial = ""
     @Published private(set) var language = ""
@@ -46,6 +49,9 @@ final class DictationService: ObservableObject {
     private var lastMeter: TimeInterval = 0  // audio thread only
 
     private let audio = AudioCapture()
+    /// Opening the audio session and starting the engine take a few hundred ms: never on the main thread.
+    private let audioQueue = DispatchQueue(label: "hovir.audio", qos: .userInteractive)
+    private var opening = false
     private let queue = DispatchQueue(label: "hovir.asr", qos: .userInitiated)
     private var recognizer: Recognizer?  // queue only
     private var recording = false        // queue only
@@ -91,9 +97,15 @@ final class DictationService: ObservableObject {
             if listenWhenReady { listenWhenReady = false; startListening() }
             return
         }
+        if listenWhenReady { starting = true }
+        if AVAudioApplication.shared.recordPermission == .granted { return openSession() }
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
-                granted ? self.openSession() : self.fail("Microphone access is off: Settings > Hovir > Microphone".localized)
+                if granted { self.openSession() } else {
+                    self.starting = false
+                    self.listenWhenReady = false
+                    self.fail("Microphone access is off: Settings > Hovir > Microphone".localized)
+                }
             }
         }
     }
@@ -109,7 +121,7 @@ final class DictationService: ObservableObject {
             SessionActivity.shared.sync("off")
             throw SessionError(message: "Open Hovir once and allow the microphone.".localized)
         }
-        openSession()
+        await withCheckedContinuation { done in DispatchQueue.main.async { self.openSession { done.resume() } } }
         if state == .off { throw SessionError(message: lastError ?? "Couldn't start the microphone.".localized) }
     }
 
@@ -118,39 +130,57 @@ final class DictationService: ObservableObject {
         var errorDescription: String? { message }
     }
 
-    private func openSession() {
-        guard state == .off else { return }
-        var step = ""
-        do {
-            let session = AVAudioSession.sharedInstance()
-            // mixWithOthers: don't stop the user's music just because a session is open.
-            // allowBluetoothA2DP without allowBluetooth: headphones keep high-quality playback and the
-            // phone's own mic records; HFP would drop AirPods to call-quality mono for the whole session.
-            // defaultToSpeaker: playAndRecord would otherwise send other apps' audio to the earpiece.
-            step = "category"
-            try session.setCategory(.playAndRecord, mode: .default,
-                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-            try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
-            step = "activate"
-            try session.setActive(true)
-            step = "engine"
-            try audio.start()
-        } catch {
-            let ns = error as NSError
-            let line = String(format: "%@ audio session failed at %@: %@ %ld (%@) app state %ld activity %@\n",
-                              Date().description, step, ns.domain, ns.code, ns.localizedDescription,
-                              UIApplication.shared.applicationState.rawValue,
-                              SessionActivity.shared.isRunning ? "on" : "off")
-            NSLog("Hovir %@", line)
-            // kept in Documents/audio-errors.log, to read off the device
-            if let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("audio-errors.log") {
-                let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-                try? (old + line).suffix(8000).write(to: url, atomically: true, encoding: .utf8)
+    private func openSession(done: (() -> Void)? = nil) {
+        guard state == .off, !opening else { done?(); return }
+        opening = true
+        let audio = self.audio
+        audioQueue.async {
+            var step = ""
+            var failure: Error?
+            do {
+                let session = AVAudioSession.sharedInstance()
+                // mixWithOthers: don't stop the user's music just because a session is open.
+                // allowBluetoothA2DP without allowBluetooth: headphones keep high-quality playback and the
+                // phone's own mic records; HFP would drop AirPods to call-quality mono for the whole session.
+                // defaultToSpeaker: playAndRecord would otherwise send other apps' audio to the earpiece.
+                step = "category"
+                try session.setCategory(.playAndRecord, mode: .default,
+                                        options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+                try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
+                step = "activate"
+                try session.setActive(true)
+                step = "engine"
+                try audio.start()
+            } catch {
+                failure = error
             }
-            fail(String(format: "Audio: %@".localized, error.localizedDescription))
-            return
+            DispatchQueue.main.async {
+                self.opening = false
+                if let failure { self.sessionFailed(failure, at: step) } else { self.sessionOpened() }
+                done?()
+            }
         }
+    }
+
+    private func sessionFailed(_ error: Error, at step: String) {
+        starting = false
+        listenWhenReady = false
+        let ns = error as NSError
+        let line = String(format: "%@ audio session failed at %@: %@ %ld (%@) app state %ld activity %@\n",
+                          Date().description, step, ns.domain, ns.code, ns.localizedDescription,
+                          UIApplication.shared.applicationState.rawValue,
+                          SessionActivity.shared.isRunning ? "on" : "off")
+        NSLog("Hovir %@", line)
+        // kept in Documents/audio-errors.log, to read off the device
+        if let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("audio-errors.log") {
+            let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            try? (old + line).suffix(8000).write(to: url, atomically: true, encoding: .utf8)
+        }
+        fail(String(format: "Audio: %@".localized, error.localizedDescription))
+    }
+
+    private func sessionOpened() {
         queue.async {
             guard self.recognizer == nil else { return }
             do {
@@ -170,15 +200,21 @@ final class DictationService: ObservableObject {
         if listenWhenReady {
             listenWhenReady = false
             startListening()
+        } else if !keepSession {
+            endSession("one-off start cancelled")
         }
+        starting = false
     }
 
     func endSession(_ reason: String = "") {
         if state == .listening { stopListening() }
         heartbeat?.invalidate()
         heartbeat = nil
-        audio.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let audio = self.audio
+        audioQueue.async {
+            audio.stop()
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         state = .off
         publish()
     }
@@ -258,6 +294,10 @@ final class DictationService: ObservableObject {
 
     func toggleListening() {
         switch state {
+        case .off where starting:
+            // pressed again while the session is still opening: don't record after all
+            starting = false
+            listenWhenReady = false
         case .off:
             nextFromApp = true
             startSession(listen: true, keep: false)
