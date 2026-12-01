@@ -33,16 +33,27 @@ struct MicOrb: View {
                     .frame(width: size, height: size)
                     // translucent tinted Liquid Glass (light and the aura show through), not a solid disc
                     .glass(in: Circle(), tint: (listening ? Color.live : Color.brand).opacity(0.7), interactive: true)
-                    .phaseAnimator([false, true]) { orb, grown in
-                        orb.scaleEffect(breathing && grown ? 1.07 : 1)
-                    } animation: { _ in
-                        .easeInOut(duration: 1.3)
-                    }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OrbButtonStyle(breathing: breathing))
         .disabled(busy)
         .sensoryFeedback(.impact(weight: .medium), trigger: listening)
         .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
+    }
+}
+
+/// Plain button that breathes (the whole orb, icon included, as one piece) and holds still while pressed.
+private struct OrbButtonStyle: ButtonStyle {
+    let breathing: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .phaseAnimator([false, true]) { orb, grown in
+                orb.scaleEffect(breathing && !pressed && grown ? 1.07 : 1)
+            } animation: { _ in
+                .easeInOut(duration: 1.3)
+            }
+            .animation(.smooth(duration: 0.2), value: pressed)
     }
 }
