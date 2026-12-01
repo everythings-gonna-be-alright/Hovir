@@ -342,13 +342,6 @@ final class KeyboardModel: ObservableObject {
     var level: Float { webListening ? (levels.last ?? 0) : shared.level }
     var partial: String { webListening ? webPartial : shared.partial }
 
-    /// What the space bar shows while dictating: the words being recognised, else the last ones already typed
-    /// (so it doesn't blink empty between phrases). Empty until something is heard.
-    var liveWords: String {
-        let done = webListening ? webOriginal : shared.committed
-        return [done, partial].filter { !$0.isEmpty }.joined(separator: " ")
-    }
-
     deinit {
         timer?.invalidate()
         #if DEBUG
