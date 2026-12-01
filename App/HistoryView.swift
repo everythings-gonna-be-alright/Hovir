@@ -7,6 +7,14 @@ struct HistoryView: View {
     @State private var copied = false
     /// which kind of entry to show (nil: all)
     @State private var filter: Dictation.Kind?
+    /// Select mode (native): tick entries, then Copy, Share or Delete them together
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<UUID>()
+    @State private var confirmDeleteSelected = false
+    /// the right-edge date index: shown while the list moves fast, hidden 1.5 s after it stops
+    @State private var showIndex = false
+    @State private var hideIndex: Task<Void, Never>?
+    private var selecting: Bool { editMode.isEditing }
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
@@ -45,12 +53,14 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            List(selection: $selection) {
                 ForEach(days, id: \.day) { group in
                     Section {
                         ForEach(group.entries) { entry in
                             if entry.isConversation {
-                                NavigationLink(value: Route.conversation(entry.id)) { ConversationRow(items: entry.items) }
+                                NavigationLink(value: Route.conversation(entry.id)) { ConversationRow(items: entry.items).historyCard() }
+                                    .historyCardRow()
+                                    .tag(entry.id)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } }
                                     }
@@ -63,7 +73,9 @@ struct HistoryView: View {
                                     }
                             } else {
                                 let item = entry.items[0]
-                            NavigationLink(value: Route.dictation(item)) { HistoryRow(item: item) }
+                            NavigationLink(value: Route.dictation(item)) { HistoryRow(item: item).historyCard() }
+                                .historyCardRow()
+                                .tag(entry.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { history.delete(item) } }
                                 }
@@ -86,8 +98,28 @@ struct HistoryView: View {
                     .dayIndexLabel(Self.indexTitle(group.day))
                 }
             }
+            // Plain list, each card drawn by its row: a swipe slides the whole card (an inset-grouped list keeps the
+            // card in place and slides only its contents, clipped at its edge)
+            .listStyle(.plain)
             .listRowSpacing(8)  // each entry its own card, with air between
-            .dayIndexVisible()
+            // the date index only while the list moves fast (a flick gliding on), like iOS's fast-scroll handle
+            .dayIndexVisible(showIndex)
+            .onScrollPhaseChange { _, phase in
+                switch phase {
+                case .decelerating, .animating:
+                    hideIndex?.cancel()
+                    if !showIndex { withAnimation(.easeOut(duration: 0.2)) { showIndex = true } }
+                case .idle:
+                    hideIndex?.cancel()
+                    hideIndex = Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.easeIn(duration: 0.3)) { showIndex = false }
+                    }
+                default:
+                    hideIndex?.cancel()  // a finger on the list (or the index): keep it as it is
+                }
+            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .dictation(let item):
@@ -115,15 +147,62 @@ struct HistoryView: View {
             }
             .searchable(text: $query, prompt: "Search dictations")
             .navigationTitle("History")
+            .environment(\.editMode, $editMode)
+            #if DEBUG
+            // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
+            .task {
+                guard ProcessInfo.processInfo.environment["HOVIR_HISTORY_SELECT"] != nil else { return }
+                try? await Task.sleep(for: .seconds(1))
+                editMode = .active
+                selection = Set(entries.prefix(2).map(\.id))
+            }
+            #endif
             .toolbar {
-                if !history.items.isEmpty {
-                    // native glass buttons: the filter, and (apart from it) Clear All
+                if selecting {
+                    // Select mode: (de)select all, Done; the actions in a bottom bar where the tab bar was
+                    ToolbarItem(placement: .topBarLeading) {
+                        let all = Set(entries.map(\.id))
+                        Button(selection == all && !all.isEmpty ? "Deselect All" : "Select All") {
+                            selection = selection == all ? [] : all
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { endSelecting() }.fontWeight(.semibold)
+                    }
+                    // one glass capsule in the middle (separate items float as separate circles over the rows)
+                    if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        // a little air around each icon inside the one capsule
+                        Button { copySelected() } label: {
+                            Label("Copy", systemImage: "doc.on.doc").padding(.horizontal, 10)
+                        }
+                        .disabled(selection.isEmpty)
+                        ShareLink(item: selectedText) {
+                            Label("Share", systemImage: "square.and.arrow.up").padding(.horizontal, 10)
+                        }
+                        .disabled(selection.isEmpty)
+                        Button(role: .destructive) { confirmDeleteSelected = true } label: {
+                            Label("Delete", systemImage: "trash").padding(.horizontal, 10)
+                        }
+                        .disabled(selection.isEmpty)
+                    }
+                    if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
+                } else if !history.items.isEmpty {
+                    // native glass buttons: the filter, and Select
                     ToolbarItem(placement: .topBarTrailing) { filterMenu }
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Clear All", systemImage: "trash", role: .destructive) { confirmClear = true }
+                        Button("Select") { withAnimation { editMode = .active } }
                     }
                 }
+            }
+            .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+            .navigationSubtitleCount(selecting ? selection.count : nil)
+            .confirmationDialog(String(format: "Delete %lld items?".localized, selection.count),
+                                isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { deleteSelected() }
+            } message: {
+                Text("This can't be undone.")
             }
             .filterSubtitle(filter.map(Self.name))
             .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
@@ -132,6 +211,39 @@ struct HistoryView: View {
                 Text("This can't be undone.")
             }
             .sensoryFeedback(.success, trigger: copied)
+        }
+    }
+
+    // MARK: selection
+
+    private var selectedEntries: [Entry] { entries.filter { selection.contains($0.id) } }
+
+    /// The selected entries as text, newest first: a dictation's text, a conversation's phrases and translations.
+    private var selectedText: String {
+        selectedEntries.map { e in
+            e.isConversation ? ConversationDetail.transcript(e.items.reversed()) : e.items[0].text
+        }.joined(separator: "\n\n")
+    }
+
+    private func copySelected() {
+        UIPasteboard.general.string = selectedText
+        copied.toggle()
+        endSelecting()
+    }
+
+    private func deleteSelected() {
+        withAnimation(.smooth) {
+            for e in selectedEntries {
+                if e.isConversation { history.deleteSession(e.id) } else { history.delete(e.items[0]) }
+            }
+        }
+        endSelecting()
+    }
+
+    private func endSelecting() {
+        withAnimation {
+            editMode = .inactive
+            selection = []
         }
     }
 
@@ -441,14 +553,41 @@ struct ConversationDetail: View {
 }
 
 private extension View {
+    /// An entry as a card: its own rounded background and chevron, so it moves as one when swiped.
+    func historyCard() -> some View {
+        HStack(spacing: 8) {
+            self.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24, style: .continuous))
+    }
+
+    /// The row around a card: no background, separator or system chevron of its own; the page's margins.
+    @ViewBuilder func historyCardRow() -> some View {
+        let row = self
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }
+    }
+
+    /// iOS 26, while selecting: "3 Selected" under the title
+    @ViewBuilder func navigationSubtitleCount(_ n: Int?) -> some View {
+        if #available(iOS 26, *), let n { self.navigationSubtitle(String(format: "%lld Selected".localized, n)) } else { self }
+    }
+
     /// iOS 26: a label for this section in the list's right-edge index
     @ViewBuilder func dayIndexLabel(_ text: String) -> some View {
         if #available(iOS 26, *) { self.sectionIndexLabel(Text(text)) } else { self }
     }
 
     /// iOS 26: show the right-edge section index (fast scrolling through days)
-    @ViewBuilder func dayIndexVisible() -> some View {
-        if #available(iOS 26, *) { self.listSectionIndexVisibility(.visible) } else { self }
+    @ViewBuilder func dayIndexVisible(_ shown: Bool) -> some View {
+        if #available(iOS 26, *) { self.listSectionIndexVisibility(shown ? .visible : .hidden) } else { self }
     }
 
     /// iOS 26: the active filter as the navigation subtitle ("Keyboard"); nothing before.

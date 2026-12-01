@@ -36,6 +36,18 @@ final class NaturalVoice: NSObject, ObservableObject {
             .appendingPathComponent("supertonic3", isDirectory: true)
     }
     /// Core ML's compiled models (rebuilt if the system clears caches)
+    /// Bytes the natural voice takes on this iPhone: the model and its compiled GPU copies (~1.1 GB).
+    nonisolated static func diskUsage() -> Int64 {
+        var total: Int64 = 0
+        for root in [dir, cacheDir] {
+            guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else { continue }
+            for case let url as URL in files {
+                total += Int64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
+            }
+        }
+        return total
+    }
+
     nonisolated static var cacheDir: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("supertonic3-coreml", isDirectory: true)

@@ -57,7 +57,8 @@ enum Radius {
 extension Font {
     static let transcript = Font.system(.title, design: .rounded, weight: .medium)
     static let transcriptSmall = Font.system(.title3, design: .rounded, weight: .medium)
-    static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
+    /// large headings ("Say something."): SF Pro, not rounded: the rounded face is the wordmark's
+    static let display = Font.system(.largeTitle, design: .default, weight: .bold)
     static let label = Font.subheadline.weight(.semibold)
     static let hint = Font.footnote.weight(.medium)
 }

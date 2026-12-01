@@ -142,6 +142,8 @@ private struct DictationSettings: View {
 /// Translation: reading translations aloud, and the optional natural voice.
 private struct TranslationSettings: View {
     @State private var speak = Bridge.speakTranslation
+    /// what the natural voice takes on disk (measured when the page opens)
+    @State private var usage: Int64?
     @ObservedObject private var natural = NaturalVoice.shared
 
     var body: some View {
@@ -157,6 +159,11 @@ private struct TranslationSettings: View {
             Section {
                 switch natural.status {
                 case .notInstalled, .failed:
+                    // the size up front: the download is ~400 MB, but it takes ~1.1 GB once prepared for the GPU
+                    Label("Needs about 1.1 GB of storage: a \(NaturalVoice.downloadMB) MB download, prepared for this iPhone's GPU the first time it's used.",
+                          systemImage: "externaldrive.badge.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
                     Button { natural.download() } label: {
                         LabeledContent {
                             Text("Download · \(NaturalVoice.downloadMB) MB").foregroundStyle(Color.brand)
@@ -210,6 +217,12 @@ private struct TranslationSettings: View {
                                 .font(.footnote).foregroundStyle(Color.live)
                         }
                     }
+                    LabeledContent {
+                        Text(usage.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "…")
+                    } label: {
+                        SettingsLabel("Storage Used", symbol: "internaldrive", color: .gray)
+                    }
+                    .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
                     Button("Delete Natural Voice", role: .destructive) { natural.delete() }
                 }
             } header: {
