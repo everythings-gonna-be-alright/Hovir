@@ -295,13 +295,13 @@ private struct KeyboardSettings: View {
 
             // the three keyboards iOS lists for Hovir: add whichever you like in iOS Settings › Keyboards
             Section {
-                LabeledContent("Hovir Multilang", value: "English · Українська")
-                LabeledContent("Hovir English", value: "English")
-                LabeledContent("Hovir Українська", value: "Українська")
+                KeyboardRow(name: "Hovir Multilang", detail: "English and Ukrainian. Swipe the space bar to switch.")
+                KeyboardRow(name: "Hovir English", detail: "English only")
+                KeyboardRow(name: "Hovir Українська", detail: "Ukrainian only")
             } header: {
-                Text("Keyboards")
+                Text("Available Keyboards")
             } footer: {
-                Text("Add them in iOS Settings › General › Keyboard › Keyboards. Hovir Multilang switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.")
+                Text("Add in Settings › General › Keyboard › Keyboards.")
             }
         }
         .navigationTitle("Keyboard")
@@ -416,5 +416,19 @@ struct AcknowledgementsView: View {
         }
         .navigationTitle("Acknowledgements")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One keyboard in Settings › Keyboard › Available Keyboards: its iOS name and what it does.
+private struct KeyboardRow: View {
+    let name: String
+    let detail: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name)
+            Text(detail).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 }

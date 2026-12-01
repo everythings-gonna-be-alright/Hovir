@@ -2685,13 +2685,57 @@
         }
       }
     },
-    "Add them in iOS Settings › General › Keyboard › Keyboards. Hovir Multilang switches languages with a swipe on the space bar; the one-language keyboards switch with 🌐, like Apple's.": {
+    "Available Keyboards": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Додайте їх у Параметри iOS › Загальні › Клавіатура › Клавіатури. Hovir Multilang змінює мову проведенням по пробілу; одномовні клавіатури перемикаються 🌐, як у Apple."
+            "value": "Доступні клавіатури"
+          }
+        }
+      }
+    },
+    "English and Ukrainian. Swipe the space bar to switch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Англійська й українська. Проведіть по пробілу, щоб перемкнути."
+          }
+        }
+      }
+    },
+    "English only": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише англійська"
+          }
+        }
+      }
+    },
+    "Ukrainian only": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише українська"
+          }
+        }
+      }
+    },
+    "Add in Settings › General › Keyboard › Keyboards.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додайте в Параметри › Загальні › Клавіатура › Клавіатури."
           }
         }
       }
