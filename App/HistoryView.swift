@@ -17,6 +17,8 @@ struct HistoryView: View {
     private var selecting: Bool { editMode.isEditing }
     /// a long press started select mode (the haptic)
     @State private var heldToSelect = 0
+    /// the finger that held is still to lift: its release must not count as a tap (it would untick the entry)
+    @State private var ignoreNextTap = false
     /// the entry under a finger that is holding (its card shrinks a little, like in Apple's apps)
     @GestureState private var holding: UUID?
 
@@ -28,6 +30,7 @@ struct HistoryView: View {
             .onEnded { _ in
                 guard !selecting else { return }
                 heldToSelect += 1
+                ignoreNextTap = true
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
                     editMode = .active
                     selection = [id]
@@ -50,17 +53,20 @@ struct HistoryView: View {
         .scaleEffect(pressScale(entry.id))
         .animation(holding == entry.id ? .easeOut(duration: 0.45) : .spring(response: 0.3, dampingFraction: 0.6),
                    value: holding == entry.id)
-        if selecting {
-            Button {
-                if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
-            } label: { card }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: selection.contains(entry.id))
-        } else if entry.isConversation {
-            NavigationLink(value: Route.conversation(entry.id)) { card }
-        } else {
-            NavigationLink(value: Route.dictation(entry.items[0])) { card }
-        }
+        // one button in both modes (a link while browsing and a button while selecting were two different
+        // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
+        Button {
+            if ignoreNextTap { ignoreNextTap = false; return }
+            if selecting {
+                withAnimation(.snappy(duration: 0.25)) {
+                    if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
+                }
+            } else {
+                path.append(entry.isConversation ? .conversation(entry.id) : .dictation(entry.items[0]))
+            }
+        } label: { card }
+        .buttonStyle(CardPressStyle())
+        .sensoryFeedback(.selection, trigger: selection.contains(entry.id))
     }
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
@@ -76,6 +82,8 @@ struct HistoryView: View {
     }
 
     private enum Route: Hashable { case dictation(Dictation), conversation(UUID) }
+    /// the open entry (rows push it themselves, so a row is the same view in both modes and can animate)
+    @State private var path: [Route] = []
 
     /// Utterances of one conversation fold into one entry, placed where its newest utterance is.
     private var entries: [Entry] {
@@ -99,7 +107,7 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 ForEach(days, id: \.day) { group in
                     Section {
@@ -184,8 +192,10 @@ struct HistoryView: View {
             .task {
                 guard ProcessInfo.processInfo.environment["HOVIR_HISTORY_SELECT"] != nil else { return }
                 try? await Task.sleep(for: .seconds(1))
-                editMode = .active
-                selection = Set(entries.prefix(2).map(\.id))
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                    editMode = .active
+                    selection = Set(entries.prefix(2).map(\.id))
+                }
             }
             #endif
             .toolbar {
@@ -612,6 +622,7 @@ private extension View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
                 .opacity(chevron ? 1 : 0)
+                .offset(x: chevron ? 0 : 6)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -649,6 +660,15 @@ private extension View {
 }
 
 /// A swipe action as its icon alone, filled and larger; the title stays for VoiceOver.
+/// A history card's tap: dims a touch while pressed (what a list row's highlight did).
+private struct CardPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 /// A swipe action as a large icon only (its title is kept for VoiceOver).
 struct SwipeIcon: View {
     let symbol: String
