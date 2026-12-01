@@ -100,13 +100,15 @@ private struct VoiceLanguageTag: View {
         case "en": ("EN", "English")
         default: ("EN · UA", "English · Українська")
         }
+        // the delete key's size, but an outline with no fill: a label, not a key
         Text(verbatim: code)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .tracking(0.6)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.keyGlass, in: .capsule)
+            .padding(.horizontal, 14)
+            .frame(minWidth: 52, minHeight: 40)
+            .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
     }
 }
