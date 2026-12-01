@@ -342,20 +342,11 @@ final class KeyboardModel: ObservableObject {
     var level: Float { webListening ? (levels.last ?? 0) : shared.level }
     var partial: String { webListening ? webPartial : shared.partial }
 
-    /// What the space bar shows while dictating: the words being recognised now, else the phrase just typed,
-    /// for a moment (0.8 s). Empty otherwise: the words don't linger.
-    var liveWords: String { partial.isEmpty ? justTyped : partial }
-
-    /// the phrase the keyboard just typed, cleared 0.8 s later
-    @Published private(set) var justTyped = ""
-    private var clearJustTyped: DispatchWorkItem?
-
-    private func flashTyped(_ text: String) {
-        justTyped = text
-        clearJustTyped?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.justTyped = "" }
-        clearJustTyped = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    /// What the space bar shows while dictating: the words being recognised, else the last ones already typed
+    /// (so it doesn't blink empty between phrases). Empty until something is heard.
+    var liveWords: String {
+        let done = webListening ? webOriginal : shared.committed
+        return [done, partial].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     deinit {
@@ -808,7 +799,6 @@ final class KeyboardModel: ObservableObject {
     /// Inserts dictated text with exactly the spacing it needs: none at the start of the field, after a space,
     /// a new line or an opening bracket/quote, or before punctuation; one space after a word.
     private func insert(_ raw: String) {
-        flashTyped(raw.trimmingCharacters(in: .whitespaces))
         guard let proxy = controller?.textDocumentProxy else { return }
         let text = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard let first = text.first else { return }
