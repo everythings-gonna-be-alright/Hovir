@@ -55,9 +55,7 @@ private struct OrbStyle: ButtonStyle {
                             .font(.system(size: size * 0.32, weight: .semibold))
                             // blue mic, red stop: on a solid white face it stands out from the light behind
                             .foregroundStyle(listening ? Color.live : Color.brand)
-                            // a plain cross-fade in place (the default symbol "replace" slid the mic down)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.18), value: listening)
+                            .contentTransition(.symbolEffect(.replace))
                             .scaleEffect(d / size)
                             .frame(width: d, height: d)
                             // a solid white face under interactive glass: high contrast on the coloured light
