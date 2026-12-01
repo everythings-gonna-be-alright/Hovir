@@ -183,7 +183,10 @@ struct RootView: View {
         .tint(.primary)
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
         .onChange(of: scenePhase) {
+            // the mic session is kept ready only while the app is in front
+            if scenePhase == .background { service.coolDown() }
             guard scenePhase == .active else { return }
+            service.prewarm()
             service.reloadLangs()
             NaturalVoice.shared.preload()
             HistoryStore.shared.importFromKeyboard()

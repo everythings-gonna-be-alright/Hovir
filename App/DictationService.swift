@@ -52,6 +52,11 @@ final class DictationService: ObservableObject {
     /// Opening the audio session and starting the engine take a few hundred ms: never on the main thread.
     private let audioQueue = DispatchQueue(label: "hovir.audio", qos: .userInteractive)
     private var opening = false
+    /// The audio session is configured and active (not recording) while the app is in front: a press then
+    /// only starts the engine instead of opening the whole session (~0.5-1 s). Touched on audioQueue only.
+    private var sessionWarm = false
+    /// when record was pressed (DEBUG timing log)
+    private var pressedAt = Date()
     private let queue = DispatchQueue(label: "hovir.asr", qos: .userInitiated)
     private var recognizer: Recognizer?  // queue only
     private var recording = false        // queue only
@@ -135,6 +140,49 @@ final class DictationService: ObservableObject {
         var errorDescription: String? { message }
     }
 
+    /// Configures and activates the audio session (on audioQueue). Category is set every time (another part
+    /// of the app may have switched it to playback, e.g. the natural voice); activation only when cold.
+    private func activateSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        // mixWithOthers: don't stop the user's music just because a session is open.
+        // allowBluetoothA2DP without allowBluetooth: headphones keep high-quality playback and the
+        // phone's own mic records; HFP would drop AirPods to call-quality mono for the whole session.
+        // defaultToSpeaker: playAndRecord would otherwise send other apps' audio to the earpiece.
+        if session.category != .playAndRecord {
+            try session.setCategory(.playAndRecord, mode: .default,
+                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            sessionWarm = false
+        }
+        if !sessionWarm {
+            try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
+            try session.setActive(true)
+            sessionWarm = true
+        }
+    }
+
+    /// App in front: get the session and engine ready (nothing is recorded, no mic indicator).
+    func prewarm() {
+        guard state == .off, !opening, AVAudioApplication.shared.recordPermission == .granted else { return }
+        let audio = self.audio
+        audioQueue.async {
+            guard (try? self.activateSession()) != nil else { return }
+            audio.prepare()
+        }
+    }
+
+    /// App in the background: let the session go (other apps get the audio hardware back).
+    func coolDown() {
+        guard state == .off else { return }
+        let audio = self.audio
+        audioQueue.async {
+            audio.stop()
+            if self.sessionWarm {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                self.sessionWarm = false
+            }
+        }
+    }
+
     private func openSession(done: (() -> Void)? = nil) {
         guard state == .off, !opening else { done?(); return }
         opening = true
@@ -142,23 +190,21 @@ final class DictationService: ObservableObject {
         audioQueue.async {
             var step = ""
             var failure: Error?
+            #if DEBUG
+            let t0 = Date(), warm = self.sessionWarm
+            #endif
             do {
-                let session = AVAudioSession.sharedInstance()
-                // mixWithOthers: don't stop the user's music just because a session is open.
-                // allowBluetoothA2DP without allowBluetooth: headphones keep high-quality playback and the
-                // phone's own mic records; HFP would drop AirPods to call-quality mono for the whole session.
-                // defaultToSpeaker: playAndRecord would otherwise send other apps' audio to the earpiece.
-                step = "category"
-                try session.setCategory(.playAndRecord, mode: .default,
-                                        options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-                try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
-                step = "activate"
-                try session.setActive(true)
+                step = "session"
+                try self.activateSession()
                 step = "engine"
                 try audio.start()
             } catch {
                 failure = error
             }
+            #if DEBUG
+            if failure == nil { self.logTiming("open \(warm ? "warm" : "cold"): \(Int(Date().timeIntervalSince(t0) * 1000)) ms, press to mic \(Int(Date().timeIntervalSince(self.pressedAt) * 1000)) ms") }
+            #endif
+
             DispatchQueue.main.async {
                 self.opening = false
                 if let failure { self.sessionFailed(failure, at: step) } else { self.sessionOpened() }
@@ -206,19 +252,27 @@ final class DictationService: ObservableObject {
             listenWhenReady = false
             startListening()
         } else if !keepSession {
-            endSession("one-off start cancelled")
+            endSession("one-off start cancelled", keepWarm: true)
         }
         starting = false
     }
 
-    func endSession(_ reason: String = "") {
+    /// keepWarm: the app is in front and only a one-off dictation ended: stop recording but keep the session
+    /// active and the engine prepared, so the next press is instant.
+    func endSession(_ reason: String = "", keepWarm: Bool = false) {
         if state == .listening { stopListening() }
         heartbeat?.invalidate()
         heartbeat = nil
         let audio = self.audio
+        let warm = keepWarm && UIApplication.shared.applicationState == .active
         audioQueue.async {
             audio.stop()
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if warm {
+                audio.prepare()
+            } else {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                self.sessionWarm = false
+            }
         }
         state = .off
         publish()
@@ -279,7 +333,7 @@ final class DictationService: ObservableObject {
                 if !self.committed.isEmpty {
                     self.onFinished?(self.committed, self.language, Date().timeIntervalSince(self.utteranceStarted), self.utterance, self.fromKeyboard)
                 }
-                if !self.keepSession && self.state == .idle { self.endSession("one-off dictation finished") }
+                if !self.keepSession && self.state == .idle { self.endSession("one-off dictation finished", keepWarm: true) }
             }
         }
     }
@@ -304,6 +358,7 @@ final class DictationService: ObservableObject {
             starting = false
             listenWhenReady = false
         case .off:
+            pressedAt = Date()
             nextFromApp = true
             startSession(listen: true, keep: false)
             keepSession = false
@@ -406,6 +461,16 @@ final class DictationService: ObservableObject {
         }
         publish()
     }
+
+    #if DEBUG
+    /// Documents/audio-timing.log: how long a press takes to reach a running mic (read off the device)
+    private func logTiming(_ line: String) {
+        guard let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("audio-timing.log") else { return }
+        let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (old + "\(Date()) \(line)\n").suffix(6000).write(to: url, atomically: true, encoding: .utf8)
+    }
+    #endif
 
     private func fail(_ message: String) {
         lastError = message

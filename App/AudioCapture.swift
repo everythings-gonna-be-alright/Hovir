@@ -11,19 +11,32 @@ final class AudioCapture {
 
     var isRunning: Bool { engine.isRunning }
 
+    /// The tap is installed and the engine prepared, ready for start() (which then only starts it).
+    private var prepared = false
+
+    /// Everything but starting: called ahead of time (warm session), so a press only starts the engine.
+    func prepare() {
+        guard !prepared, !engine.isRunning else { return }
+        prepared = (try? configure(fresh: false)) != nil
+    }
+
     func start() throws {
         do {
-            try startOnce(fresh: false)
+            if !prepared { try configure(fresh: false) }
+            prepared = false
+            try engine.start()
         } catch {
             // the route may still be settling right after activation: once more, shortly, with a fresh engine
             // (this runs on the service's audio queue, never the main thread)
+            prepared = false
             engine.stop()
             Thread.sleep(forTimeInterval: 0.3)
-            try startOnce(fresh: true)
+            try configure(fresh: true)
+            try engine.start()
         }
     }
 
-    private func startOnce(fresh: Bool) throws {
+    private func configure(fresh: Bool) throws {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         if fresh { engine = AVAudioEngine() }
@@ -31,17 +44,16 @@ final class AudioCapture {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { throw Recognizer.Failure(message: "no microphone input") }
         converter = AVAudioConverter(from: format, to: target)
-        input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             self?.convert(buffer)
         }
         engine.prepare()
-        try engine.start()
     }
 
     func stop() {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        prepared = false
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer) {

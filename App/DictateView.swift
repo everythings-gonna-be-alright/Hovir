@@ -38,7 +38,10 @@ struct DictateView: View {
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
-            .onAppear { if translating && speakTranslation { NaturalVoice.shared.preload() } }
+            .onAppear {
+                if translating && speakTranslation { NaturalVoice.shared.preload() }
+                service.prewarm()  // the mic session ready before the first press
+            }
             .navigationTitle("Hovir")
             .navigationBarTitleDisplayMode(.inline)  // the page has its own headline ("Say something.")
             .toolbar { toolbar }
