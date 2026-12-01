@@ -400,6 +400,7 @@ extension View {
     func phraseActions(_ p: Phrase, remove: @escaping () -> Void) -> some View {
         self.swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive, action: remove) { Label("Remove", systemImage: "trash") }
+                    .tint(.red)  // explicit: the screen tint would otherwise turn it blue
             }
             .contextMenu {
                 Button("Copy", systemImage: "doc.on.doc") {

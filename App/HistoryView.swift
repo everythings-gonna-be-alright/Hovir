@@ -62,7 +62,7 @@ struct HistoryView: View {
                                     .historyCardRow()
                                     .tag(entry.id)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                        Button(role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } } label: { SwipeIcon("trash.fill", "Delete") }
+                                        Button(role: .destructive) { withAnimation(.smooth) { history.deleteSession(entry.id) } } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
                                     }
                                     .contextMenu {
                                         Button("Copy", systemImage: "doc.on.doc") {
@@ -77,7 +77,7 @@ struct HistoryView: View {
                                 .historyCardRow()
                                 .tag(entry.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) { withAnimation(.smooth) { history.delete(item) } } label: { SwipeIcon("trash.fill", "Delete") }
+                                    Button(role: .destructive) { withAnimation(.smooth) { history.delete(item) } } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
                                 }
                                 .swipeActions(edge: .leading) {
                                     Button { copy(item) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
