@@ -34,6 +34,25 @@ struct HistoryView: View {
         }
     }
 
+    /// An entry in the list: its card, swipe actions and touch-and-hold (kept out of body for the type checker).
+    @ViewBuilder private func listRow(_ entry: Entry) -> some View {
+        entryRow(entry)
+            .historyCardRow()
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive) {
+                    withAnimation(.smooth) {
+                        if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
+                    }
+                } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
+            }
+            .swipeActions(edge: .leading) {
+                if !entry.isConversation {
+                    Button { copy(entry.items[0]) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
+                }
+            }
+            .gesture(HoldGesture { holdToSelect(entry.id) })
+    }
+
     /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
     /// same place, so no card changes size and nothing moves); otherwise it opens the entry.
     @ViewBuilder private func entryRow(_ entry: Entry) -> some View {
@@ -102,21 +121,7 @@ struct HistoryView: View {
                 ForEach(days, id: \.day) { group in
                     Section {
                         ForEach(group.entries) { entry in
-                            entryRow(entry)
-                                .historyCardRow()
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        withAnimation(.smooth) {
-                                            if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
-                                        }
-                                    } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
-                                }
-                                .swipeActions(edge: .leading) {
-                                    if !entry.isConversation {
-                                        Button { copy(entry.items[0]) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
-                                    }
-                                }
-                                .gesture(HoldGesture { holdToSelect(entry.id) })
+                            listRow(entry)
                         }
                     } header: {
                         Text(Self.dayTitle(group.day))
@@ -676,7 +681,16 @@ private struct HoldGesture: UIGestureRecognizerRepresentable {
         r.minimumPressDuration = 0.45
         r.allowableMovement = 10
         r.cancelsTouchesInView = false  // the card's own press (sink) keeps running
+        r.delegate = context.coordinator
         return r
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    /// Recognizes alongside the card's button and the list (otherwise the button's touch won and the hold
+    /// never fired); it still fails as soon as the finger moves, so scrolling is unaffected.
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 
     func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) {
