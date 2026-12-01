@@ -156,6 +156,11 @@ final class DictationService: ObservableObject {
                                     options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             sessionWarm = false
         }
+        // a record-capable session mutes the app's haptics unless allowed (the warm session is active the whole
+        // time the app is in front, so without this no vibration played anywhere in the app)
+        if !session.allowHapticsAndSystemSoundsDuringRecording {
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        }
         if !sessionWarm {
             try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
             try session.setActive(true)
