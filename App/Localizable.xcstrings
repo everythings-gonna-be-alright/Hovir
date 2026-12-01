@@ -2728,6 +2728,116 @@
           }
         }
       }
+    },
+    "Hear translations aloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слухайте переклад"
+          }
+        }
+      }
+    },
+    "A natural voice reads translations. It runs on your iPhone too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Природний голос читає переклад. Він теж працює на iPhone."
+          }
+        }
+      }
+    },
+    "More lifelike than the standard voice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Живіший за стандартний голос."
+          }
+        }
+      }
+    },
+    "Downloading… %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження… %lld%%"
+          }
+        }
+      }
+    },
+    "Voice ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голос готовий"
+          }
+        }
+      }
+    },
+    "Translations will be read in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переклад читатиметься ним."
+          }
+        }
+      }
+    },
+    "%lld MB download": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження %lld МБ"
+          }
+        }
+      }
+    },
+    "About 1.1 GB on this iPhone. Optional.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Близько 1,1 ГБ на iPhone. За бажанням."
+          }
+        }
+      }
+    },
+    "Download Voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити голос"
+          }
+        }
+      }
+    },
+    "Not now": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не зараз"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

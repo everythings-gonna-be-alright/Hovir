@@ -15,7 +15,8 @@ struct OnboardingView: View {
     /// "Open Settings" was tapped on the last step: coming back means setup is done, go to the app
     @AppStorage("onboardingOpenedSettings") private var openedSettings = false
 
-    private static let steps = 4
+    private static let steps = 5
+    @ObservedObject private var natural = NaturalVoice.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +34,7 @@ struct OnboardingView: View {
                 case 0: welcome
                 case 1: keyboardChoice
                 case 2: microphone
+                case 3: naturalVoice
                 default: addKeyboard
                 }
             }
@@ -133,6 +135,51 @@ struct OnboardingView: View {
         }
     }
 
+    /// the natural voice isn't on this iPhone and isn't downloading: offer it
+    private var voiceOffered: Bool {
+        switch voiceStatus {
+        case .notInstalled, .failed: true
+        default: false
+        }
+    }
+
+    private var voiceStatus: NaturalVoice.Status {
+        #if DEBUG
+        // HOVIR_VOICE_OFFER: show the step as before the download (simulator screenshots)
+        if ProcessInfo.processInfo.environment["HOVIR_VOICE_OFFER"] != nil { return .notInstalled }
+        #endif
+        return natural.status
+    }
+
+    /// Optional: the natural voice that reads translations aloud.
+    private var naturalVoice: some View {
+        StepLayout(symbol: "speaker.wave.3.fill", title: "Hear translations aloud",
+                   text: "A natural voice reads translations. It runs on your iPhone too.") {
+            VStack(alignment: .leading, spacing: 16) {
+                Feature(symbol: "waveform", title: "Natural voice", text: "More lifelike than the standard voice.")
+                switch voiceStatus {
+                case .downloading(let p):
+                    VStack(alignment: .leading, spacing: 8) {
+                        ProgressView(value: p).tint(Color.brand)
+                        Text(String(format: "Downloading… %lld%%".localized, Int(p * 100)))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                case .installed:
+                    Feature(symbol: "checkmark.circle.fill", title: "Voice ready", text: "Translations will be read in it.")
+                default:
+                    Feature(symbol: "arrow.down.circle", title: String(format: "%lld MB download".localized, NaturalVoice.downloadMB),
+                            text: "About 1.1 GB on this iPhone. Optional.")
+                }
+            }
+            .padding(20)
+            .glass(in: .rect(cornerRadius: Radius.card))
+            .padding(.horizontal, 24)
+            .animation(.smooth, value: natural.status)
+        }
+    }
+
     private var addKeyboard: some View {
         StepLayout(symbol: keyboardReady ? "checkmark.circle.fill" : "keyboard.badge.ellipsis",
                    title: keyboardReady ? "You're set" : "Add the keyboard",
@@ -172,6 +219,7 @@ struct OnboardingView: View {
         let title: String = switch step {
         case 0, 1: "Continue"
         case 2: micGranted ? "Continue" : "Allow Microphone"
+        case 3: voiceOffered ? "Download Voice" : "Continue"
         default: keyboardReady ? "Start Dictating" : "Open Settings"
         }
         Button {
@@ -182,6 +230,11 @@ struct OnboardingView: View {
         .glassButtonStyle(prominent: true)
         .controlSize(.large)
 
+        if step == 3 && voiceOffered {
+            Button("Not now") { next() }
+                .font(.subheadline)
+                .padding(.top, 10)
+        }
         if step == Self.steps - 1 && !keyboardReady {
             Button("I'll do it later") { onDone() }
                 .font(.subheadline)
@@ -206,6 +259,10 @@ struct OnboardingView: View {
                 }
             }
         case 2:
+            next()
+        case 3 where voiceOffered:
+            natural.download()  // stays on this step: its progress shows here, Continue moves on
+        case 3:
             next()
         default:
             if keyboardReady {
