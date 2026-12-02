@@ -94,6 +94,13 @@ struct HovirApp: App {
                                     date: today.addingTimeInterval(Double(-86400 * d + 10 * 3600)),
                                     source: d % 3 == 0 ? .keyboard : .app)
                     }
+                    // a saved article and a transcribed voice message (Listen and Transcribe, 1.2+)
+                    history.add(DemoArticle.text(uk: uk), lang: uk ? "uk" : "en", duration: 0,
+                                date: today.addingTimeInterval(7 * 3600 + 45 * 60), source: .web,
+                                url: nil)
+                    history.add(uk ? "Привіт! Буду трохи пізніше, візьму все, що ти просила, і ще торт."
+                                   : "Hi! I'll be a little late, I'll bring everything you asked for, and a cake.",
+                                lang: uk ? "uk" : "en", duration: 9, date: today.addingTimeInterval(8 * 3600 + 5 * 60), source: .file)
                     let s = UUID(), t0 = today.addingTimeInterval(9 * 3600 + 12 * 60)
                     func sp(_ t: String, _ l: String, _ tr: String, _ to: String) -> SavedPhrase {
                         SavedPhrase(id: UUID(), text: t, lang: l, translation: tr, target: to)
@@ -290,6 +297,13 @@ struct RootView: View {
         // HOVIR_LISTEN=https://…: open Listen on that page (simulator tests)
         .task {
             if let link = ProcessInfo.processInfo.environment["HOVIR_LISTEN"].flatMap(URL.init(string:)) { queue.add(.page(link)) }
+            // HOVIR_LISTEN_ARTICLE=en|uk: the sample article in the player (App Store screenshots)
+            if let lang = ProcessInfo.processInfo.environment["HOVIR_LISTEN_ARTICLE"] {
+                let uk = lang == "uk"
+                queue.add(.saved(Dictation(text: DemoArticle.text(uk: uk), date: .now, lang: uk ? "uk" : "en", duration: 0,
+                                           source: .web, url: nil)))
+                for t in (uk ? DemoArticle.moreUK : DemoArticle.moreEN) { queue.enqueue(.text(t)) }
+            }
             // HOVIR_LISTEN_TEXT="…": open Listen on that text, as if shared (simulator tests)
             // several texts, split by "|||": the first plays, the rest wait in Up Next (auto-advance tests)
             if let text = ProcessInfo.processInfo.environment["HOVIR_LISTEN_TEXT"] {
@@ -345,16 +359,93 @@ private struct KeyboardPreviewField: View {
     }()
     @FocusState private var focused: Bool
 
+    /// the conversation's language follows the text being written (Cyrillic: Ukrainian)
+    private var uk: Bool { text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } }
+
+    /// A generic chat screen around the keyboard (App Store screenshots: "write anywhere"); not any real app's design.
     var body: some View {
-        VStack {
-            TextField("Type here", text: $text, axis: .vertical)
-                .focused($focused)
-                .padding()
-                .background(.quaternary, in: .rect(cornerRadius: 12))
-                .padding()
-            Spacer()
+        VStack(spacing: 0) {
+            // header: back, the contact, call
+            HStack(spacing: 12) {
+                Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
+                Circle()
+                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.45), Color(red: 0.93, green: 0.36, blue: 0.5)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 40, height: 40)
+                    .overlay(Text(verbatim: uk ? "Г" : "A").font(.headline).foregroundStyle(.white))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: uk ? "Ганна" : "Anna").font(.headline)
+                    Text(verbatim: uk ? "у мережі" : "online").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "phone").font(.title3).foregroundStyle(Color.brand)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            Divider()
+
+            // the conversation, newest at the bottom
+            VStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Text(verbatim: uk ? "Сьогодні 9:38" : "Today 9:38").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 4)
+                bubble(uk ? "Ти ще будеш на зустрічі?" : "Are you still coming to the meeting?", mine: false)
+                bubble(uk ? "Так! Уже виходжу з офісу 🏃" : "Yes! Leaving the office now 🏃", mine: true)
+                bubble(uk ? "Чудово, всі вже тут ☕️" : "Great, everyone's already here ☕️", mine: false)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+
+            // the message being written (dictated with the Hovir keyboard)
+            HStack(alignment: .bottom, spacing: 8) {
+                Image(systemName: "plus").font(.title3).foregroundStyle(.secondary).frame(width: 34, height: 34)
+                TextField("", text: $text, axis: .vertical)
+                    .focused($focused)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.secondary.opacity(0.35)))
+                Image(systemName: "arrow.up")
+                    .font(.body.weight(.bold)).foregroundStyle(.white)
+                    .frame(width: 34, height: 34).background(Color.brand, in: Circle())
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { focused = true } }
     }
+
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        HStack {
+            if mine { Spacer(minLength: 60) }
+            Text(verbatim: text)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .foregroundStyle(mine ? Color.white : Color.primary)
+                .background(mine ? Color.brand : Color(uiColor: .secondarySystemBackground),
+                            in: .rect(cornerRadius: 18, style: .continuous))
+            if !mine { Spacer(minLength: 60) }
+        }
+    }
+}
+#endif
+
+#if DEBUG
+/// A short article written for the App Store screenshots (no real publication's text).
+enum DemoArticle {
+    static func text(uk: Bool) -> String { (uk ? ukParts : enParts).joined(separator: "\n\n") }
+
+    static let enParts = [
+        "Why songs stay with us longer than lists",
+        "Try to recall a shopping list from last week, and most of it is gone. Yet the chorus of a song you heard years ago comes back in a second, word for word.",
+        "Melody gives words a shape. Rhythm tells the memory where each line begins and ends, and rhyme hints at the word that comes next.",
+        "Teachers have used this for centuries: the alphabet song, multiplication rhymes, the names of the planets set to a tune.",
+        "So the next time something has to stick, try saying it out loud, with a beat. Your ears may remember what your eyes forget.",
+    ]
+    static let ukParts = [
+        "Чому пісні памʼятаються довше за списки",
+        "Спробуйте пригадати список покупок минулого тижня — більшість уже забулася. А приспів пісні, почутої багато років тому, повертається за секунду, слово в слово.",
+        "Мелодія надає словам форму. Ритм підказує памʼяті, де починається й закінчується кожен рядок, а рима натякає на наступне слово.",
+        "Учителі користуються цим століттями: пісенька про абетку, віршики про таблицю множення, назви планет під мелодію.",
+        "Тож наступного разу, коли щось треба запамʼятати, промовте це вголос і в ритмі. Вуха можуть запамʼятати те, що забудуть очі.",
+    ]
+    static let moreEN = ["A short history of the night train.", "How bees find their way home."]
+    static let moreUK = ["Коротка історія нічних потягів.", "Як бджоли знаходять дорогу додому."]
 }
 #endif

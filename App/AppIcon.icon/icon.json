@@ -29,30 +29,6 @@
         "enabled": false,
         "value": 0
       }
-    },
-    {
-      "layers": [
-        {
-          "glass": true,
-          "image-name": "frame.svg",
-          "name": "frame"
-        }
-      ],
-      "position": {
-        "scale": 1.08,
-        "translation-in-points": [
-          0,
-          0
-        ]
-      },
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.45
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0
-      }
     }
   ],
   "supported-platforms": {

@@ -398,7 +398,9 @@ private struct HistoryRow: View {
                 MetaLine(date: item.date,
                          language: item.lang.isEmpty ? nil : Bridge.shortName(item.lang),
                          detail: item.url.flatMap(HistoryView.site)
-                            ?? Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))
+                            ?? (item.duration > 0  // text with no recording (shared text, an article): no "0s"
+                                ? Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+                                : nil))
             }
         }
         .padding(.vertical, 6)
@@ -411,11 +413,11 @@ private struct HistoryRow: View {
 struct MetaLine: View {
     let date: Date
     let language: String?
-    let detail: String
+    let detail: String?
 
     var body: some View {
         // the time is on the first line (EntryHeadline); here only language and length
-        Text(((language.map { [$0] } ?? []) + [detail]).joined(separator: "  ·  "))
+        Text([language, detail].compactMap { $0 }.joined(separator: "  ·  "))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .lineLimit(1)
