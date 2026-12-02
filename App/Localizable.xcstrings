@@ -2058,17 +2058,6 @@
         }
       }
     },
-    "Yday": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вчора"
-          }
-        }
-      }
-    },
     "Input History": {
       "extractionState": "manual",
       "localizations": {

@@ -15,9 +15,6 @@ struct HistoryView: View {
     @State private var importing = false
     /// Listen's queue: swipe › Listen plays an entry, swipe › Up Next queues it; resumed from the toolbar
     @ObservedObject private var queue = ListeningQueue.shared
-    /// the right-edge date index: shown while the list moves fast, hidden 1.5 s after it stops
-    @State private var showIndex = false
-    @State private var hideIndex: Task<Void, Never>?
     private var selecting: Bool { editMode.isEditing }
 
     /// when a hold started select mode: the finger's release right after must not count as a tap (it would
@@ -154,8 +151,6 @@ struct HistoryView: View {
                             .foregroundStyle(Color(uiColor: .label))  // .primary came out grey: the header style dims it
                             .textCase(nil)
                     }
-                    // the index down the right edge: tap or slide to jump through time (iOS 26)
-                    .dayIndexLabel(Self.indexTitle(group.day))
                 }
             }
             // Plain list, each card drawn by its row: a swipe slides the whole card (an inset-grouped list keeps the
@@ -169,24 +164,6 @@ struct HistoryView: View {
             .onChange(of: history.items) { rebuild() }  // in the change's own transaction: deletes still animate
             .onChange(of: query) { rebuild() }
             .onChange(of: filter) { rebuild() }
-            // the date index only while the list moves fast (a flick gliding on), like iOS's fast-scroll handle
-            .dayIndexVisible(showIndex)
-            .onScrollPhaseChange { _, phase in
-                switch phase {
-                case .decelerating, .animating:
-                    hideIndex?.cancel()
-                    if !showIndex { withAnimation(.easeOut(duration: 0.2)) { showIndex = true } }
-                case .idle:
-                    hideIndex?.cancel()
-                    hideIndex = Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        guard !Task.isCancelled else { return }
-                        withAnimation(.easeIn(duration: 0.3)) { showIndex = false }
-                    }
-                default:
-                    hideIndex?.cancel()  // a finger on the list (or the index): keep it as it is
-                }
-            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .dictation(let item):
@@ -398,17 +375,6 @@ struct HistoryView: View {
         }
     }
 
-    /// Short label for the right-edge index: "Today", "Yday", "28 Nov", "Mar 2025" for older years.
-    static func indexTitle(_ day: Date) -> String {
-        let cal = Calendar.current
-        if cal.isDateInToday(day) { return "Today".localized }
-        if cal.isDateInYesterday(day) { return "Yday".localized }
-        if cal.isDate(day, equalTo: Date(), toGranularity: .year) {
-            return day.formatted(.dateTime.day().month(.abbreviated))
-        }
-        return day.formatted(.dateTime.month(.abbreviated).year())
-    }
-
     static func dayTitle(_ day: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(day) { return "Today".localized }
@@ -586,15 +552,6 @@ private extension View {
         if #available(iOS 26, *), let n { self.navigationSubtitle(String(format: "%lld Selected".localized, n)) } else { self }
     }
 
-    /// iOS 26: a label for this section in the list's right-edge index
-    @ViewBuilder func dayIndexLabel(_ text: String) -> some View {
-        if #available(iOS 26, *) { self.sectionIndexLabel(Text(text)) } else { self }
-    }
-
-    /// iOS 26: show the right-edge section index (fast scrolling through days)
-    @ViewBuilder func dayIndexVisible(_ shown: Bool) -> some View {
-        if #available(iOS 26, *) { self.listSectionIndexVisibility(shown ? .visible : .hidden) } else { self }
-    }
 }
 
 /// A history row's tap: the row lights up while pressed (what a list row's highlight did) and fades back.
