@@ -7,6 +7,7 @@ Hovir.xcodeproj/
 # fetched by scripts/fetch-onnxruntime.sh (Readability.js is vendored in the repo)
 Vendor/*
 !Vendor/Readability/
+!Vendor/marisa/
 # the old web (WebGPU) voice engine, no longer built
 App/TTSWeb/
 # macOS / Xcode user state

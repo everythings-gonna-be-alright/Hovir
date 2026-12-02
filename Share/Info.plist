@@ -25,7 +25,7 @@
 		<key>NSExtensionAttributes</key>
 		<dict>
 			<key>NSExtensionActivationRule</key>
-			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" AND NOT (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")) OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "org.xiph.ogg-audio" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "org.xiph.opus" ).@count &gt;= 1).@count &gt;= 1</string>
+			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" AND NOT (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")) OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "org.xiph.ogg-audio" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "org.xiph.opus" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" ).@count &gt;= 1).@count &gt;= 1</string>
 		</dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.share-services</string>

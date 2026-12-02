@@ -117,6 +117,91 @@ struct ReadingSessionTests {
         #expect(session.voiceFailed)
     }
 
+    /// While a line is read, the next one is already being prepared (in the reading language), so there's no
+    /// pause between paragraphs while the voice generates it.
+    @Test func theNextLineIsPreparedWhileThisOneIsRead() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: article, target: "uk", voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)                       // reading the title…
+        await voice.waitForPrepared(1)
+        #expect(voice.prepared.first == .init(text: "[uk] One.", lang: "uk"))   // …"One." is being prepared
+        voice.finishLine()
+        await voice.waitForLine(2)
+        await voice.waitForPrepared(2)
+        #expect(voice.prepared.last == .init(text: "[uk] Two.", lang: "uk"))
+    }
+
+    // MARK: inside a paragraph (the player's slider)
+
+    let long = Article(title: "", paragraphs: ["First one. Second one. Third one. Fourth one.", "Next paragraph."],
+                       lang: "en", url: nil)
+
+    /// Dragged to the middle of a paragraph: reading starts at the sentence there, then goes on as usual.
+    @Test func seekStartsInsideAParagraph() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: long, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)
+        // "First one. Second one. Third one. Fourth one." is 45 of 60 characters: 0.45 (27) lands in "Third one."
+        session.seek(to: 0.45)
+        await voice.waitForLine(2)
+        #expect(voice.spoken.last?.text == "Third one. Fourth one.")
+        #expect(session.index == 0)
+        voice.finishLine()
+        await voice.waitForLine(3)
+        #expect(voice.spoken.last?.text == "Next paragraph.")   // the next one from its start
+    }
+
+    /// Paused, a seek only moves the place; play reads from there.
+    @Test func seekWhilePausedWaitsForPlay() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: long, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)
+        session.pause()
+        session.seek(to: 0.2)   // in "Second one."
+        #expect(session.state == .paused)
+        #expect(voice.spoken.count == 1)
+        session.play()
+        await voice.waitForLine(2)
+        #expect(voice.spoken.last?.text == "Second one. Third one. Fourth one.")
+    }
+
+    /// Where the slider stands: the start of the sentence reading starts from, as a share of the whole text.
+    @Test func positionFollowsTheSeek() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: long, target: nil, voice: voice, translator: FakeTranslator())
+        #expect(session.position(at: .now) == 0)
+        session.seek(to: 0.45)
+        // "Third one." starts at character 23 of 60
+        #expect(abs(session.position(at: .now) - 23.0 / 60.0) < 0.001)
+        session.seek(to: 0.9)
+        #expect(session.index == 1)
+        #expect(abs(session.position(at: .now) - 45.0 / 60.0) < 0.001)
+    }
+
+    /// The sentence the slider points at, and where it is in the text shown (original or translation).
+    @Test func theSliderPointsAtASentence() {
+        let session = ReadingSession(article: long, target: nil, voice: FakeVoice(autoFinish: true), translator: FakeTranslator())
+        let at = session.place(at: 0.45)
+        #expect(at.line == 0 && at.sentence == 2)
+        let text = long.paragraphs[0]
+        #expect(session.sentenceRange(2, inLine: 0, shown: text) == 23..<33)   // "Third one."
+        let translated = "[uk] " + text
+        #expect(session.sentenceRange(2, inLine: 0, shown: translated) == 28..<38)
+    }
+
+    /// Translated: the same share of the translation's sentences is read.
+    @Test func seekInsideATranslatedParagraph() async {
+        let voice = FakeVoice(autoFinish: false)
+        let session = ReadingSession(article: long, target: "uk", voice: voice, translator: FakeTranslator())
+        session.seek(to: 0.45)
+        session.play()
+        await voice.waitForLine(1)
+        #expect(voice.spoken.last?.text == "Third one. Fourth one.")
+    }
+
     @Test func nextAndPreviousMoveBetweenParagraphs() async {
         let voice = FakeVoice(autoFinish: false)
         let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
@@ -165,6 +250,13 @@ final class FakeVoice: ReadingVoice {
 
     /// the line being said ends by itself
     func finishLine() { current?.resume(); current = nil }
+
+    private(set) var prepared: [Line] = []
+    func prepare(_ text: String, lang: String) { prepared.append(Line(text: text, lang: lang)) }
+
+    func waitForPrepared(_ n: Int) async {
+        while prepared.count < n { await Task.yield() }
+    }
 
     /// Waits until n lines have been started.
     func waitForLine(_ n: Int) async {

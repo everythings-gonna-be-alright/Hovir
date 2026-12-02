@@ -8,6 +8,12 @@ struct HovirApp: App {
 
     init() {
         #if DEBUG
+        // HOVIR_TOUR: show the welcome tour again from its first page (as Settings › Welcome Tour does)
+        if ProcessInfo.processInfo.environment["HOVIR_TOUR"] != nil {
+            UserDefaults.standard.set(false, forKey: "onboarded")
+            UserDefaults.standard.set(0, forKey: "onboardingStep")
+            UserDefaults.standard.set(false, forKey: "onboardingOpenedSettings")
+        }
         // the keyboard's touch log (App Group) -> Documents, where devicectl can read it
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
             let src = group.appendingPathComponent("keyboard-touch.log")
@@ -140,6 +146,8 @@ struct RootView: View {
     @EnvironmentObject private var service: DictationService
     @ObservedObject private var transcriber = FileTranscriber.shared
     @ObservedObject private var incoming = Incoming.shared
+    @ObservedObject private var queue = ListeningQueue.shared
+    @ObservedObject private var nowPlaying = NowPlaying.shared
     #if DEBUG
     @State private var debugRewrite: String?
     #endif
@@ -148,7 +156,7 @@ struct RootView: View {
     /// The user went to Settings from onboarding's last step (adding the keyboard): it counts as finished.
     private static var setupFinishedInSettings: Bool {
         UserDefaults.standard.bool(forKey: "onboardingOpenedSettings")
-            && UserDefaults.standard.integer(forKey: "onboardingStep") >= 3
+            && UserDefaults.standard.integer(forKey: "onboardingStep") >= 4
     }
     /// DEBUG: HOVIR_ONBOARD_STEP shows onboarding (simulator screenshots of its steps)
     private static var forceOnboarding: Bool {
@@ -195,6 +203,8 @@ struct RootView: View {
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
+        // something reading with its player swiped down: a Liquid Glass mini player above the tab bar
+        .miniPlayer(nowPlaying)
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
         #if DEBUG
         .task {
@@ -210,6 +220,22 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { NSLog("Hovir diag: scene %@", String(describing: scenePhase)) }
+        // HOVIR_WEBMIC_BENCH=1: time WebKit's mic start under several settings (tuning the keyboard)
+        .task {
+            guard ProcessInfo.processInfo.environment["HOVIR_WEBMIC_BENCH"] != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            WebMicBench.start(in: window)
+        }
+        // the keyboard's mic timing log (App Group) copied to Documents, where devicectl can read it
+        .task {
+            if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
+                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                try? FileManager.default.removeItem(at: docs.appendingPathComponent("kb-timing.log"))
+                try? FileManager.default.copyItem(at: group.appendingPathComponent("kb-timing.log"),
+                                                  to: docs.appendingPathComponent("kb-timing.log"))
+            }
+        }
         #endif
         .onChange(of: scenePhase) {
             // the mic session is kept ready only while the app is in front
@@ -241,14 +267,39 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { transcriber.phase != nil }, set: { if !$0 { transcriber.phase = nil } })) {
             TranscribeSheet()
         }
-        // a web page shared from Safari (or any app): Listen & Translate
-        .sheet(isPresented: Binding(get: { incoming.listenURL != nil }, set: { if !$0 { incoming.listenURL = nil } })) {
-            if let url = incoming.listenURL { ListenView(url: url) }
+        // Listen & Translate: what's being read (a page or text shared from any app, or a History entry), in the
+        // full player; swiped down it keeps reading under the mini player (tabs), Done stops it
+        .sheet(isPresented: Binding(get: { nowPlaying.expanded && nowPlaying.model != nil },
+                                    set: { if !$0 { nowPlaying.expanded = false } })) {
+            if let model = nowPlaying.model {
+                ListenView(model: model)
+                    .id(ObjectIdentifier(model))
+                    // our own grab handle, a little lower than the system's (which can't be moved)
+                    .presentationDragIndicator(.hidden)
+                    .overlay(alignment: .top) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.5))
+                            .frame(width: 40, height: 5)
+                            .padding(.top, 10)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+            }
         }
         #if DEBUG
         // HOVIR_LISTEN=https://…: open Listen on that page (simulator tests)
         .task {
-            if let link = ProcessInfo.processInfo.environment["HOVIR_LISTEN"] { incoming.listenURL = URL(string: link) }
+            if let link = ProcessInfo.processInfo.environment["HOVIR_LISTEN"].flatMap(URL.init(string:)) { queue.add(.page(link)) }
+            // HOVIR_LISTEN_TEXT="…": open Listen on that text, as if shared (simulator tests)
+            // several texts, split by "|||": the first plays, the rest wait in Up Next (auto-advance tests)
+            if let text = ProcessInfo.processInfo.environment["HOVIR_LISTEN_TEXT"] {
+                for part in text.components(separatedBy: "|||") { queue.add(.text(part)) }
+            }
+            // HOVIR_MINI: then swipe the player down (the mini player, simulator screenshots)
+            if ProcessInfo.processInfo.environment["HOVIR_MINI"] != nil {
+                try? await Task.sleep(for: .seconds(2))
+                nowPlaying.expanded = false
+            }
         }
         // HOVIR_REWRITE="text": open the rewrite screen on that text (simulator tests)
         .sheet(isPresented: Binding(get: { debugRewrite != nil }, set: { if !$0 { debugRewrite = nil } })) {

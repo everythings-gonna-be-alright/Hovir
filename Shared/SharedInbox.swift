@@ -8,6 +8,8 @@ struct SharedInbox {
         case link(URL)
         /// an audio or video file to transcribe; after take() it belongs to the caller (delete it when done)
         case file(URL)
+        /// a fragment of text selected in another app, to listen to
+        case text(String)
     }
 
     /// The App Group's inbox, shared by the app and its Share extension (the group id is spelled out here so
@@ -36,11 +38,16 @@ struct SharedInbox {
         var link: URL?
         /// a file name inside `directory`
         var file: String?
+        var text: String?
         var date = Date()
     }
 
     func put(link: URL) throws {
         try append(Entry(link: link, date: now()))
+    }
+
+    func put(text: String) throws {
+        try append(Entry(text: text, date: now()))
     }
 
     /// Copies the file in: the extension's own copy disappears when the share sheet closes.
@@ -62,6 +69,7 @@ struct SharedInbox {
         return entries.filter { $0.date >= cutoff }.compactMap { e in
             if let link = e.link { return .link(link) }
             if let name = e.file { return .file(directory.appendingPathComponent(name)) }
+            if let text = e.text { return .text(text) }
             return nil
         }
     }

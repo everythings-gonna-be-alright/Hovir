@@ -507,17 +507,6 @@
         }
       }
     },
-    "Download · %lld MB": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завантажити · %lld МБ"
-          }
-        }
-      }
-    },
     "Download the language in the translate menu.": {
       "extractionState": "manual",
       "localizations": {
@@ -2807,7 +2796,6 @@
       }
     },
     "Download Voice": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -2846,16 +2834,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мовна модель Apple на пристрої виправляє недочуті слова, правопис і розділові знаки в кожній завершеній фразі. Іноді вона може змінити сказане. Нічого не залишає iPhone."
-          }
-        }
-      }
-    },
-    "Apple Intelligence · on this iPhone": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Intelligence · на цьому iPhone"
           }
         }
       }
@@ -3366,6 +3344,877 @@
           "stringUnit": {
             "state": "translated",
             "value": "Оригінал"
+          }
+        }
+      }
+    },
+    "Read Aloud": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вголос"
+          }
+        }
+      }
+    },
+    "Text Only": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише текст"
+          }
+        }
+      }
+    },
+    "Apple Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голос Apple"
+          }
+        }
+      }
+    },
+    "Apple": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple"
+          }
+        }
+      }
+    },
+    "Get the natural voice in Settings › Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Природний голос — у Параметри › Голос"
+          }
+        }
+      }
+    },
+    "%lld / %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        }
+      }
+    },
+    "On this iPhone": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На цьому iPhone"
+          }
+        }
+      }
+    },
+    "Fixing mistakes…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виправляю помилки…"
+          }
+        }
+      }
+    },
+    "Fixed · ⌫ to undo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виправлено · ⌫ — скасувати"
+          }
+        }
+      }
+    },
+    "No mistakes found": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помилок не знайдено"
+          }
+        }
+      }
+    },
+    "Couldn't fix": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося виправити"
+          }
+        }
+      }
+    },
+    "Fixing needs Apple Intelligence": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для виправлення потрібен Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Apple Intelligence isn't available": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence недоступний"
+          }
+        }
+      }
+    },
+    "Female": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жіночий"
+          }
+        }
+      }
+    },
+    "Male": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чоловічий"
+          }
+        }
+      }
+    },
+    "Use for Ukrainian": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для української"
+          }
+        }
+      }
+    },
+    "Delete Ukrainian Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити український голос"
+          }
+        }
+      }
+    },
+    "Ukrainian Voice · Beta": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Український голос · бета"
+          }
+        }
+      }
+    },
+    "HolosTTS by patriotyk: a voice made for Ukrainian, on this iPhone's CPU (fast, and it keeps reading with the screen locked). Used for Ukrainian instead of the voice above. The voices are blends of several speakers. Stress comes from a dictionary, so a few words may be stressed wrong.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HolosTTS від patriotyk: голос, створений для української, працює на процесорі цього iPhone (швидко й читає навіть із заблокованим екраном). Використовується для української замість голосу вище. Голоси — суміш кількох дикторів. Наголоси беруться зі словника, тож деякі слова можуть звучати з неправильним наголосом."
+          }
+        }
+      }
+    },
+    "Ukrainian · HolosTTS": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Українська · HolosTTS"
+          }
+        }
+      }
+    },
+    "Other Voices": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші голоси"
+          }
+        }
+      }
+    },
+    "Download Ukrainian Voice · %lld MB": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити український голос · %lld МБ"
+          }
+        }
+      }
+    },
+    "Downloading Ukrainian Voice…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження українського голосу…"
+          }
+        }
+      }
+    },
+    "Needs about %lld MB of storage. Runs on this iPhone's CPU.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібно близько %lld МБ пам'яті. Працює на процесорі цього iPhone."
+          }
+        }
+      }
+    },
+    "Loading · %lld%%": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження · %lld%%"
+          }
+        }
+      }
+    },
+    "Supertonic 3 by Supertone, running on this iPhone's CPU. The keyboard uses Apple's voices.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 від Supertone, працює на процесорі цього iPhone. Клавіатура використовує голоси Apple."
+          }
+        }
+      }
+    },
+    "Loading voice… %lld%%": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження голосу… %lld%%"
+          }
+        }
+      }
+    },
+    "Loading voice…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження голосу…"
+          }
+        }
+      }
+    },
+    "Preparing speech…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готую мовлення…"
+          }
+        }
+      }
+    },
+    "Enhanced Ukrainian Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покращений український голос"
+          }
+        }
+      }
+    },
+    "Enhanced Ukrainian · Beta": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покращений український · бета"
+          }
+        }
+      }
+    },
+    "Get": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити"
+          }
+        }
+      }
+    },
+    "Downloading Enhanced Ukrainian Voice…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження покращеного українського голосу…"
+          }
+        }
+      }
+    },
+    "Delete Enhanced Ukrainian Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити покращений український голос"
+          }
+        }
+      }
+    },
+    "Delete Enhanced Ukrainian Voice?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити покращений український голос?"
+          }
+        }
+      }
+    },
+    "You can download it again at any time.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Його можна завантажити знову будь-коли."
+          }
+        }
+      }
+    },
+    "A voice made for Ukrainian: clearer stress, names and numbers. Runs offline on this iPhone and keeps reading with the screen locked. Beta: a few words may still be stressed wrong. HolosTTS by patriotyk.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голос, створений для української: точніші наголоси, імена й числа. Працює офлайн на цьому iPhone і читає навіть із заблокованим екраном. Бета: деякі слова ще можуть мати неправильний наголос. HolosTTS від patriotyk."
+          }
+        }
+      }
+    },
+    "Beta": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бета"
+          }
+        }
+      }
+    },
+    "Get · %lld MB": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити · %lld МБ"
+          }
+        }
+      }
+    },
+    "Download · %lld MB": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити · %lld МБ"
+          }
+        }
+      }
+    },
+    "Holos Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голос Holos"
+          }
+        }
+      }
+    },
+    "Hear it aloud": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слухайте вголос"
+          }
+        }
+      }
+    },
+    "A natural voice reads translations and web pages. It runs on your iPhone too.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Природний голос читає переклади й вебсторінки. Він теж працює на вашому iPhone."
+          }
+        }
+      }
+    },
+    "Optional. You can get it later in Settings › Voice.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Необов’язково. Його можна завантажити пізніше в Параметри › Голос."
+          }
+        }
+      }
+    },
+    "Welcome Tour": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знайомство з Hovir"
+          }
+        }
+      }
+    },
+    "Web pages read aloud, audio as text.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сторінки вголос, аудіо — текстом."
+          }
+        }
+      }
+    },
+    "Thanks for trying Hovir": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дякуємо, що спробували Hovir"
+          }
+        }
+      }
+    },
+    "Speak, translate, listen.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говоріть, перекладайте, слухайте."
+          }
+        }
+      }
+    },
+    "Works offline. Private by design.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Працює офлайн. Приватність — понад усе."
+          }
+        }
+      }
+    },
+    "Conversations, in real time.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмови в реальному часі."
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
+          }
+        }
+      }
+    },
+    "You're all set. Here's how to start.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усе готово. Ось як почати."
+          }
+        }
+      }
+    },
+    "In any app": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У будь-якому застосунку"
+          }
+        }
+      }
+    },
+    "Tap 🌐 and switch to Hovir.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкніться 🌐 і виберіть Hovir."
+          }
+        }
+      }
+    },
+    "Here in Hovir": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут, у Hovir"
+          }
+        }
+      }
+    },
+    "Tap the mic and speak.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкніться мікрофона й говоріть."
+          }
+        }
+      }
+    },
+    "Share to Hovir": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Діліться з Hovir"
+          }
+        }
+      }
+    },
+    "In Safari, Notes, Telegram or any app: tap Share, then Hovir.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У Safari, Нотатках, Telegram чи будь-якому застосунку: торкніться «Поширити», потім Hovir."
+          }
+        }
+      }
+    },
+    "Web pages": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вебсторінки"
+          }
+        }
+      }
+    },
+    "Read aloud, or translated.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читання вголос або з перекладом."
+          }
+        }
+      }
+    },
+    "Selected text": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виділений текст"
+          }
+        }
+      }
+    },
+    "Select it, share it, listen.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виділіть, поширте, слухайте."
+          }
+        }
+      }
+    },
+    "Audio and video": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аудіо та відео"
+          }
+        }
+      }
+    },
+    "Voice messages turned into text.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голосові повідомлення стають текстом."
+          }
+        }
+      }
+    },
+    "From any app": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З будь-якого застосунку"
+          }
+        }
+      }
+    },
+    "Share a page or text to hear it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поширте сторінку чи текст, щоб послухати."
+          }
+        }
+      }
+    },
+    "Holos (Beta)": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holos (бета)"
+          }
+        }
+      }
+    },
+    "Download (%lld MB)": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажити (%lld МБ)"
+          }
+        }
+      }
+    },
+    "Up Next": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі"
+          }
+        }
+      }
+    },
+    "Up Next · %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі · %lld"
+          }
+        }
+      }
+    },
+    "Now Playing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зараз звучить"
+          }
+        }
+      }
+    },
+    "Added to Up Next: %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додано в чергу: %@"
+          }
+        }
+      }
+    },
+    "Play Next": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відтворити наступне"
+          }
+        }
+      }
+    },
+    "In Up Next": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «Далі»"
+          }
+        }
+      }
+    },
+    "Queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Черга"
+          }
+        }
+      }
+    },
+    "Remove everything from the queue?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити все з черги?"
+          }
+        }
+      }
+    },
+    "What's playing now finishes as usual.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Те, що звучить зараз, дограє як звичайно."
+          }
+        }
+      }
+    },
+    "Share a web page or text to Hovir while it reads, or add an article from History, and it waits here.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поширте сторінку чи текст у Hovir під час читання або додайте статтю з Історії — і вона чекатиме тут."
+          }
+        }
+      }
+    },
+    "Plays on by itself, one after another. Hold and drag to reorder, swipe left to remove.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грає саме, одне за одним. Утримуйте й перетягуйте, щоб змінити порядок; проведіть ліворуч, щоб видалити."
+          }
+        }
+      }
+    },
+    "In Queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У черзі"
+          }
+        }
+      }
+    },
+    "Add to Queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У чергу"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити"
+          }
+        }
+      }
+    },
+    "Position": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позиція"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редагувати"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати"
+          }
+        }
+      }
+    },
+    "Apple Intelligence, on this iPhone": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence, на цьому iPhone"
           }
         }
       }

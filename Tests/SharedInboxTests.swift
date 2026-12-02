@@ -27,6 +27,24 @@ struct SharedInboxTests {
         #expect(FileManager.default.fileExists(atPath: original.path))
     }
 
+    /// A fragment selected in any app (Notes, Safari, Telegram): kept as written, line breaks and all.
+    @Test func selectedTextIsTakenOnce() throws {
+        let inbox = SharedInbox(directory: dir)
+        let text = "Перший абзац.\n\nДругий абзац — з апострофом: м’ята."
+        try inbox.put(text: text)
+        #expect(inbox.take() == [.text(text)])
+        #expect(inbox.take().isEmpty)
+    }
+
+    /// Shared text becomes something to read: one paragraph per block, no headline, its language recognised.
+    @Test func sharedTextReadsAsParagraphs() {
+        let article = Article(shared: "  Перший абзац про погоду в Києві.\n\n\nДругий абзац: завтра буде сонячно й тепло.\n")
+        #expect(article.title == "")
+        #expect(article.paragraphs == ["Перший абзац про погоду в Києві.", "Другий абзац: завтра буде сонячно й тепло."])
+        #expect(article.lang == "uk")
+        #expect(article.url == nil)
+    }
+
     /// Shared but never opened: an hour later it's stale, not something to pop up; its file is cleaned up.
     @Test func staleItemsExpireAndTheirFilesGo() throws {
         var now = Date()

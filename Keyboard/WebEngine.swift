@@ -56,6 +56,32 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func test(langs: String) { webView.evaluateJavaScript("engine.test(\(Self.js(langs)))") }
     #endif
 
+    /// The keyboard is on screen: have the model and WebKit's audio built (suspended), so a press only opens the mic.
+    func wake() {
+        // a failure isn't final: each time the keyboard appears it tries its own mic again (before, one failure
+        // sent every press to the app for as long as the keyboard lived)
+        if case .failed(let why) = state {
+            debugLog("retrying after: \(why)")
+            state = pageLoaded ? .ready : .loading
+        }
+        guard pageLoaded else { wakeWhenReady = true; return }
+        webView.evaluateJavaScript("engine.wake()")
+    }
+
+    /// The keyboard is gone: let the audio sleep.
+    func sleep() {
+        wakeWhenReady = false
+        guard pageLoaded else { return }
+        webView.evaluateJavaScript("engine.sleep()")
+    }
+    private var wakeWhenReady = false
+
+    /// The finger touched the mic: start opening it now, so a press that follows starts sooner.
+    func prewarm() {
+        guard pageLoaded else { return }
+        webView.evaluateJavaScript("engine.prewarm()")
+    }
+
     func stop() {
         startWhenReady = nil
         webView.evaluateJavaScript("engine.stop()")
@@ -71,15 +97,28 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         switch type {
         case "page":
             pageLoaded = true
+            // a fresh page (first load, or reloaded after WebKit's process ended): usable again
+            if case .failed = state { state = .loading }
             webView.evaluateJavaScript("engine.load()")
+            if wakeWhenReady { wakeWhenReady = false; wake() }
             if let langs = startWhenReady { startWhenReady = nil; start(langs: langs) }
         case "ready":
-            if state == .loading { state = .ready }
+            if state != .listening { state = .ready }
             #if DEBUG
             // drop "webtest" into the App Group to run test.wav through the in-page recognizer once
             if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup),
                (try? FileManager.default.removeItem(at: dir.appendingPathComponent("webtest"))) != nil {
                 test(langs: "en")
+            }
+            #endif
+        case "timing":
+            #if DEBUG
+            // ms from engine.start to each step and to the first audio frame (Library/kb-timing.log in the App Group)
+            if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
+                let url = dir.appendingPathComponent("kb-timing.log")
+                let line = "\(Date()) \(m.filter { $0.key != "type" }.map { "\($0.key)=\(Int(($0.value as? Double) ?? 0))" }.sorted().joined(separator: " "))\n"
+                let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+                try? (old + line).write(to: url, atomically: true, encoding: .utf8)
             }
             #endif
         case "listening": state = .listening
@@ -90,7 +129,9 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         case "stopped":
             state = .ready
             onStopped?()
-        case "micError", "error": state = .failed(m["text"] as? String ?? type)
+        case "micError", "error":
+            state = .failed(m["text"] as? String ?? type)
+            debugLog("\(type): \(m["text"] ?? "")")
         default: break
         }
     }
@@ -106,7 +147,18 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         // jetsam (memory) or a crash: reload; the model loads again on the next keyboard appearance
         pageLoaded = false
         state = .failed("WebKit process ended")
+        debugLog("WebKit process ended")
         webView.reload()
+    }
+
+    /// DEBUG: a line in the App Group's kb-timing.log (the app copies it to its Documents)
+    private func debugLog(_ line: String) {
+        #if DEBUG
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) else { return }
+        let url = dir.appendingPathComponent("kb-timing.log")
+        let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (old + "\(Date()) \(line)\n").write(to: url, atomically: true, encoding: .utf8)
+        #endif
     }
 
     private static func js(_ s: String) -> String {

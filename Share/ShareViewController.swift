@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Share › Hovir. Takes a web link (Listen & Translate) or an audio / video file (transcription), leaves it in
+/// Share › Hovir. Takes a web link or selected text (Listen & Translate) or an audio / video file (transcription), leaves it in
 /// the App Group inbox and opens Hovir, which picks it up. Nothing is processed here: an extension has too
 /// little memory for the speech and voice models, and the app does it on device anyway.
 final class ShareViewController: UIViewController {
@@ -23,19 +23,36 @@ final class ShareViewController: UIViewController {
     private func receive() async {
         guard let inbox = SharedInbox.shared else { return status.fail() }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        // what's shared, in order of preference across all attachments: a file (a video from Photos also
+        // carries a link-like type), then a web link (Safari's page share also carries its title as text),
+        // then text selected in any app
         var saved = false
         for provider in providers where !saved {
-            // a file first (a video shared from Photos also carries a link-like type), then a web link
             if let type = [UTType.movie, .audio].first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }) {
                 saved = await saveFile(provider, type: type, to: inbox)
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
-                      let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL,
-                      !url.isFileURL {
+            }
+        }
+        for provider in providers where !saved && provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+            if let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
+                if url.isFileURL {
+                    // a file the system doesn't type as audio (some apps send .ogg / .opus as plain data)
+                    saved = (try? inbox.put(file: url)) != nil
+                } else {
+                    saved = (try? inbox.put(link: url)) != nil
+                }
+            }
+        }
+        for provider in providers where !saved && provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+            let item = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier)
+            let text = (item as? String) ?? (item as? Data).flatMap { String(data: $0, encoding: .utf8) }
+                ?? (item as? URL).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            // a bare link shared as text (some apps do): a web page to listen to
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let url = URL(string: trimmed), let scheme = url.scheme, ["http", "https"].contains(scheme), !trimmed.contains(" ") {
                 saved = (try? inbox.put(link: url)) != nil
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
-                      let url = try? await provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? URL {
-                // a file the system doesn't type as audio (some apps send .ogg / .opus as plain data)
-                saved = (try? inbox.put(file: url)) != nil
+            } else {
+                saved = (try? inbox.put(text: text)) != nil
             }
         }
         guard saved else { return status.fail() }
@@ -105,7 +122,7 @@ private struct ShareCard: View {
                 Button("Done", action: close).buttonStyle(.borderedProminent)
             case .failed:
                 Image(systemName: "exclamationmark.circle").font(.largeTitle).foregroundStyle(.secondary)
-                Text("Hovir can open web pages, audio and video.").font(.headline).multilineTextAlignment(.center)
+                Text("Hovir can open web pages, text, audio and video.").font(.headline).multilineTextAlignment(.center)
                 Button("Done", action: close).buttonStyle(.bordered)
             }
         }

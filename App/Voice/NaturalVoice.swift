@@ -1,0 +1,536 @@
+import AVFoundation
+import SwiftUI
+import UIKit
+
+/// Optional "natural voice": Supertonic 3 (Supertone, OpenRAIL-M) reading translations aloud in the app.
+/// The ~400 MB model is downloaded once from Hugging Face (pinned revision) into Application Support and runs in
+/// the app's own process on ONNX Runtime's CPU provider (it used Core ML on the GPU before). It is loaded
+/// and warmed up as soon as it is installed, so a phrase never waits on it. The keyboard keeps Apple's voices:
+/// this model doesn't fit an extension's memory.
+@MainActor
+final class NaturalVoice: NSObject, ObservableObject {
+    static let shared = NaturalVoice()
+
+    enum Status: Equatable { case notInstalled, downloading(Double), installed, failed(String) }
+    /// The model in memory: loading (fraction) -> ready; failed: Apple's voice is used instead.
+    enum Engine: Equatable { case unloaded, loading(Double), ready, failed(String) }
+
+    @Published private(set) var status: Status = .notInstalled
+    @Published private(set) var engine: Engine = .unloaded
+    @AppStorage("naturalVoiceOn") var enabled = true {
+        didSet { if enabled { preload() } }
+    }
+    @AppStorage("naturalVoiceName") var voice = "M5"
+
+    static let voices: [(id: String, name: String)] = (1...5).map { ("F\($0)", String(format: "Female %d".localized, $0)) } + (1...5).map { ("M\($0)", String(format: "Male %d".localized, $0)) }
+    /// Supertone/supertonic-3 at the commit tested; files can't change under the app.
+    private static let revision = "3cadd1ee6394adea1bd021217a0e650ede09a323"
+    private static let modelFiles: [(path: String, mb: Double)] = [
+        ("onnx/tts.json", 0.01), ("onnx/unicode_indexer.json", 0.3), ("onnx/duration_predictor.onnx", 3.7),
+        ("onnx/text_encoder.onnx", 36.4), ("onnx/vector_estimator.onnx", 256.5), ("onnx/vocoder.onnx", 101.4),
+    ] + voices.map { ("voice_styles/\($0.id).json", 0.05) }
+    static let downloadMB = Int(modelFiles.reduce(0) { $0 + $1.mb }.rounded())
+
+    nonisolated static var dir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("supertonic3", isDirectory: true)
+    }
+    /// Core ML's compiled models (rebuilt if the system clears caches)
+    /// Bytes the natural voice takes on this iPhone: the model (~400 MB; on the CPU there are no compiled GPU copies).
+    nonisolated static func diskUsage() -> Int64 {
+        var total: Int64 = 0
+        for root in [dir, cacheDir] {
+            guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else { continue }
+            for case let url as URL in files {
+                total += Int64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
+            }
+        }
+        return total
+    }
+
+    nonisolated static var cacheDir: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("supertonic3-coreml", isDirectory: true)
+    }
+
+    /// The engine lives on this queue only.
+    private let queue = DispatchQueue(label: "hovir.tts", qos: .userInitiated)
+    nonisolated(unsafe) private var tts: Supertonic?  // queue only
+    /// the Ukrainian voice (HolosTTS), built on first use; queue only
+    nonisolated(unsafe) private var holos: HolosEngine?
+    /// stress marks for Ukrainian read by this voice (dictionary + accent model), once the dictionary is here
+    nonisolated(unsafe) private var stressor: UkrainianStress?
+    private var loading = false
+    private var request = 0  // bumps on every speak/stop: a stale result is dropped
+    private let audioEngine = AVAudioEngine()
+    private let playerNode = AVAudioPlayerNode()
+    /// faster playback without the chipmunk voice (time-stretched, pitch kept)
+    private let timePitch = AVAudioUnitTimePitch()
+
+    /// 1 = normal, up to 2; applies to what is playing now too.
+    func setSpeed(_ speed: Float) { timePitch.rate = speed }
+    private var engineFormat: AVAudioFormat?
+
+    override private init() {
+        super.init()
+        status = Self.isInstalled ? .installed : .notInstalled
+    }
+
+    private static var isInstalled: Bool {
+        modelFiles.allSatisfy { FileManager.default.fileExists(atPath: dir.appendingPathComponent($0.path).path) }
+    }
+
+    var ready: Bool {
+        guard status == .installed, enabled else { return false }
+        if case .failed = engine { return false }
+        return true
+    }
+
+    // MARK: download
+
+    /// Partial downloads that a killed or failed download left in tmp (90 MB seen): cleared at launch, when
+    /// no download is running.
+    static func clearStaleDownloads() {
+        let tmp = FileManager.default.temporaryDirectory
+        guard let files = try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) else { return }
+        for f in files where f.lastPathComponent.hasPrefix("CFNetworkDownload_") { try? FileManager.default.removeItem(at: f) }
+    }
+
+    func download() {
+        switch status {
+        case .notInstalled, .failed: break
+        default: return
+        }
+        status = .downloading(0)
+        Task {
+            do {
+                let total = Self.modelFiles.reduce(0) { $0 + $1.mb }
+                var done = 0.0
+                for file in Self.modelFiles {
+                    let dest = Self.dir.appendingPathComponent(file.path)
+                    if !FileManager.default.fileExists(atPath: dest.path) {
+                        let url = URL(string: "https://huggingface.co/Supertone/supertonic-3/resolve/\(Self.revision)/\(file.path)")!
+                        let base = done
+                        try await Self.fetch(url, to: dest) { fraction in
+                            self.status = .downloading((base + fraction * file.mb) / total)
+                        }
+                    }
+                    done += file.mb
+                    status = .downloading(done / total)
+                }
+                var root = Self.dir
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true  // re-downloadable, keep it out of iCloud backups
+                try? root.setResourceValues(values)
+                // the Ukrainian stress dictionary comes with it (shared with HolosTTS); a failure here only
+                // means Ukrainian is read without stress marks
+                try? await StressDictionary.ensure()
+                status = .installed
+                preload()
+            } catch {
+                status = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    /// One file with progress; written atomically so a cut-off download never looks installed.
+    static func fetch(_ url: URL, to dest: URL, progress: @escaping @MainActor (Double) -> Void) async throws {
+        let (tmp, response): (URL, URLResponse) = try await withCheckedThrowingContinuation { cont in
+            let task = URLSession.shared.downloadTask(with: url) { tmp, response, error in
+                if let error { return cont.resume(throwing: error) }
+                // the temp file is deleted when this handler returns: move it first
+                let keep = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                do { try FileManager.default.moveItem(at: tmp!, to: keep); cont.resume(returning: (keep, response!)) }
+                catch { cont.resume(throwing: error) }
+            }
+            let timer = Timer(timeInterval: 0.3, repeats: true) { t in
+                if task.state != .running { t.invalidate(); return }
+                let f = task.countOfBytesExpectedToReceive > 0
+                    ? Double(task.countOfBytesReceived) / Double(task.countOfBytesExpectedToReceive) : 0
+                Task { @MainActor in progress(f) }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            task.resume()
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = try? FileManager.default.removeItem(at: dest)
+        try FileManager.default.moveItem(at: tmp, to: dest)
+    }
+
+    func delete() {
+        stop()
+        unload()
+        try? FileManager.default.removeItem(at: Self.dir)
+        try? FileManager.default.removeItem(at: Self.cacheDir)
+        // the stress dictionary goes too, unless the Ukrainian voice still needs it
+        if HolosVoice.shared.status != .installed { StressDictionary.delete() }
+        queue.async { self.stressor = nil }
+        status = .notInstalled
+    }
+
+    // MARK: speaking
+
+    /// false: not available, the caller falls back to Apple's voice.
+    /// Sentence by sentence: the first one plays while the rest are synthesized, so speech starts after one
+    /// sentence's synthesis rather than the whole text's.
+    func speak(_ text: String, lang: String) -> Bool {
+        // Ukrainian goes to HolosTTS when it's installed and on (whether or not this voice is)
+        if lang == "uk", HolosVoice.shared.usable { return speakHolos(text) }
+        guard ready else { return false }
+        preload()
+        request += 1
+        let mine = request, voice = self.voice
+        let key = Self.preparedKey("st", voice, lang, text)
+        queue.async { [weak self] in
+            guard let self else { return }
+            // generated ahead (the player prepares the next paragraph while this one is read): play it at once
+            if self.playPrepared(key, request: mine) { return }
+            // Ukrainian with stress marks (names and new words read better with them); plain until the
+            // dictionary has arrived
+            let original = text
+            var text = text
+            if lang == "uk", let stressed = self.stressed(text) { text = stressed }
+            // short pieces: the model's memory grows steeply with length (120 characters peaked at ~1 GB on an iPhone)
+            let pieces = Supertonic.chunks(text, maxLen: Self.supertonicMaxLength)
+            // runs after loading (same queue)
+            guard let tts = self.tts else {
+                DispatchQueue.main.async { if self.request == mine { Speaker.shared.speakSystem(original, lang: lang) } }
+                return
+            }
+            var first = true
+            defer {
+                // every sentence handed to the player: playback ends when the queue drains
+                DispatchQueue.main.async { if self.request == mine { self.allQueued = true; self.finishIfDrained() } }
+            }
+            for piece in pieces.isEmpty ? [text] : pieces {
+                // stopped or replaced meanwhile: don't synthesize the rest
+                if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
+                #if DEBUG
+                let t0 = Date()
+                #endif
+                #if DEBUG
+                Self.log("piece (\(piece.count)): \(piece)")
+                #endif
+                let result = Result { try tts.synthesize(piece, lang: lang, voice: voice) }
+                let isFirst = first
+                first = false
+                DispatchQueue.main.async {
+                    guard self.request == mine else { return }
+                    switch result {
+                    case .success(let samples):
+                        #if DEBUG
+                        Self.log("synth \(Int(Date().timeIntervalSince(t0) * 1000)) ms for \(samples.count * 1000 / tts.sampleRate) ms of audio")
+                        #endif
+                        self.enqueue(samples, sampleRate: tts.sampleRate, restart: isFirst)
+                    case .failure(let error):
+                        NSLog("Hovir natural voice: %@", error.localizedDescription)
+                        if isFirst { Speaker.shared.speakSystem(original, lang: lang) }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    /// The models run on the CPU (the app is reading in the background, where iOS refuses GPU work).
+    /// Always on the CPU. Measured on an iPhone 16 Pro (a long article, 300-character pieces): ~2.8 GB left, no
+    /// memory warnings, 3x faster than real time, loads in ~1.2 s; on the GPU memory grew so steeply with length
+    /// that pieces had to stay under ~120 characters (cut mid-sentence), and iOS refuses GPU work in the background.
+    private(set) var onCPU = true
+
+    /// Moves the voice to the CPU (on: reading on with the screen locked) or back to the GPU. The models are
+    /// swapped on the voice's own queue, so lines already asked for wait for the new ones instead of failing.
+    func useCPU(_ on: Bool) {
+        // the voice is on the CPU all the time now: nothing to move (kept for callers)
+        guard Self.gpuAllowed, on != onCPU, status == .installed, enabled else { return }
+        onCPU = on
+        queue.async { [weak self] in
+            guard let self else { return }
+            let t0 = Date()
+            self.tts = nil   // first: never both sets of models in memory at once
+            self.tts = try? Supertonic(dir: Self.dir, cacheDir: Self.cacheDir, cpuOnly: on) { _, _ in }
+            let ms = Int(Date().timeIntervalSince(t0) * 1000)
+            DispatchQueue.main.async { Self.log("moved to \(on ? "CPU" : "GPU") in \(ms) ms") }
+        }
+    }
+
+    /// the Core ML GPU placement, no longer used (see onCPU)
+    private static let gpuAllowed = false
+
+    /// Characters per piece for Supertonic: whole sentences up to 500 (on the CPU memory hardly grows with length:
+    /// 300-character pieces left ~2.8 GB free on an iPhone 16 Pro;
+    /// on the GPU a 250-character sentence took ~1.5 GB and got the app killed). DEBUG: HOVIR_TTS_MAXLEN overrides it.
+    static var supertonicMaxLength: Int {
+        #if DEBUG
+        if let v = ProcessInfo.processInfo.environment["HOVIR_TTS_MAXLEN"].flatMap(Int.init) { return v }
+        #endif
+        return 500
+    }
+
+    /// Ukrainian text with stress marks, or nil while the dictionary isn't here. On `queue`.
+    private func stressed(_ text: String) -> String? {
+        if stressor == nil, StressDictionary.isInstalled {
+            stressor = try? UkrainianStress(dictionary: StressDictionary.url, accentor: try? UkrainianAccentor.bundled())
+        }
+        return stressor?.apply(text)
+    }
+
+    /// Ukrainian through HolosTTS, sentence by sentence into the same player (speed, background playback and
+    /// the Lock Screen work the same). On the CPU only: no GPU, so it also reads with the screen locked.
+    private func speakHolos(_ text: String) -> Bool {
+        request += 1
+        let mine = request
+        let voice = HolosVoice.vector(HolosVoice.shared.voice)
+        // whole sentences (up to 350 characters), so each is voiced with its own intonation, not cut at a comma;
+        // the model takes up to 25 s at once, and a piece too long for it is halved (holosAudio)
+        let pieces = Supertonic.chunks(text, maxLen: 350)
+        let key = Self.preparedKey("holos", HolosVoice.shared.voice, "uk", text)
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.playPrepared(key, request: mine) { return }
+            if self.holos == nil {
+                DispatchQueue.main.async { HolosVoice.shared.loading = true }
+                defer { DispatchQueue.main.async { HolosVoice.shared.loading = false } }
+                do { self.holos = try HolosEngine(dir: HolosVoice.dir) } catch {
+                    NSLog("Hovir HolosTTS: %@", error.localizedDescription)
+                    DispatchQueue.main.async { if self.request == mine { Speaker.shared.speakSystem(text, lang: "uk") } }
+                    return
+                }
+            }
+            guard let holos = self.holos else { return }
+            var first = true
+            defer { DispatchQueue.main.async { if self.request == mine { self.allQueued = true; self.finishIfDrained() } } }
+            for piece in pieces.isEmpty ? [text] : pieces {
+                if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
+                #if DEBUG
+                let t0 = Date()
+                #endif
+                let result = Result { try Self.holosAudio(holos, piece, voice: voice) }
+                #if DEBUG
+                if case .success(let a) = result {
+                    Self.log("holos synth \(Int(Date().timeIntervalSince(t0) * 1000)) ms for \(a.count * 1000 / holos.tts.sampleRate) ms of audio")
+                }
+                #endif
+                let isFirst = first
+                first = false
+                DispatchQueue.main.async {
+                    guard self.request == mine else { return }
+                    switch result {
+                    case .success(let samples) where !samples.isEmpty:
+                        self.enqueue(samples, sampleRate: holos.tts.sampleRate, restart: isFirst)
+                    case .success: break
+                    case .failure(let error):
+                        NSLog("Hovir HolosTTS: %@", error.localizedDescription)
+                        if isFirst { Speaker.shared.speakSystem(text, lang: "uk") }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    /// A piece's audio; a piece longer than the model's 25 s is cut in two (at a comma where possible) and both
+    /// halves voiced, rather than lost. On `queue`.
+    nonisolated private static func holosAudio(_ holos: HolosEngine, _ piece: String, voice: [Float]) throws -> [Float] {
+        do {
+            return try holos.synthesize(piece, voice: voice)
+        } catch {
+            let halves = Supertonic.chunks(piece, maxLen: max(40, piece.count / 2 + 1))
+            guard halves.count > 1 else { throw error }
+            return try halves.flatMap { try holosAudio(holos, $0, voice: voice) }
+        }
+    }
+
+    // MARK: prepared ahead
+
+    /// Audio generated ahead of time (ReadingSession asks for the next paragraph while one is read), by key:
+    /// engine, voice, language and text. A few at most. Queue only.
+    nonisolated(unsafe) private var prepared: [String: (pieces: [[Float]], rate: Int)] = [:]
+    nonisolated(unsafe) private var preparedOrder: [String] = []
+
+    nonisolated private static func preparedKey(_ engine: String, _ voice: String, _ lang: String, _ text: String) -> String {
+        "\(engine)|\(voice)|\(lang)|\(text)"
+    }
+
+    /// Generates a line's audio in the background so speaking it later starts at once. It queues behind whatever is
+    /// being generated now, so it never delays what's about to play. Same routing as speak().
+    func prepare(_ text: String, lang: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if lang == "uk", HolosVoice.shared.usable {
+            let key = Self.preparedKey("holos", HolosVoice.shared.voice, "uk", text)
+            let voice = HolosVoice.vector(HolosVoice.shared.voice)
+            queue.async { [weak self] in
+                guard let self, self.prepared[key] == nil else { return }
+                if self.holos == nil { self.holos = try? HolosEngine(dir: HolosVoice.dir) }
+                guard let holos = self.holos else { return }
+                let pieces = Supertonic.chunks(text, maxLen: 350)
+                let audio = (pieces.isEmpty ? [text] : pieces).compactMap { try? Self.holosAudio(holos, $0, voice: voice) }
+                self.keep(key, audio, rate: holos.tts.sampleRate)
+            }
+            return
+        }
+        guard ["uk", "en"].contains(lang), ready else { return }
+        let voice = self.voice
+        let key = Self.preparedKey("st", voice, lang, text)
+        queue.async { [weak self] in
+            guard let self, self.prepared[key] == nil, let tts = self.tts else { return }
+            var t = text
+            if lang == "uk", let stressed = self.stressed(t) { t = stressed }
+            let pieces = Supertonic.chunks(t, maxLen: Self.supertonicMaxLength)
+            let audio = (pieces.isEmpty ? [t] : pieces).compactMap { try? tts.synthesize($0, lang: lang, voice: voice) }
+            self.keep(key, audio, rate: tts.sampleRate)
+        }
+    }
+
+    /// On `queue`.
+    private func keep(_ key: String, _ pieces: [[Float]], rate: Int) {
+        guard !pieces.isEmpty else { return }
+        prepared[key] = (pieces, rate)
+        preparedOrder.append(key)
+        while preparedOrder.count > 3 { prepared[preparedOrder.removeFirst()] = nil }
+        #if DEBUG
+        Self.log("prepared ahead: \(pieces.reduce(0) { $0 + $1.count } * 1000 / rate) ms of audio")
+        #endif
+    }
+
+    /// Plays prepared audio for this key, if there is some (and forgets it). On `queue`.
+    private func playPrepared(_ key: String, request mine: Int) -> Bool {
+        guard let ready = prepared.removeValue(forKey: key) else { return false }
+        preparedOrder.removeAll { $0 == key }
+        DispatchQueue.main.async {
+            guard self.request == mine else { return }
+            for (n, samples) in ready.pieces.enumerated() { self.enqueue(samples, sampleRate: ready.rate, restart: n == 0) }
+            self.allQueued = true
+            self.finishIfDrained()
+        }
+        #if DEBUG
+        Self.log("played prepared audio")
+        #endif
+        return true
+    }
+
+    /// HolosTTS out of memory (deleted, or switched off).
+    func dropHolos() {
+        request += 1
+        queue.async { self.holos = nil }
+    }
+
+    /// Loads the model and warms it up (Core ML compiles on first use), off the main thread.
+    func preload() {
+        // installed before the stress dictionary came with it: fetch it once, in the background
+        if status == .installed, !StressDictionary.isInstalled { Task { try? await StressDictionary.ensure() } }
+        guard status == .installed, enabled, !loading, engine != .ready else { return }
+        if case .failed = engine { return }
+        // the Core ML copies compiled for the GPU (~700 MB) aren't used on the CPU: free the space once
+        if onCPU { DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: Self.cacheDir) } }
+        loading = true
+        engine = .loading(0)
+        queue.async { [weak self] in
+            guard let self, self.tts == nil else { return }
+            let t0 = Date()
+            do {
+                let tts = try Supertonic(dir: Self.dir, cacheDir: Self.cacheDir, cpuOnly: self.onCPU) { step, of in
+                    DispatchQueue.main.async { if self.loading { self.engine = .loading(Double(step) / Double(of + 1)) } }
+                }
+                _ = try tts.synthesize("Hi.", lang: "en", voice: "F1")  // warm-up
+                self.tts = tts
+                let ms = Int(Date().timeIntervalSince(t0) * 1000)
+                DispatchQueue.main.async {
+                    self.loading = false
+                    self.engine = .ready
+                    Self.log("ready in \(ms) ms")
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.loading = false
+                    self.engine = .failed(error.localizedDescription)
+                    Self.log("load failed: \(error)")
+                }
+            }
+        }
+    }
+
+    func stop() {
+        request += 1
+        pending = 0
+        allQueued = false
+        playerNode.stop()
+    }
+
+    /// sentences scheduled but not yet played, and whether synthesis of the current text is complete
+    private var pending = 0
+    private var allQueued = false
+
+    private func finishIfDrained() {
+        if allQueued && pending == 0 { Speaker.shared.didFinishSpeaking() }
+    }
+
+    private func unload() {
+        request += 1
+        queue.async { self.tts = nil }
+        loading = false
+        engine = .unloaded
+    }
+
+    /// Plays synthesized sentences back to back (an engine queue: the next one starts the moment the
+    /// previous ends). restart: a new text, drop whatever was still queued.
+    private func enqueue(_ samples: [Float], sampleRate: Int, restart: Bool) {
+        let session = AVAudioSession.sharedInstance()
+        // the dictation session (play-and-record) plays fine; without one, take a playback session so
+        // the voice is heard even with the silent switch on
+        if restart, DictationService.shared.state == .off, !DictationService.shared.micSessionActive {
+            try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            try? session.setActive(true)
+        }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+        if engineFormat != format {
+            audioEngine.stop()
+            if engineFormat == nil { audioEngine.attach(playerNode); audioEngine.attach(timePitch) }
+            audioEngine.connect(playerNode, to: timePitch, format: format)
+            audioEngine.connect(timePitch, to: audioEngine.mainMixerNode, format: format)
+            engineFormat = format
+        }
+        if restart { playerNode.stop(); pending = 0; allQueued = false }
+        if !audioEngine.isRunning { try? audioEngine.start() }
+        pending += 1
+        let mine = request
+        playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.request == mine else { return }
+                self.pending = max(0, self.pending - 1)
+                self.finishIfDrained()
+            }
+        }
+        if !playerNode.isPlaying { playerNode.play() }
+        Speaker.shared.didStartSpeaking()
+    }
+
+    /// 16-bit mono WAV in memory.
+    private static func wav(_ samples: [Float], sampleRate: Int) -> Data {
+        var d = Data(capacity: 44 + samples.count * 2)
+        func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
+        func u16(_ v: Int) { withUnsafeBytes(of: UInt16(v).littleEndian) { d.append(contentsOf: $0) } }
+        let bytes = samples.count * 2
+        d.append(contentsOf: Array("RIFF".utf8)); u32(36 + bytes); d.append(contentsOf: Array("WAVE".utf8))
+        d.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(sampleRate); u32(sampleRate * 2); u16(2); u16(16)
+        d.append(contentsOf: Array("data".utf8)); u32(bytes)
+        for s in samples {
+            let v = Int16(max(-1, min(1, s)) * 32767)
+            withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) }
+        }
+        return d
+    }
+
+    private static func log(_ s: String) {
+        #if DEBUG
+        FileHandle.standardError.write(Data("HovirTTS \(s)\n".utf8))
+        #endif
+    }
+}

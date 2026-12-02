@@ -1,2 +1,3 @@
 #include "tinyasr.h"
-#import "OnnxSession.h"
+#import "Voice/OnnxSession.h"
+#import "Voice/Holos/HVStressDict.h"

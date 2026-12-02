@@ -38,6 +38,24 @@ extension View {
         if #available(iOS 26, *) { self.glassEffectID(id, in: namespace) } else { self }
     }
 
+    /// Floating controls at the bottom of a scroll view. iOS 26: a safe-area *bar*, so the system's scroll edge
+    /// effect blurs the content under it (legible controls, no solid background); before: a plain inset.
+    @ViewBuilder
+    func bottomBar<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        if #available(iOS 26, *) {
+            self.safeAreaBar(edge: .bottom, spacing: 0, content: content)
+        } else {
+            self.safeAreaInset(edge: .bottom, spacing: 0) { content().background(.bar) }
+        }
+    }
+
+    /// iOS 26: content scrolling under floating controls fades softly at that edge (the system's scroll edge
+    /// effect), so the controls stay legible without a solid bar behind them.
+    @ViewBuilder
+    func softScrollEdge(_ edge: Edge.Set) -> some View {
+        if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.soft, for: edge) } else { self }
+    }
+
     /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
     @ViewBuilder
     func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {

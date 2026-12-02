@@ -7,6 +7,11 @@
 <script id="worker-src" type="text/plain">
 // tinyasr (WebAssembly, one thread): one Models, one Session per utterance. Same protocol as tinyasr/web/index.html.
 let x = null, MEM = null, M = 0, S = 0;
+// Beam 4 for the final text, with a greedy fallback: in heavy noise beam 4 sometimes returns nothing for a whole
+// phrase where greedy still hears it (Tools/asr-bench: beam 4 + fallback is best clean and in noise). The utterance's
+// audio is kept until a word comes out; if none does, it's decoded again greedily.
+let LANGS = "", heard = false, kept = [], keptLen = 0;
+const KEEP_MAX = 16000 * 120;  // two minutes; nothing is kept once a word has come out
 const mem = () => new Uint8Array(MEM.buffer);
 function put(b) { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; }
 function cstr(s) { return put(new TextEncoder().encode(s + "\0")); }
@@ -17,10 +22,27 @@ function withPcm(a, f) {
   new Float32Array(MEM.buffer, p, a.length).set(a);
   try { return f(p); } finally { x.tinyasr_dealloc(p, a.length * 4); }
 }
+function note(ev) {
+  if (!heard && ev.some(e => e.type === "commit" && e.words && e.words.length)) { heard = true; kept = []; keptLen = 0; }
+  return ev;
+}
 function finish() {
   if (!S) return;
-  postMessage({ type: "events", ev: JSON.parse(str(x.tinyasr_session_finish(S))) });
+  const ev = note(JSON.parse(str(x.tinyasr_session_finish(S))));
   x.tinyasr_session_free(S); S = 0;
+  if (!heard && keptLen > 0) {
+    // nothing came out with beam 4: the same audio, greedily
+    const all = new Float32Array(keptLen); let o = 0;
+    for (const k of kept) { all.set(k, o); o += k.length; }
+    kept = []; keptLen = 0;
+    const l = cstr(LANGS), words = [];
+    const f = withPcm(all, p => x.tinyasr_file_new(M, p, all.length, l[0], 1));
+    free(l);
+    for (let r; (r = x.tinyasr_file_next(f));) for (const w of JSON.parse(str(r))) words.push(w);
+    x.tinyasr_file_free(f);
+    if (words.length) ev.push({ type: "commit", words });
+  }
+  postMessage({ type: "events", ev });
 }
 onmessage = ev => {
   const m = ev.data;
@@ -37,10 +59,14 @@ onmessage = ev => {
     } else if (m.type === "start") {
       finish();
       const l = cstr(m.langs), s0 = cstr(m.langs.split(",")[0]);
-      S = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 1);  // greedy: ~20% faster than beam 4 in wasm
+      S = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 0);  // 0: beam 4 (the library's default)
+      LANGS = m.langs; heard = false; kept = []; keptLen = 0;
       free(l); free(s0);
     } else if (m.type === "audio") {
-      if (S) postMessage({ type: "events", ev: JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length)))) });
+      if (S) {
+        if (!heard && keptLen < KEEP_MAX) { kept.push(m.x.slice()); keptLen += m.x.length; }
+        postMessage({ type: "events", ev: note(JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length))))) });
+      }
     } else if (m.type === "stop") {
       finish(); postMessage({ type: "stopped" });
     }
@@ -50,7 +76,7 @@ onmessage = ev => {
 <script>
 const native = msg => { try { webkit.messageHandlers.hovir.postMessage(msg); } catch (_) {} };
 const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); });
-let worker = null, loading = null, mic = null;
+let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;  // audio: the kept AudioContext + worklet
 
 // raw mic at the device rate, resampled to 16 kHz in a worklet, 40 ms pieces (from tinyasr/web/index.html)
 const PROC = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
@@ -87,30 +113,94 @@ const engine = {
     })().catch(err => { loading = null; native({ type: "error", text: "load: " + err.message }); });
     return loading;
   },
-  // the mic is open only while dictating, so other audio is untouched the rest of the time
-  async start(langs) {
+  // The mic is open only around dictating, so other audio is untouched the rest of the time. Made fast:
+  // - the audio context and worklet are made once and kept (building them took ~0.3-0.5 s per press);
+  // - opening the mic starts at the finger's touch-down (prewarm), and the context wakes in parallel;
+  // - a touch without a press keeps the opened mic a few seconds (held), then closes it.
+  async ensureAudio() {
+    if (audio) return;
+    const ctx = new AudioContext();
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PROC], { type: "text/javascript" })));
+    const node = new AudioWorkletNode(ctx, "p");
+    node.port.onmessage = ev => {
+      if (!mic) return;  // a buffer while held or after stop: not dictation
+      if (timing) { timing.firstAudio = performance.now() - timing.t0; delete timing.t0; native({ type: "timing", ...timing }); timing = null; }
+      const x = ev.data;
+      let s = 0; for (const v of x) s += v * v;
+      const db = 20 * Math.log10(Math.max(Math.sqrt(s / x.length), 1e-6));
+      native({ type: "level", v: Math.max(0, Math.min(1, (db + 55) / 45)) });  // same scale as the app's meter
+      worker.postMessage({ type: "audio", x }, [x.buffer]);
+    };
+    audio = { ctx, node };
+  },
+  openMic() {
+    // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it)
+    if (navigator.audioSession && navigator.audioSession.type !== "auto") navigator.audioSession.type = "auto";
+    if (held) { clearTimeout(held.timer); const s = held.stream; held = null; opening = Promise.resolve(s); }
+    if (!opening) {
+      opening = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+      opening.catch(() => { opening = null; });
+    }
+    return opening;
+  },
+  // The keyboard appeared: build the model, context and worklet now, but leave the context suspended. A running
+  // context would open the mic in ~70 ms, but iOS then shows Hovir as playing audio the whole time the keyboard is up.
+  // Instead the context wakes at the finger's touch-down (prewarm), in parallel with opening the mic.
+  async wake() {
     try {
       await engine.load();
+      await engine.ensureAudio();
+      engine.rest();
+    } catch (e) {}
+  },
+  // nothing is dictating or about to: suspend the context, so iOS shows no audio activity
+  rest() {
+    if (!mic && !held && audio && audio.ctx.state === "running") audio.ctx.suspend();
+  },
+  // the keyboard went away: let the context sleep
+  sleep() { engine.rest(); },
+  // finger down on the mic: start opening it and waking the context now (released without dictating: both go
+  // back to rest after a couple of seconds)
+  prewarm() {
+    if (mic) return;
+    engine.load();
+    engine.ensureAudio().then(() => { if (audio.ctx.state !== "running") audio.ctx.resume(); }).catch(() => {});
+    engine.openMic().then(stream => { if (!mic && opening) { opening = null; engine.hold(stream); } }).catch(() => {});
+  },
+  async start(langs) {
+    try {
+      const t0 = performance.now();
+      await engine.load();
       if (mic) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      const ctx = new AudioContext();
-      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PROC], { type: "text/javascript" })));
-      const node = new AudioWorkletNode(ctx, "p");
-      node.port.onmessage = ev => {
-        const x = ev.data;
-        let s = 0; for (const v of x) s += v * v;
-        const db = 20 * Math.log10(Math.max(Math.sqrt(s / x.length), 1e-6));
-        native({ type: "level", v: Math.max(0, Math.min(1, (db + 55) / 45)) });  // same scale as the app's meter
-        worker.postMessage({ type: "audio", x }, [x.buffer]);
-      };
-      ctx.createMediaStreamSource(stream).connect(node);
-      if (ctx.state === "suspended") await ctx.resume();
-      mic = { stream, ctx };
+      const tLoad = performance.now();
+      await engine.ensureAudio();
+      const tCtx = performance.now();
+      const resumed = audio.ctx.state !== "running" ? audio.ctx.resume() : Promise.resolve();
+      const stream = await engine.openMic();
+      opening = null;
+      // the touch-down prewarm may have parked this very stream as held: it's dictating now, never closed by that timer
+      if (held && held.stream === stream) { clearTimeout(held.timer); held = null; }
+      const tMic = performance.now();
+      const source = audio.ctx.createMediaStreamSource(stream);
+      source.connect(audio.node);
+      await resumed;
+      const tResume = performance.now();
+      mic = { stream, source };
+      timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic };
       worker.postMessage({ type: "start", langs });
       native({ type: "listening" });
     } catch (err) {
+      opening = null;
       native({ type: "micError", text: (err && err.name ? err.name + ": " : "") + (err && err.message || err) });
     }
+  },
+  // the mic kept open a few seconds after a stop (or a touch without a press), then closed
+  hold(stream) {
+    if (held) { clearTimeout(held.timer); if (held.stream !== stream) held.stream.getTracks().forEach(t => t.stop()); }
+    held = { stream, timer: setTimeout(() => {
+      if (held) { held.stream.getTracks().forEach(t => t.stop()); held = null; }
+      engine.rest();
+    }, 2000) };
   },
   // debug: a 16 kHz float WAV (test.wav, debug builds only) through the same worker path as the mic
   async test(langs) {
@@ -125,9 +215,10 @@ const engine = {
   },
   stop() {
     if (!mic) return;
-    mic.stream.getTracks().forEach(t => t.stop());
-    mic.ctx.close();
+    mic.source.disconnect();
+    mic.stream.getTracks().forEach(t => t.stop());  // closed at once: the mic indicator goes off with the dictation
     mic = null;
+    engine.rest();  // no audio activity shown between dictations
     worker.postMessage({ type: "stop" });
   },
 };
