@@ -25,11 +25,18 @@ final class Recognizer {
     private var kept: [Float] = []
     private static let keepMax = 16_000 * 120   // two minutes
 
-    init() throws {
-        guard let asrURL = Bundle.main.url(forResource: "en-ru-uk", withExtension: "tzf"),
-              let vadURL = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx") else {
+    /// the speech model loaded: en-ru-uk (inside the app) unless another language group was downloaded and chosen
+    let model: SpeechModel
+
+    init(model: SpeechModel = .enRuUk) throws {
+        guard let asrURL = model.localURL else {
+            throw Failure(message: String(format: "Download %@ in Settings › Dictation first.".localized,
+                                          model.languages.map(Bridge.languageName).joined(separator: ", ")))
+        }
+        guard let vadURL = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx") else {
             throw Failure(message: "model files are missing from the app bundle")
         }
+        self.model = model
         // tinyasr copies the bytes, so mapping keeps the peak at one copy
         let asr = try Data(contentsOf: asrURL, options: .alwaysMapped)
         let vad = try Data(contentsOf: vadURL, options: .alwaysMapped)
@@ -55,7 +62,7 @@ final class Recognizer {
     /// langs: "" = every language of the model (each full pass runs once per language), "uk" = fixed.
     func begin(langs: String) {
         end()
-        session = tinyasr_session_new(models, langs, nil, nil, 0)   // 0: beam 4
+        session = tinyasr_session_new(models, langs, nil, nil, 0, 0)   // 0: beam 4; 0: not low-CPU (as benchmarked)
         self.langs = langs
         heard = false
         kept = []

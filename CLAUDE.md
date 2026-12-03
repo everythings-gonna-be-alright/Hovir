@@ -42,7 +42,13 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_MINI=1` | then minimises the player (mini player above the tab bar) |
 | `HOVIR_TOUR=1` | shows the welcome tour from its first page (and resets it) |
 | `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not, voice not yet downloaded |
+| `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
+| `HOVIR_PAIRS=1` | opens the translation languages sheet |
+| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` | opens Settings › Translation / Keyboard |
+| `HOVIR_TEST_WAV=/path` + `HOVIR_AUTOSTART=1` | presses the mic by itself; the file plays in as the mic, in real time |
+| `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
 | `HOVIR_REWRITE="text"` | the Rewrite screen on that text |
+| `HOVIR_TAB=settings HOVIR_TIPS_DEMO=1` | Support Hovir drawn with its prices without a store (the App Review screenshot) |
 | `HOVIR_TRANSCRIBE=/path` | transcribes that audio file |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B |
@@ -71,8 +77,19 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   background. Don't keep sessions open "for the keyboard".
 - Natural voice runs on the CPU (GPU work is refused in the background, and memory: the app is killed above
   ~1.6 GB). Long text is chunked (`Supertonic` chunks of ≤ 500 characters).
-- tinyasr decoding, app and keyboard alike: beam 4 for the final text, and when an utterance comes back with no
+- tinyasr 7 (commit pinned in `scripts/build-tinyasr.sh`, `SpeechModel.commit`: bump both). Decoding, app and keyboard alike: beam 4 for the final text, and when an utterance comes back with no
   words, its audio decoded again greedily (`Recognizer`, `Keyboard/Web/engine.html`). Beam 4 alone loses whole
   phrases in heavy noise; this combination was best clean and in noise (`Tools/asr-bench`). Re-run the benchmark
   before changing it; `RecognizerTests` guards the fallback.
+- Dependencies are pinned by hash. Downloads (Supertonic, HolosTTS, the stress dictionary): a pinned revision plus
+  each file's SHA-256, checked before use (`DownloadIntegrity`). Changing a revision means updating its hashes
+  (Hugging Face's API gives LFS SHA-256s; hash small files yourself after checking their git blob IDs).
+  Build: ONNX Runtime by SHA-256 (`scripts/fetch-onnxruntime.sh`), tinyasr by commit + model and WebAssembly hashes
+  (`scripts/build-tinyasr.sh`; tinyasr has no crate dependencies, so `--locked` has nothing else to pin); marisa,
+  Readability and the models in `Resources/` are committed.
+- Languages: Ukrainian + English come with the app (tinyasr's en-ru-uk model). Spanish / Italian / Portuguese
+  (en-es-it-pt) and French / German (fr-de) are downloaded on request (`SpeechModel`, `SpeechModelStore`, Settings ›
+  Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is
+  loaded at a time: a translation pair needs one model with both languages (`Bridge.allTranslatePairs`). The keyboard
+  types each language on Apple's layout for it (QWERTY, AZERTY, QWERTZ; accents on a held letter).
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

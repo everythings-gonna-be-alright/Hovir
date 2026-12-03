@@ -129,6 +129,19 @@ struct HistoryView: View {
         return query.isEmpty ? out : out.filter { $0.matches(query) }
     }
 
+    #if DEBUG
+    /// HOVIR_HISTORY_OPEN=conversation: the first conversation; anything else: the first translated entry
+    private func debugOpen() async {
+        guard let open = ProcessInfo.processInfo.environment["HOVIR_HISTORY_OPEN"] else { return }
+        try? await Task.sleep(for: .seconds(1))
+        if open == "conversation", let e = entries.first(where: { $0.isConversation }) {
+            path = [.conversation(e.id)]
+        } else if let e = entries.first(where: { !$0.isConversation && $0.items[0].translation != nil }) {
+            path = [.dictation(e.items[0])]
+        }
+    }
+    #endif
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
@@ -194,6 +207,8 @@ struct HistoryView: View {
             // under it pushed the whole list down
             .navigationTitle(selecting ? String(format: "%lld Selected".localized, selection.count) : "History".localized)
             #if DEBUG
+            // HOVIR_HISTORY_OPEN=conversation|article: open the first such entry (simulator screenshots)
+            .task { await debugOpen() }
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
                 guard ProcessInfo.processInfo.environment["HOVIR_HISTORY_SELECT"] != nil else { return }
@@ -424,7 +439,7 @@ struct MetaLine: View {
     }
 }
 
-private extension Color {
+extension Color {
     /// History's page: pure black in dark mode, pure white in light mode (no grey grouped background)
     static let page = Color(uiColor: .systemBackground)
 }
@@ -447,10 +462,10 @@ private struct FilterChips: View {
     private var chips: some View {
         HStack(spacing: 6) {
             chip("All", icon: nil, kind: nil)
-            chip("Voice", icon: HistoryView.icon(.voiceNote), kind: .voiceNote)
+            chip("Articles", icon: HistoryView.icon(.article), kind: .article)
             chip("Keyboard", icon: HistoryView.icon(.keyboard), kind: .keyboard)
             chip("Translation", icon: HistoryView.icon(.conversation), kind: .conversation)
-            chip("Articles", icon: HistoryView.icon(.article), kind: .article)
+            chip("Voice", icon: HistoryView.icon(.voiceNote), kind: .voiceNote)
         }
         .fixedSize()
     }

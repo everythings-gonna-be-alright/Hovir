@@ -55,8 +55,9 @@ struct EmojiPage: View {
         GeometryReader { geo in
             let barH: CGFloat = 34
             let searchH: CGFloat = 40
-            // the bar sits 5 pt up from the bottom: iOS clips the keyboard's lowest few points
-            let lift: CGFloat = 5
+            // the bar sits 10 pt up from the bottom: iOS clips the keyboard's lowest few points (at 5 pt the current
+            // category's circle came out flat at the bottom)
+            let lift: CGFloat = 10
             // even gaps: search field to grid, grid to the bar's icons (they sit inside a 34 pt bar)
             let gapTop: CGFloat = 8
             let gapBottom: CGFloat = 6  // a little room between the last row and the category bar

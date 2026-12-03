@@ -1,4 +1,3 @@
-import AudioToolbox
 import SwiftUI
 import UIKit
 
@@ -10,6 +9,8 @@ final class KeyboardModel: ObservableObject {
     @Published var levels: [Float] = []
     @Published var needsGlobe = true
     @Published var hasFullAccess = true
+    /// no Full Access now, though it had it before (iOS drops it on a reinstall until it's switched off and on)
+    @Published var accessReset = false
     @Published var langs = ""
     @Published private(set) var webState: WebEngine.State = .loading
     @Published private(set) var webPartial = ""
@@ -52,6 +53,11 @@ final class KeyboardModel: ObservableObject {
         utterance = s.utterance
         inserted = s.committed.count
         shared = s
+        // the user's text replacements and contacts' names (what the system keyboard knows too)
+        controller.requestSupplementaryLexicon { [weak self] lexicon in
+            let entries = lexicon.entries.map { (input: $0.userInput, text: $0.documentText) }
+            DispatchQueue.main.async { self?.lexicon = entries }
+        }
         darwin.observe(.update) { [weak self] in self?.refresh() }
         // the heartbeat only shows up by polling (a killed app posts nothing)
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
@@ -150,9 +156,6 @@ final class KeyboardModel: ObservableObject {
         inserted = s.committed.count
     }
 
-    /// iOS's begin_record / end_record tones (the ones system dictation plays).
-    private static let beginRecordSound: SystemSoundID = 1113
-    private static let endRecordSound: SystemSoundID = 1114
 
     /// The mic was pressed to start and the engine isn't listening yet / pressed to stop and it still is: the
     /// keys show the new state at once (the engine takes a moment), and catch up with the real one.
@@ -177,9 +180,12 @@ final class KeyboardModel: ObservableObject {
             stopPending = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.stopPending = false }
         }
-        // the system's dictation tones: begin when recording starts, end when it stops
-        if Bridge.keyboardMicSound {  // Settings › Mic Sound
-            AudioServicesPlaySystemSound(listening ? Self.endRecordSound : Self.beginRecordSound)
+        // a new recording: its own message (what redo and rewrite act on); the last one kept aside, in case
+        // this press turns out to be a hold for the redo menu (cancelForRedo)
+        if !listening && !webListening {
+            previousSession = (sessionText, sessionHeld)
+            sessionText = ""; sessionHeld = false
+            discarding = false
         }
         if webListening { return web.stop() }
         // the full layout dictates in the language on its UA/EN key; the voice layout in the app's choice
@@ -190,6 +196,7 @@ final class KeyboardModel: ObservableObject {
         // against ~0.8 s for WebKit's); otherwise the in-keyboard path (unless the app is busy finishing)
         if shared.alive && shared.state == "idle" {
             showPending()
+            startedInApp = true
             Bridge.post(.start)
             return
         }
@@ -201,6 +208,7 @@ final class KeyboardModel: ObservableObject {
             webOriginal = ""
             webStarted = Date()
             showPending()
+            startedInApp = false
             web.start(langs: dictationLang.isEmpty ? langs : dictationLang)
             return
         }
@@ -298,6 +306,12 @@ final class KeyboardModel: ObservableObject {
 
     var proxy: UITextDocumentProxy? { controller?.textDocumentProxy }
 
+    /// The field asks for digits (a code, an amount, a phone number): the full layout opens on its number pad.
+    var wantsNumberPad: Bool {
+        guard let t = proxy?.keyboardType else { return false }
+        return [.numberPad, .decimalPad, .phonePad, .asciiCapableNumberPad].contains(t)
+    }
+
     func click() { UIDevice.current.playInputClick() }
 
     /// "en" / "uk": the full layout's letters (autocorrect and plausibility use its dictionary)
@@ -348,6 +362,7 @@ final class KeyboardModel: ObservableObject {
         if let c = lastCorrection, let proxy, (proxy.documentContextBeforeInput ?? "").hasSuffix(c.corrected + c.separator) {
             for _ in 0..<(c.corrected.count + c.separator.count) { proxy.deleteBackward() }
             proxy.insertText(c.original)
+            learn(c.original)  // undone: not corrected again
             lastCorrection = nil
             KeyTouchSurface.debug("  autocorrect undone: \(c.corrected) -> \(c.original)")
             return
@@ -365,7 +380,7 @@ final class KeyboardModel: ObservableObject {
     /// that turn autocorrection off (passwords, URLs, codes).
     private func autocorrectWord(before separator: String) {
         lastCorrection = nil
-        guard autocorrectAllowed, let proxy, let word = currentWord(), let fixed = correction(for: word) else { return }
+        guard autocorrectAllowed, let proxy, let word = currentWord(), let fixed = fix(for: word) else { return }
         for _ in 0..<word.count { proxy.deleteBackward() }
         proxy.insertText(fixed)
         lastCorrection = (word, fixed, separator)
@@ -377,10 +392,12 @@ final class KeyboardModel: ObservableObject {
         return proxy.autocorrectionType != .no && proxy.keyboardType != .URL && proxy.keyboardType != .emailAddress
     }
 
-    /// The dictionary for a word by its script (Cyrillic: Ukrainian, else English), whatever layout is showing.
+    /// The dictionary for a word: Ukrainian for Cyrillic; for Latin letters the typing language's (English when the
+    /// Ukrainian layout is showing).
     private func checkerLanguage(for word: String) -> String? {
-        let lang = word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } ? "uk" : "en"
-        let preferred = lang == "uk" ? "uk_UA" : "en_US"
+        let cyrillic = word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
+        let lang = cyrillic ? "uk" : (typingLang == "uk" ? "en" : typingLang)
+        let preferred = Bridge.dictionary(for: lang)
         return checkerLanguages.contains(preferred) ? preferred : checkerLanguages.first(where: { $0.hasPrefix(lang) })
     }
 
@@ -393,26 +410,43 @@ final class KeyboardModel: ObservableObject {
         return word
     }
 
-    /// What autocorrect would make of `word`: the dictionary's closest guess (+-1 letter long, at most 2 edits,
-    /// no word splits), the word's capital kept; nil if the word is fine, ALLCAPS, or nothing is close.
+    /// The user's text replacements and contacts' names (UILexicon), loaded when the keyboard starts.
+    private var lexicon: [(input: String, text: String)] = []
+
+    /// What autocorrect makes of `word` when it ends, as the system keyboard does: the user's text replacement
+    /// ("omw" -> "On my way!"); an English contraction or a lone "i"; else the dictionary's likeliest fix. Never
+    /// for a contact's name or a word the user taught it (by undoing a correction or tapping the word as typed).
+    private func fix(for word: String) -> String? {
+        if let phrase = Autocorrect.replacement(for: word, in: lexicon) { return phrase }
+        if Autocorrect.isKnown(word, in: lexicon) || UITextChecker.hasLearnedWord(word) { return nil }
+        if checkerLanguage(for: word)?.hasPrefix("en") == true, let fixed = Autocorrect.englishFix(word) {
+            return apostrophes(fixed)
+        }
+        return correction(for: word)
+    }
+
+    /// ' as the field types it: ’ where smart quotes are on (as the system keyboard writes "don’t").
+    private func apostrophes(_ s: String) -> String {
+        proxy?.smartQuotesType == .no ? s : s.replacingOccurrences(of: "'", with: "’")
+    }
+
+    /// The dictionary's likeliest fix for a misspelled word (Autocorrect.best: neighbouring keys and a missed
+    /// letter first), the word's capital kept; nil if the word is fine, ALLCAPS, or nothing is close.
     private func correction(for word: String) -> String? {
         guard word.count >= 2, word.contains(where: \.isLowercase), let language = checkerLanguage(for: word) else { return nil }
         let range = NSRange(location: 0, length: (word as NSString).length)
         guard checker.rangeOfMisspelledWord(in: word, range: range, startingAt: 0, wrap: false,
                                             language: language).location != NSNotFound,
-              let guesses = checker.guesses(forWordRange: range, in: word, language: language) else { return nil }
-        // closest first; among equally close, one that only adds letters wins (a tap that didn't register is
-        // the commonest slip: "helo" -> "hello", not "help"); then the dictionary's own order
-        let lower = word.lowercased()
-        let ranked = guesses.enumerated().compactMap { i, g -> (String, Int, Int, Int)? in
-            guard !g.contains(" "), abs(g.count - word.count) <= 1 else { return nil }
-            let d = Self.editDistance(g.lowercased(), lower)
-            guard d <= 2 else { return nil }
-            return (g, d, Self.isSubsequence(lower, of: g.lowercased()) ? 0 : 1, i)
-        }.sorted { ($0.1, $0.2, $0.3) < ($1.1, $1.2, $1.3) }
-        guard let guess = ranked.first?.0 else { return nil }
+              let guesses = checker.guesses(forWordRange: range, in: word, language: language),
+              let guess = Autocorrect.best(typed: word, guesses: guesses) else { return nil }
         let fixed = Self.matchCase(guess, to: word)
         return fixed == word ? nil : fixed
+    }
+
+    /// The user kept a word autocorrect would change: it's learned, and left alone from now on (as iOS does).
+    private func learn(_ word: String) {
+        guard !UITextChecker.hasLearnedWord(word), word.count >= 2 else { return }
+        UITextChecker.learnWord(word)
     }
 
     private static func matchCase(_ s: String, to word: String) -> String {
@@ -438,7 +472,7 @@ final class KeyboardModel: ObservableObject {
         }
         // left: as typed; center: the correction (what space will do) or the best completion; right: next
         var out = [Suggestion(text: word, kind: .verbatim)]
-        if autocorrectAllowed, let fixed = correction(for: word) { out.append(Suggestion(text: fixed, kind: .correction)) }
+        if autocorrectAllowed, let fixed = fix(for: word) { out.append(Suggestion(text: fixed, kind: .correction)) }
         let range = NSRange(location: 0, length: (word as NSString).length)
         let completions = (checker.completions(forPartialWordRange: range, in: word.lowercased(), language: language) ?? [])
             .map { Self.matchCase($0, to: word) }
@@ -453,30 +487,11 @@ final class KeyboardModel: ObservableObject {
         UIDevice.current.playInputClick()
         guard let proxy else { return }
         if let word = currentWord() { for _ in 0..<word.count { proxy.deleteBackward() } }
+        if s.kind == .verbatim && suggestions.contains(where: { $0.kind == .correction }) { learn(s.text) }
         proxy.insertText(s.text + " ")
         lastCorrection = nil
         updateSuggestions()
         contextTick &+= 1
-    }
-
-    /// every letter of `a`, in order, appears in `b` (b = a plus missing letters)
-    private static func isSubsequence(_ a: String, of b: String) -> Bool {
-        var it = b.makeIterator()
-        return a.allSatisfy { c in while let x = it.next() { if x == c { return true } }; return false }
-    }
-
-    private static func editDistance(_ a: String, _ b: String) -> Int {
-        let a = Array(a), b = Array(b)
-        var row = Array(0...b.count)
-        for i in 1...max(a.count, 1) where !a.isEmpty {
-            var prev = row[0]; row[0] = i
-            for j in 1...max(b.count, 1) where !b.isEmpty {
-                let cur = row[j]
-                row[j] = min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] == b[j - 1] ? 0 : 1))
-                prev = cur
-            }
-        }
-        return a.isEmpty ? b.count : row[b.count]
     }
 
     // MARK: capitals & plausibility (full layout)
@@ -512,7 +527,7 @@ final class KeyboardModel: ObservableObject {
         let before = proxy?.documentContextBeforeInput ?? ""
         let word = String(before.reversed().prefix { $0.isLetter || $0 == "'" || $0 == "’" }.reversed()).lowercased()
         guard !word.isEmpty else { return 1 }
-        let preferred = lang == "uk" ? "uk_UA" : "en_US"
+        let preferred = Bridge.dictionary(for: lang)
         guard let language = checkerLanguages.contains(preferred) ? preferred
                 : checkerLanguages.first(where: { $0.hasPrefix(lang) }) else { return 1 }
         let prefix = word + letter.lowercased()
@@ -561,7 +576,7 @@ final class KeyboardModel: ObservableObject {
     /// Inserts dictated text with exactly the spacing it needs: none at the start of the field, after a space,
     /// a new line or an opening bracket/quote, or before punctuation; one space after a word.
     private func insert(_ raw: String) {
-        guard let proxy = controller?.textDocumentProxy else { return }
+        guard !discarding, let proxy = controller?.textDocumentProxy else { return }
         let text = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard let first = text.first else { return }
         var out = text
@@ -570,5 +585,116 @@ final class KeyboardModel: ObservableObject {
             out = " " + out
         }
         proxy.insertText(out)
+        sessionText += out
+        sessionHeld = true
+    }
+
+    // MARK: redoing a held message
+
+    /// What the current (or last) recording typed, as inserted (held or tapped on and off alike), and whether
+    /// it typed anything: that message can be redone or rewritten while it's by the cursor.
+    private var sessionText = ""
+    private var sessionHeld = false
+    /// the message before the recording that just started, and where that recording runs
+    private var previousSession = ("", false)
+    private var startedInApp = false
+    /// the recording a hold started was cancelled for the redo menu: whatever it still delivers isn't typed
+    private var discarding = false
+    /// Apple Intelligence is rewriting the held message (the mic key shows it).
+    @Published private(set) var rewriting = false
+
+    /// The held recording was let go: its message can be redone or rewritten while it's by the cursor.
+    func noteHeld() { sessionHeld = !sessionText.isEmpty }
+
+    /// ✦ is offered for English with Apple Intelligence. Not for Ukrainian: the recognizer already punctuates it,
+    /// the rules rarely find anything left, and the language models tried changed words (Tools/uk-rewrite-bench).
+    @MainActor var canRewrite: Bool { Rewriter.isAvailable && !UkrainianCleanup.isUkrainian(sessionText) }
+
+    /// How much of the last held message stays (RedoRegion), if it can be redone now: held, finished, by the cursor.
+    private var redoKeep: Int? { rewriting ? nil : messageKeep }
+
+    /// The same, during a rewrite too (its result goes in only if the message is still where it was).
+    private var messageKeep: Int? {
+        // (a cancelled recording may still be winding down: its message is the one before it)
+        guard sessionHeld, discarding || (!listening && !finishing && !micPending), let proxy else { return nil }
+        return RedoRegion.keep(message: sessionText, before: proxy.documentContextBeforeInput ?? "",
+                               after: proxy.documentContextAfterInput ?? "", selected: proxy.selectedText)
+    }
+
+    /// Holding the mic offers redo / rewrite (instead of a new recording) only while this is true.
+    var canRedo: Bool { redoKeep != nil }
+
+    /// the in-keyboard mic failed (its reason is worth showing)
+    var webStateFailed: Bool { if case .failed = webState { true } else { false } }
+
+    /// The cursor is inside the message: redo and rewrite start there, not at its start.
+    var redoFromCursor: Bool { (redoKeep ?? 0) > 0 }
+
+    /// Takes out the part of the held message being redone (from the cursor, or all of it); returns it.
+    private func removeRedoPart() -> String? {
+        guard let keep = messageKeep, let proxy else { return nil }
+        let tail = String(sessionText.dropFirst(keep))
+        if !(proxy.documentContextBeforeInput ?? "").hasSuffix(sessionText) {
+            // the cursor is inside the message (or a selection starts there): to its end first
+            proxy.adjustTextPosition(byCharacterOffset: tail.count)
+        }
+        for _ in 0..<tail.count { proxy.deleteBackward() }
+        sessionText = String(sessionText.prefix(keep))
+        return tail
+    }
+
+    /// The mic was pressed (recording started at once, so a tap never waits) and is still held after a message
+    /// that can be redone: that recording is dropped, silently, and the message is the one to act on again.
+    func cancelForRedo() {
+        discarding = true
+        (sessionText, sessionHeld) = previousSession
+        if micPending || listening {
+            stopPending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.stopPending = false }
+        }
+        micPending = false
+        if startedInApp { Bridge.post(.stop) } else { web.stop() }
+    }
+
+    /// Again: the message (from the cursor) goes, and a new recording types in its place, once the one the hold
+    /// started has stopped. Stop it with the mic as usual; it can be redone again.
+    func redoDictation() {
+        guard removeRedoPart() != nil else { discarding = false; return }
+        let kept = sessionText
+        Task { @MainActor [weak self] in
+            for _ in 0..<40 {  // up to 2 s for the cancelled recording to end
+                guard let self, listening || finishing else { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard let self else { return }
+            micTapped()
+            sessionText = kept
+            sessionHeld = true
+        }
+    }
+
+    /// Rewrite: Apple Intelligence cleans up the held message (from the cursor) in place.
+    @MainActor func rewriteHeld() {
+        guard let keep = redoKeep, canRewrite else { return }
+        let part = String(sessionText.dropFirst(keep)).trimmingCharacters(in: .whitespaces)
+        guard !part.isEmpty else { return }
+        rewriting = true
+        Task { @MainActor in
+            defer { rewriting = false }
+            guard let out = try? await Rewriter.rewrite(part, style: .fix) else {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                return
+            }
+            // nothing to improve: say so (a warning tap) rather than seem to do nothing
+            if out == part {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
+            // still where it was (the user may have typed meanwhile): swap it
+            guard messageKeep == keep, removeRedoPart() != nil else { return }
+            discarding = false  // the cancelled recording's leftovers are long gone; this text goes in
+            insert(out)
+            sessionHeld = true
+        }
     }
 }

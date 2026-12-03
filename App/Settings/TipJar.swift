@@ -29,8 +29,10 @@ final class TipJar: ObservableObject {
         }
     }
 
+    /// Tries again each time Settings opens while nothing has loaded (the App Store may have been unreachable).
     func load() async {
         guard products.isEmpty else { return }
+        state = .loading
         do {
             let found = try await Product.products(for: Self.productIDs)
             products = found.sorted { $0.price < $1.price }
@@ -72,12 +74,44 @@ struct TipJarSection: View {
     @ObservedObject private var jar = TipJar.shared
 
     var body: some View {
+        // not offered at all when the App Store has no tips to sell right now (offline, or not set up yet):
+        // no dead section
+        Group { if jar.state != .unavailable || Self.demo { section } }
+            .task { await jar.load() }
+    }
+
+    /// DEBUG HOVIR_TIPS_DEMO=1: the three tips drawn with App Store Connect's prices, without a store (the App
+    /// Review screenshot, from a simulator that wasn't started from Xcode)
+    private static var demo: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["HOVIR_TIPS_DEMO"] != nil
+        #else
+        false
+        #endif
+    }
+
+    private var section: some View {
         Section {
+            if Self.demo {
+                HStack(spacing: Space.s) {
+                    ForEach([("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")], id: \.0) { emoji, price in
+                        Button {} label: {
+                            VStack(spacing: 2) {
+                                Text(emoji).font(.system(size: 24))
+                                Text(verbatim: price).font(.footnote.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                        }
+                        .glassButtonStyle()
+                    }
+                }
+                .padding(.vertical, Space.xs)
+            } else {
             switch jar.state {
             case .loading:
                 HStack { ProgressView(); Text("Loading…").foregroundStyle(.secondary) }
             case .unavailable:
-                Text("Tips aren't available right now.").foregroundStyle(.secondary)
+                EmptyView()
             case .thanked:
                 Label("Thank you for supporting Hovir!", systemImage: "heart.fill")
                     .foregroundStyle(Color.live)
@@ -104,11 +138,11 @@ struct TipJarSection: View {
                 }
                 .padding(.vertical, Space.xs)
             }
+            }
         } header: {
             Text("Support Hovir")
         } footer: {
             Text("Hovir is free, with no ads and no account. If it helps you, a tip keeps it going. Tips are optional and don't unlock anything.")
         }
-        .task { await jar.load() }
     }
 }

@@ -29,22 +29,15 @@ struct PageFetcher {
 
     let session: URLSession
 
-    /// No cookies, cache or credentials: the site sees a first-time visitor, nothing is kept afterwards.
-    static let privateSession: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieAcceptPolicy = .never
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        config.timeoutIntervalForRequest = 20
-        return URLSession(configuration: config)
-    }()
-
-    init(session: URLSession = PageFetcher.privateSession) {
+    /// tests pass a stub; the app, NetworkPolicy's session for shared pages: no cookies, cache or credentials
+    /// (the site sees a first-time visitor, nothing is kept afterwards), redirects checked
+    init(session: URLSession = NetworkPolicy.session(for: .sharedPage)) {
         self.session = session
     }
 
     func fetch(_ url: URL) async throws -> Page {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { throw Failure.notWebPage }
+        try NetworkPolicy.check(url, for: .sharedPage)
         let (bytes, response) = try await session.bytes(from: url)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { throw Failure.unavailable }
         let type = response.mimeType?.lowercased() ?? "text/html"

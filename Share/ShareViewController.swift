@@ -9,6 +9,7 @@ final class ShareViewController: UIViewController {
     private let status = ShareStatus()
 
     override func viewDidLoad() {
+        AppLanguage.apply()  // Russian phone: Ukrainian
         super.viewDidLoad()
         let host = UIHostingController(rootView: ShareCard(status: status) { [weak self] in self?.done() })
         addChild(host)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Language choices, shared with the keyboard's picker.
-let languageOptions = Bridge.languages
+/// The dictation languages to pick from (shared with the keyboard's): Auto, Ukrainian, English and the downloaded ones.
+var languageOptions: [(code: String, short: String, name: String)] { Bridge.offeredLanguages }
 
 /// Settings as iOS lays them out: the keyboard's setup first, then one row per area (each showing its current
 /// value and opening its own page), support, and about.
@@ -12,6 +12,10 @@ struct SettingsView: View {
     @AppStorage("onboarded") private var onboarded = true
     @State private var keyboardReady = Bridge.keyboardReady
     @ObservedObject private var natural = NaturalVoice.shared
+    #if DEBUG
+    @State private var debugTranslation = false
+    @State private var debugKeyboard = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -26,7 +30,10 @@ struct SettingsView: View {
                             SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
                         }
                     } else {
-                        Button { onboarded = false } label: {
+                        // straight to Hovir's page in iOS Settings, where its Keyboards switches are
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        } label: {
                             LabeledContent {
                                 Text("Set Up").foregroundStyle(Color.brand)
                             } label: {
@@ -37,7 +44,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     if !keyboardReady {
-                        Text("Add the keyboard to dictate in any app.")
+                        Text("Add the keyboard to dictate in any app: in Settings, tap Keyboards, then turn on Hovir and Allow Full Access.")
                     }
                 }
 
@@ -116,6 +123,18 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            #if DEBUG
+            // HOVIR_SETTINGS=translation|keyboard: open that page (simulator screenshots; with HOVIR_TAB=settings)
+            .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
+            .navigationDestination(isPresented: $debugKeyboard) { KeyboardSettings() }
+            .onAppear {
+                switch ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] {
+                case "translation": debugTranslation = true
+                case "keyboard": debugKeyboard = true
+                default: break
+                }
+            }
+            #endif
             .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
             .onAppear { keyboardReady = Bridge.keyboardReady; natural.preload() }
         }
@@ -140,6 +159,7 @@ private struct DictationSettings: View {
             } footer: {
                 Text("Automatic recognizes Ukrainian and English. Choosing one is a little more accurate.")
             }
+            SpeechLanguagesSection()
             Section {
                 Toggle(isOn: $proofreader.enabled) {
                     HStack(spacing: 8) {
@@ -166,12 +186,38 @@ private struct DictationSettings: View {
     }
 }
 
-/// Translation: whether translations are read aloud (the voice itself is under Settings › Voice).
+/// Translation: which two languages, whether translations are read aloud (the voice itself is under Settings › Voice), and Apple's
+/// language packs (downloaded or not).
 private struct TranslationSettings: View {
+    @EnvironmentObject private var service: DictationService
     @State private var speak = Bridge.speakTranslation
+
+    /// the pair in use ("Українська ⇄ Português"), or Off
+    private var pairName: String {
+        let l = Bridge.pairLangs(service.translatePair)
+        return l.count == 2 ? l.map(Bridge.languageName).joined(separator: " ⇄ ") : "Off".localized
+    }
 
     var body: some View {
         Form {
+            // which two languages: the same chooser as holding Translate on the main screen
+            Section {
+                NavigationLink {
+                    ScrollView { TranslationLanguages() }
+                        .background(Color(.systemGroupedBackground))
+                        .navigationTitle("Languages")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    LabeledContent {
+                        Text(verbatim: pairName)
+                    } label: {
+                        SettingsLabel("Languages", symbol: "character.bubble", color: .blue)
+                    }
+                }
+            } footer: {
+                Text("Also: touch and hold Translate on the main screen.")
+            }
+
             Section {
                 Toggle(isOn: Binding(get: { speak }, set: { speak = $0; Bridge.speakTranslation = $0 })) {
                     SettingsLabel("Speak Translation", symbol: "speaker.wave.2", color: .pink)
@@ -180,6 +226,7 @@ private struct TranslationSettings: View {
                 Text("Reads each translation aloud when you stop speaking.")
             }
 
+            LanguagePacksSection()
         }
         .navigationTitle("Translation")
         .navigationBarTitleDisplayMode(.inline)
@@ -191,7 +238,9 @@ private struct TranslationSettings: View {
 private struct VoiceSettings: View {
     /// what the natural voice takes on disk (measured when the page opens)
     @State private var usage: Int64?
+    @State private var confirmDelete = false
     @ObservedObject private var natural = NaturalVoice.shared
+    @ObservedObject private var custom = CustomVoices.shared
 
     var body: some View {
         Form {
@@ -242,6 +291,7 @@ private struct VoiceSettings: View {
                         } label: {
                             SettingsLabel("Voice", symbol: "person.wave.2", color: .teal)
                         }
+                        .id(custom.list)  // a voice added or removed: the picker's list again
                         Button {
                             Speaker.shared.speak("Привіт! Я перекладаю те, що ви кажете.", lang: "uk")
                         } label: {
@@ -273,7 +323,13 @@ private struct VoiceSettings: View {
                         SettingsLabel("Storage Used", symbol: "internaldrive", color: .gray)
                     }
                     .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
-                    Button("Delete Natural Voice", role: .destructive) { natural.delete() }
+                    // as the Ukrainian voice's: asked first (a large download to get back)
+                    Button("Delete Natural Voice", role: .destructive) { confirmDelete = true }
+                        .confirmationDialog("Delete Natural Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) { natural.delete() }
+                        } message: {
+                            Text("You can download it again at any time.")
+                        }
                 }
             } footer: {
                 Text(natural.status == .installed
@@ -281,11 +337,72 @@ private struct VoiceSettings: View {
                      : "A more natural voice, downloaded once (Supertonic 3 by Supertone, OpenRAIL-M). Without it, Apple's voices are used; better ones are in iOS Settings › Accessibility › Spoken Content › Voices.")
             }
 
+            if natural.status == .installed { CustomVoicesSection() }
+
             UkrainianVoiceSection()
         }
         .navigationTitle("Voice")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { natural.preload() }
+    }
+}
+
+/// Settings › Voice › Your Voices: Supertonic voice styles the user adds from Files (a .json each: a new speaker
+/// for the Natural Voice), checked, named, listed with the model's own in every voice picker; swipe to delete.
+private struct CustomVoicesSection: View {
+    @ObservedObject private var custom = CustomVoices.shared
+    @ObservedObject private var natural = NaturalVoice.shared
+    @State private var importing = false
+    @State private var picked: URL?
+    @State private var name = ""
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            ForEach(custom.list) { v in
+                Button {
+                    natural.voice = v.id
+                    Speaker.shared.speak("Hello! This is how I sound.", lang: "en")
+                } label: {
+                    HStack {
+                        SettingsLabel(v.name, symbol: "person.crop.circle.badge.plus", color: .indigo)
+                        Spacer()
+                        if natural.voice == v.id { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                    }
+                }
+                .tint(.primary)
+            }
+            .onDelete { $0.map { custom.list[$0] }.forEach(custom.remove) }
+            Button { importing = true } label: {
+                SettingsLabel("Add Voice…", symbol: "plus", color: .indigo)
+            }
+            .tint(.primary)
+        } header: {
+            Text("Your Voices")
+        } footer: {
+            Text("Add a Supertonic voice style (.json) from Files: a new speaker for the Natural Voice. It stays on this iPhone.")
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            if case .success(let url) = result {
+                picked = url
+                name = url.deletingPathExtension().lastPathComponent
+            }
+        }
+        .alert("Name This Voice", isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } })) {
+            TextField("Name", text: $name)
+            Button("Add") {
+                guard let url = picked else { return }
+                do { try custom.add(url, name: name) } catch { problem = error.localizedDescription }
+                picked = nil
+            }
+            Button("Cancel", role: .cancel) { picked = nil }
+        }
+        .alert("Can't Add This Voice", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) { problem = nil }
+        } message: {
+            Text(problem ?? "")
+        }
+        .onAppear { custom.reload() }
     }
 }
 
@@ -403,7 +520,6 @@ private struct SettingsIcon: View {
 private struct KeyboardSettings: View {
     @State private var layout = Bridge.keyboardLayout
     @State private var autocorrect = Bridge.keyboardAutocorrect
-    @State private var micSound = Bridge.keyboardMicSound
     @State private var keyHaptics = Bridge.keyboardHaptics
     @State private var micGrey = Bridge.keyboardMicGrey
 
@@ -420,10 +536,9 @@ private struct KeyboardSettings: View {
                                      : "One big button: tap and speak.")
             }
 
+            if layout == .full { KeyboardLanguagesSection() }
+
             Section {
-                Toggle(isOn: Binding(get: { micSound }, set: { micSound = $0; Bridge.keyboardMicSound = $0 })) {
-                    SettingsLabel("Recording Sounds", symbol: "speaker.wave.2.fill", color: .orange)
-                }
                 if layout == .full {
                     Picker(selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
                         Text("Blue").tag(false)
@@ -439,22 +554,70 @@ private struct KeyboardSettings: View {
                     }
                 }
             } footer: {
-                Text("Recording Sounds plays a short tone when recording starts and stops. The keyboard types what you say, without translating, all on this iPhone.")
+                Text("The keyboard types what you say, without translating, all on this iPhone.")
             }
 
-            // the three keyboards iOS lists for Hovir: add whichever you like in iOS Settings › Keyboards
+            // the two keyboards iOS lists for Hovir, each a language chosen here or Multilang; add whichever you
+            // like in iOS Settings › Keyboards and switch with the globe
             Section {
-                KeyboardRow(name: "Hovir Multilang", detail: "English and Ukrainian. Swipe the space bar to switch.")
-                KeyboardRow(name: "Hovir English", detail: "English only")
-                KeyboardRow(name: "Hovir Українська", detail: "Ukrainian only")
+                SlotKeyboardRow(name: "Hovir Primary", slot: "primary")
+                SlotKeyboardRow(name: "Hovir Secondary", slot: "secondary")
             } header: {
                 Text("Available Keyboards")
             } footer: {
-                Text("Add in Settings › General › Keyboard › Keyboards.")
+                // a monochrome globe (the emoji was coloured)
+                Text("Pick a language for each. Add keyboards in Settings › General › Keyboard; switch with \(Image(systemName: "globe")).")
             }
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Settings › Keyboard › Languages: which languages a keyboard set to Multilang switches between (a swipe of the space bar),
+/// from Ukrainian, English and the downloaded ones. At least one stays on; a language still to download links
+/// to Dictation's More Languages.
+private struct KeyboardLanguagesSection: View {
+    @ObservedObject private var store = SpeechModelStore.shared
+    @State private var chosen: Set<String> = Bridge.keyboardLanguages ?? Set(Bridge.typingLanguages)
+
+    private var available: [String] {
+        _ = store.status  // downloaded or deleted meanwhile: the list follows
+        return Bridge.offeredLanguages.map(\.code).filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        let on = available.filter(chosen.contains)
+        Section {
+            ForEach(available, id: \.self) { code in
+                Toggle(isOn: Binding(get: { chosen.contains(code) }, set: { set(code, $0) })) {
+                    HStack(spacing: 12) {
+                        Text(verbatim: Bridge.shortName(code))
+                            .font(.caption.weight(.bold))
+                            .monospaced()
+                            .frame(width: 34, height: 24)
+                            .background(Color.primary.opacity(0.08), in: .capsule)
+                        Text(verbatim: Bridge.languageName(code))
+                    }
+                }
+                // the last one left can't go: the keyboard needs a language
+                .disabled(on == [code])
+            }
+        } header: {
+            Text("Languages")
+        } footer: {
+            Text(available.count < Bridge.languages.filter { !$0.code.isEmpty }.count
+                 ? "Swipe the space bar to switch between them. More languages: Settings › Dictation › More Languages."
+                 : "Swipe the space bar to switch between them.")
+        }
+        .onAppear { store.refresh() }
+    }
+
+    private func set(_ code: String, _ on: Bool) {
+        // never chosen yet: start from all of them
+        if Bridge.keyboardLanguages == nil { chosen = Set(available) }
+        if on { chosen.insert(code) } else { chosen.remove(code) }
+        Bridge.keyboardLanguages = chosen
     }
 }
 
@@ -577,15 +740,22 @@ struct AcknowledgementsView: View {
 }
 
 /// One keyboard in Settings › Keyboard › Available Keyboards: its iOS name and what it does.
-private struct KeyboardRow: View {
+/// Hovir Primary / Secondary in Settings › Keyboard: its iOS name and the one language it types in, to pick
+/// (Ukrainian, English and the downloaded ones).
+private struct SlotKeyboardRow: View {
     let name: String
-    let detail: LocalizedStringKey
+    let slot: String
+    @State private var lang = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        Picker(selection: Binding(get: { lang }, set: { lang = $0; Bridge.setKeyboardLanguage($0, slot: slot) })) {
+            ForEach(Bridge.typingLanguagesAll, id: \.self) { Text(verbatim: Bridge.languageName($0)).tag($0) }
+            // or Multilang: the languages above, swiped on the space bar
+            Text("Multilang").tag(Bridge.multiSlot)
+        } label: {
             Text(verbatim: name)
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
         }
-        .padding(.vertical, 2)
+        .onAppear { lang = Bridge.keyboardLanguage(slot: slot) }
     }
 }
+

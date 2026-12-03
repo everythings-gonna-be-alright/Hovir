@@ -48,8 +48,20 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func start(langs: String) {
         let langs = Bridge.recognizerLangs(langs, translating: false)  // the keyboard never translates
         guard pageLoaded else { startWhenReady = langs; return }
+        let model = Self.model(for: langs)
+        guard model.isInstalled else {
+            state = .failed(String(format: "Download %@ in Settings › Dictation first.".localized,
+                                   model.languages.map(Bridge.languageName).joined(separator: ", ")))
+            return
+        }
         state = .loading
-        webView.evaluateJavaScript("engine.start(\(Self.js(langs)))")
+        webView.evaluateJavaScript("engine.start(\(Self.js(langs)), \(Self.js(model.fileName)))")
+    }
+
+    /// The speech model for a tinyasr language list ("uk,en", "es"): the one with all of them, else the first's.
+    static func model(for langs: String) -> SpeechModel {
+        let codes = langs.split(separator: ",").map(String.init)
+        return SpeechModel.model(forAll: codes) ?? SpeechModel.model(for: codes.first ?? "en")
     }
 
     #if DEBUG
@@ -99,6 +111,9 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             pageLoaded = true
             // a fresh page (first load, or reloaded after WebKit's process ended): usable again
             if case .failed = state { state = .loading }
+            // the model of the language dictated last, ready before the first press
+            let model = Self.model(for: Bridge.recognizerLangs(Bridge.keyboardDictationLang.isEmpty ? Bridge.langs : Bridge.keyboardDictationLang, translating: false))
+            if model.isInstalled { webView.evaluateJavaScript("engine.setModel(\(Self.js(model.fileName)))") }
             webView.evaluateJavaScript("engine.load()")
             if wakeWhenReady { wakeWhenReady = false; wake() }
             if let langs = startWhenReady { startWhenReady = nil; start(langs: langs) }
@@ -216,7 +231,8 @@ private final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
     private static func locate(_ name: String) -> URL? {
         let own = Bundle.main.bundleURL
         let app = own.deletingLastPathComponent().deletingLastPathComponent()  // .../Hovir.app
-        for dir in [own, app] {
+        // downloaded speech models (more languages) are in the App Group, where the app put them
+        for dir in [own, app, SpeechModel.directory] {
             let url = dir.appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: url.path) { return url }
         }

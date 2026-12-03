@@ -7,6 +7,7 @@ struct HovirApp: App {
     @StateObject private var history = HistoryStore.shared
 
     init() {
+        AppLanguage.apply()  // Russian phone: Ukrainian, before the first string is read
         #if DEBUG
         // HOVIR_TOUR: show the welcome tour again from its first page (as Settings › Welcome Tour does)
         if ProcessInfo.processInfo.environment["HOVIR_TOUR"] != nil {
@@ -82,7 +83,10 @@ struct HovirApp: App {
                     let uk = ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"] == "uk"
                     history.add(uk ? "Нагадай надіслати договір Маркові до пʼятниці й забронювати столик на чотирьох на сьому."
                                    : "Remind me to send the contract to Mark before Friday, and book a table for four at seven.",
-                                lang: uk ? "uk" : "en", duration: 6, date: today.addingTimeInterval(8 * 3600 + 20 * 60))
+                                lang: uk ? "uk" : "en", duration: 6,
+                                translation: uk ? "Remind me to send the contract to Mark before Friday and book a table for four at seven."
+                                                : "Нагадай надіслати договір Маркові до пʼятниці й забронювати столик на чотирьох на сьому.",
+                                date: today.addingTimeInterval(8 * 3600 + 20 * 60))
                     history.add("Купити хліб, молоко й квіти для мами.", lang: "uk", duration: 3,
                                 date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60), source: .app)
                     history.add("On my way, see you in ten minutes!", lang: "en", duration: 2,
@@ -160,11 +164,6 @@ struct RootView: View {
     #endif
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarded") private var onboarded = false
-    /// The user went to Settings from onboarding's last step (adding the keyboard): it counts as finished.
-    private static var setupFinishedInSettings: Bool {
-        UserDefaults.standard.bool(forKey: "onboardingOpenedSettings")
-            && UserDefaults.standard.integer(forKey: "onboardingStep") >= 4
-    }
     /// DEBUG: HOVIR_ONBOARD_STEP shows onboarding (simulator screenshots of its steps)
     private static var forceOnboarding: Bool {
         #if DEBUG
@@ -201,7 +200,9 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
-            Tab("Dictate", systemImage: "waveform", value: .dictate) { DictateView().tint(Color("AccentColor")) }
+            Tab("Dictate", systemImage: "waveform", value: .dictate) {
+                DictateView(openSettings: { tab = .settings }).tint(Color("AccentColor"))
+            }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
                 HistoryView().tint(Color("AccentColor"))
@@ -260,7 +261,7 @@ struct RootView: View {
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
             ListeningAccessory()
         }
-        .fullScreenCover(isPresented: Binding(get: { (!onboarded && !Self.setupFinishedInSettings) || Self.forceOnboarding },
+        .fullScreenCover(isPresented: Binding(get: { !onboarded || Self.forceOnboarding },
                                               set: { onboarded = !$0 })) {
             OnboardingView {
                 // closes without the slide-down (e.g. while the user is in Settings, or right on return)
@@ -268,8 +269,6 @@ struct RootView: View {
                 withTransaction(t) { onboarded = true }
             }
         }
-        // relaunched after adding the keyboard in Settings: onboarding is done, it never shows
-        .onAppear { if Self.setupFinishedInSettings { onboarded = true } }
         // an audio file being transcribed (shared from another app, or imported in History)
         .sheet(isPresented: Binding(get: { transcriber.phase != nil }, set: { if !$0 { transcriber.phase = nil } })) {
             TranscribeSheet()
@@ -294,6 +293,20 @@ struct RootView: View {
             }
         }
         #if DEBUG
+        // HOVIR_DOWNLOAD_MODEL=en-es-it-pt|fr-de: download that language group's speech model (simulator tests)
+        .task {
+            if let name = ProcessInfo.processInfo.environment["HOVIR_DOWNLOAD_MODEL"], let m = SpeechModel(rawValue: name) {
+                SpeechModelStore.shared.download(m)
+            }
+        }
+        // HOVIR_DOWNLOAD_VOICES=1: start the Ukrainian voice download (the download island, screenshots)
+        .task {
+            switch ProcessInfo.processInfo.environment["HOVIR_DOWNLOAD_VOICES"] {
+            case "fail": HolosVoice.shared.simulateFailure()
+            case .some: HolosVoice.shared.download()
+            case nil: break
+            }
+        }
         // HOVIR_LISTEN=https://…: open Listen on that page (simulator tests)
         .task {
             if let link = ProcessInfo.processInfo.environment["HOVIR_LISTEN"].flatMap(URL.init(string:)) { queue.add(.page(link)) }
@@ -400,6 +413,8 @@ private struct KeyboardPreviewField: View {
                 Image(systemName: "plus").font(.title3).foregroundStyle(.secondary).frame(width: 34, height: 34)
                 TextField("", text: $text, axis: .vertical)
                     .focused($focused)
+                    // HOVIR_KB_PREVIEW=lower: no automatic capital (to see the keyboard's lowercase keys)
+                    .textInputAutocapitalization(ProcessInfo.processInfo.environment["HOVIR_KB_PREVIEW"] == "lower" ? .never : .sentences)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.secondary.opacity(0.35)))
                 Image(systemName: "arrow.up")

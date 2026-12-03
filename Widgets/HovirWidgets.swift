@@ -5,6 +5,8 @@ import WidgetKit
 
 @main
 struct HovirWidgets: WidgetBundle {
+    init() { AppLanguage.apply() }  // Russian phone: Ukrainian
+
     var body: some Widget {
         StartHovirControl()
         SessionLiveActivity()

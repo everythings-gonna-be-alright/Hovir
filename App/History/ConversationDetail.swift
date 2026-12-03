@@ -31,8 +31,9 @@ struct ConversationRow: View {
     }
 }
 
-/// One conversation, as it looked on the Dictate screen: bubbles on each language's side. Swipe a bubble to
-/// reveal its trash button; Copy, Share and Delete for the whole conversation at the bottom.
+/// One conversation, in History's own style (the Dictate screen has the Liquid Glass bubbles): flat bubbles on
+/// the page, each speaker on their side. Swipe a phrase for its trash button; Copy, Share and Delete for the
+/// whole conversation in the toolbar.
 struct ConversationDetail: View {
     let session: UUID
     @EnvironmentObject private var history: HistoryStore
@@ -43,7 +44,7 @@ struct ConversationDetail: View {
     /// oldest first
     private var items: [Dictation] { history.items.filter { $0.session == session }.reversed() }
     private var phrases: [SavedPhrase] { items.flatMap { $0.phrases ?? [] } }
-    /// the left-hand language: Ukrainian when it is in the conversation, else whoever spoke first
+    /// the left-hand speaker's language: Ukrainian when it is in the conversation, else whoever spoke first
     private var leftLang: String? { phrases.contains { $0.lang == "uk" } ? "uk" : phrases.first?.lang }
 
     static func transcript(_ items: [Dictation]) -> String {
@@ -59,15 +60,21 @@ struct ConversationDetail: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
-                    .conversationRow()
+                    .listRowBackground(Color.page)
+                    .listRowSeparator(.hidden)
             }
             ForEach(phrases) { p in
-                PhraseBubble(phrase: p.phrase, trailingSide: p.lang != leftLang)
-                    .conversationRow()
+                HistoryPhraseRow(phrase: p.phrase, trailingSide: p.lang != leftLang)
+                    .listRowBackground(Color.page)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                     .phraseActions(p.phrase, remove: { withAnimation(.smooth) { history.removePhrase(p.id) } })
             }
         }
-        .conversationList()
+        // as the History list: plain, on the page colour, hairline separators
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.page.ignoresSafeArea())
         .animation(.smooth(duration: 0.25), value: phrases.map(\.id))
         .navigationTitle(HistoryView.dayTitle(Calendar.current.startOfDay(for: items.first?.date ?? Date())))
         .navigationBarTitleDisplayMode(.inline)
@@ -98,5 +105,57 @@ struct ConversationDetail: View {
             Text("This can't be undone.")
         }
         .sensoryFeedback(.success, trigger: copied)
+    }
+}
+
+/// A phrase of a saved conversation, flat (History's style, no glass) but on its speaker's side, like a chat:
+/// the left-hand language in a grey bubble on the left, the other speaker in a light blue one on the right.
+/// Inside: the direction (UA → EN) and a speaker for the translation, what was said, and its translation.
+private struct HistoryPhraseRow: View {
+    let phrase: Phrase
+    /// the other speaker: on the right
+    let trailingSide: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var translation: String? {
+        guard let t = phrase.translation, !t.isEmpty, phrase.target != nil else { return nil }
+        return t
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                DirectionTag(from: phrase.lang, to: translation != nil ? phrase.target : nil)
+                Spacer(minLength: 8)
+                if let t = translation, let to = phrase.target { SpeakButton(text: t, lang: to) }
+            }
+            Text(phrase.text)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+            if let t = translation, let to = phrase.target {
+                Text(t)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.locale, Locale(identifier: to))
+            }
+        }
+        .textSelection(.enabled)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        // on black the tints need more strength to tell the two sides apart
+        .background(bubble.fill(trailingSide ? Color.brand.opacity(scheme == .dark ? 0.3 : 0.13)
+                                             : Color.primary.opacity(scheme == .dark ? 0.1 : 0.06)))
+        // the other side's width left free, so which side a phrase is on shows at a glance
+        .padding(trailingSide ? .leading : .trailing, 44)
+        .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)
+    }
+
+    private var bubble: UnevenRoundedRectangle {
+        // the corner on the speaker's side is tighter, like a chat bubble
+        let big: CGFloat = 18, small: CGFloat = 5
+        return UnevenRoundedRectangle(topLeadingRadius: big, bottomLeadingRadius: trailingSide ? big : small,
+                                      bottomTrailingRadius: trailingSide ? small : big, topTrailingRadius: big,
+                                      style: .continuous)
     }
 }

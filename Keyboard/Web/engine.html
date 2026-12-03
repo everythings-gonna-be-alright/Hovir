@@ -59,7 +59,7 @@ onmessage = ev => {
     } else if (m.type === "start") {
       finish();
       const l = cstr(m.langs), s0 = cstr(m.langs.split(",")[0]);
-      S = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 0);  // 0: beam 4 (the library's default)
+      S = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 0, 0);  // beam 4 (the default); not low-CPU
       LANGS = m.langs; heard = false; kept = []; keptLen = 0;
       free(l); free(s0);
     } else if (m.type === "audio") {
@@ -77,6 +77,7 @@ onmessage = ev => {
 const native = msg => { try { webkit.messageHandlers.hovir.postMessage(msg); } catch (_) {} };
 const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); });
 let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;  // audio: the kept AudioContext + worklet
+let modelFile = "en-ru-uk.tzf";  // the speech model in the worker (another language group: another file)
 
 // raw mic at the device rate, resampled to 16 kHz in a worklet, 40 ms pieces (from tinyasr/web/index.html)
 const PROC = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
@@ -101,12 +102,19 @@ function onWorker(ev) {
 
 const engine = {
   // model into WebKit's memory, once: ~1-2 s, done when the keyboard appears so the first tap is instant
+  // the language group's model: a different one drops the worker (its memory goes) and the next load reads it
+  setModel(file) {
+    if (!file || file === modelFile) return;
+    modelFile = file;
+    if (worker) { worker.terminate(); worker = null; }
+    loading = null;
+  },
   load() {
     if (loading) return loading;
     loading = (async () => {
       const relaxed = await get("tinyasr-relaxed.wasm").catch(() => null);
       const wasm = relaxed && WebAssembly.validate(relaxed) ? relaxed : await get("tinyasr.wasm");
-      const [model, vad] = await Promise.all([get("en-ru-uk.tzf"), get("silero_vad.onnx")]);
+      const [model, vad] = await Promise.all([get(modelFile), get("silero_vad.onnx")]);
       worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("worker-src").textContent])));
       worker.onmessage = onWorker;
       worker.postMessage({ type: "init", wasm, model, vad }, [wasm, model, vad]);
@@ -167,9 +175,10 @@ const engine = {
     engine.ensureAudio().then(() => { if (audio.ctx.state !== "running") audio.ctx.resume(); }).catch(() => {});
     engine.openMic().then(stream => { if (!mic && opening) { opening = null; engine.hold(stream); } }).catch(() => {});
   },
-  async start(langs) {
+  async start(langs, file) {
     try {
       const t0 = performance.now();
+      engine.setModel(file);
       await engine.load();
       if (mic) return;
       const tLoad = performance.now();

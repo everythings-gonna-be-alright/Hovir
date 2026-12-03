@@ -22,13 +22,35 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
     @AppStorage("naturalVoiceName") var voice = "M5"
 
-    static let voices: [(id: String, name: String)] = (1...5).map { ("F\($0)", String(format: "Female %d".localized, $0)) } + (1...5).map { ("M\($0)", String(format: "Male %d".localized, $0)) }
+    /// the model's own ten speakers (downloaded with it)
+    static let builtInVoices: [(id: String, name: String)] = (1...5).map { ("F\($0)", String(format: "Female %d".localized, $0)) } + (1...5).map { ("M\($0)", String(format: "Male %d".localized, $0)) }
+    /// every voice to pick: the model's ten, then the ones the user added (CustomVoices)
+    static var voices: [(id: String, name: String)] {
+        builtInVoices + CustomVoices.stored().map { ($0.id, $0.name) }
+    }
     /// Supertone/supertonic-3 at the commit tested; files can't change under the app.
     private static let revision = "3cadd1ee6394adea1bd021217a0e650ede09a323"
-    private static let modelFiles: [(path: String, mb: Double)] = [
-        ("onnx/tts.json", 0.01), ("onnx/unicode_indexer.json", 0.3), ("onnx/duration_predictor.onnx", 3.7),
-        ("onnx/text_encoder.onnx", 36.4), ("onnx/vector_estimator.onnx", 256.5), ("onnx/vocoder.onnx", 101.4),
-    ] + voices.map { ("voice_styles/\($0.id).json", 0.05) }
+    /// Each file with its SHA-256 at that revision (checked after download: DownloadIntegrity).
+    private static let modelFiles: [(path: String, mb: Double, sha256: String)] = [
+        ("onnx/tts.json", 0.01, "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"),
+        ("onnx/unicode_indexer.json", 0.3, "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"),
+        ("onnx/duration_predictor.onnx", 3.7, "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),
+        ("onnx/text_encoder.onnx", 36.4, "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"),
+        ("onnx/vector_estimator.onnx", 256.5, "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c"),
+        ("onnx/vocoder.onnx", 101.4, "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba"),
+    ] + builtInVoices.map { ("voice_styles/\($0.id).json", 0.05, styleHashes[$0.id]!) }
+    private static let styleHashes: [String: String] = [
+        "F1": "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2",
+        "F2": "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6",
+        "F3": "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab",
+        "F4": "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b",
+        "F5": "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d",
+        "M1": "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b",
+        "M2": "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50",
+        "M3": "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b",
+        "M4": "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303",
+        "M5": "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"
+    ]
     static let downloadMB = Int(modelFiles.reduce(0) { $0 + $1.mb }.rounded())
 
     nonisolated static var dir: URL {
@@ -111,7 +133,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                     if !FileManager.default.fileExists(atPath: dest.path) {
                         let url = URL(string: "https://huggingface.co/Supertone/supertonic-3/resolve/\(Self.revision)/\(file.path)")!
                         let base = done
-                        try await Self.fetch(url, to: dest) { fraction in
+                        try await Self.fetch(url, to: dest, sha256: file.sha256) { fraction in
                             self.status = .downloading((base + fraction * file.mb) / total)
                         }
                     }
@@ -134,9 +156,11 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
 
     /// One file with progress; written atomically so a cut-off download never looks installed.
-    static func fetch(_ url: URL, to dest: URL, progress: @escaping @MainActor (Double) -> Void) async throws {
+    /// Downloads a file to dest, only if its SHA-256 is the expected one (else nothing is kept, and it throws).
+    static func fetch(_ url: URL, to dest: URL, sha256: String, progress: @escaping @MainActor (Double) -> Void) async throws {
+        try NetworkPolicy.check(url, for: .modelDownload)
         let (tmp, response): (URL, URLResponse) = try await withCheckedThrowingContinuation { cont in
-            let task = URLSession.shared.downloadTask(with: url) { tmp, response, error in
+            let task = NetworkPolicy.session(for: .modelDownload).downloadTask(with: url) { tmp, response, error in
                 if let error { return cont.resume(throwing: error) }
                 // the temp file is deleted when this handler returns: move it first
                 let keep = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -153,8 +177,10 @@ final class NaturalVoice: NSObject, ObservableObject {
             task.resume()
         }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            try? FileManager.default.removeItem(at: tmp)
             throw URLError(.badServerResponse)
         }
+        try await DownloadIntegrity.verify(tmp, sha256: sha256, name: url.lastPathComponent)
         try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = try? FileManager.default.removeItem(at: dest)
         try FileManager.default.moveItem(at: tmp, to: dest)
@@ -169,6 +195,8 @@ final class NaturalVoice: NSObject, ObservableObject {
         if HolosVoice.shared.status != .installed { StressDictionary.delete() }
         queue.async { self.stressor = nil }
         status = .notInstalled
+        CustomVoices.shared.reload()  // the added voices lived in its folder
+        if !Self.builtInVoices.contains(where: { $0.id == voice }) { voice = "M5" }
     }
 
     // MARK: speaking

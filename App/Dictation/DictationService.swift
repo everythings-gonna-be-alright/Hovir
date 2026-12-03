@@ -80,6 +80,9 @@ final class DictationService: ObservableObject {
         darwin.observe(.end) { [weak self] in self?.endSession("Stop in the Live Activity / Control Center") }
         audio.onSamples = { [weak self] pcm in
             guard let self else { return }
+            #if DEBUG
+            if self.playingTestFile { return }  // HOVIR_TEST_WAV is the mic: the real one is ignored meanwhile
+            #endif
             self.queue.async { self.feed(pcm) }
             self.meter(pcm)
         }
@@ -326,10 +329,137 @@ final class DictationService: ObservableObject {
         let langs = keyboardLang.isEmpty ? self.langs : keyboardLang, keyboardUtterance = fromKeyboard
         queue.async {
             self.fromKeyboardOnQueue = keyboardUtterance
-            self.recognizer?.begin(langs: Bridge.recognizerLangs(langs, translating: !self.fromKeyboardOnQueue))
+            let codes = Bridge.recognizerLangs(langs, translating: !self.fromKeyboardOnQueue)
+            do {
+                try self.loadRecognizer(for: codes)
+            } catch {
+                DispatchQueue.main.async { self.fail(error.localizedDescription); self.stopListening() }
+                return
+            }
+            self.recognizer?.begin(langs: codes)
+            // a pair across two speech models (Ukrainian ⇄ Portuguese): tinylid tells which side speaks, per phrase
+            let pair = keyboardUtterance ? "" : Bridge.translatePair
+            self.lidPair = LanguageDetection.isCrossModel(pair) ? pair : nil
+            self.sideLang = Bridge.pairLangs(pair).first(where: { self.recognizer?.model.languages.contains($0) == true }) ?? ""
+            if self.lidPair != nil { self.recognizer?.begin(langs: self.sideLang) }
+            self.silentFor = 0
+            #if DEBUG
+            NSLog("Hovir LID: recording, pair %@, side %@", self.lidPair ?? "-", self.sideLang)
+            #endif
+            self.resetPhrase()
             self.recording = true
         }
+        if !keyboard, LanguageDetection.isCrossModel(Bridge.translatePair) { MainActor.assumeIsolated { LanguageID.shared.prepare() } }
         publish()
+    }
+
+    // MARK: which side speaks (pairs across two speech models)
+
+    /// queue only: the pair, the phrase's audio so far, the next checkpoint, whether a check is out, whether the
+    /// phrase's side is settled, and a token so a late answer about an earlier phrase is ignored
+    private var lidPair: String?
+    private var phraseAudio: [Float] = []
+    private var lidNext = 0
+    private var lidBusy = false
+    private var lidSettled = false
+    private var phraseToken = 0
+    /// silence so far after speech (seconds), and whether the phrase has had any speech yet
+    private var silentFor = 0.0
+    private var phraseSpoke = false
+    /// the language the current side's session hears
+    private var sideLang = ""
+    /// the other side's recognizer, kept loaded once used (switching back and forth is then instant)
+    private var spare: [SpeechModel: Recognizer] = [:]
+
+    /// queue: a new phrase (start, or the last one ended): detection starts over
+    /// queue: the speaker paused (0.7 s of quiet after speech): the phrase is finished in its model (its last
+    /// words committed) and the next one starts in a fresh session, so a reply in the other language is
+    /// detected on its own. Loudness-based: tinyasr's end-of-turn can come seconds later, inside the next phrase.
+    private func pauseCheck(_ pcm: [Float]) -> [Recognizer.Event] {
+        guard let r = recognizer, !pcm.isEmpty else { return [] }
+        let rms = (pcm.reduce(Float(0)) { $0 + $1 * $1 } / Float(pcm.count)).squareRoot()
+        let seconds = Double(pcm.count) / 16_000
+        if rms < 0.008 {
+            silentFor += seconds
+            return []
+        }
+        defer { silentFor = 0; phraseSpoke = true }
+        guard phraseSpoke, silentFor >= 0.7 else { return [] }
+        // speech again after a pause: close the last phrase, a new one starts with this chunk
+        #if DEBUG
+        NSLog("Hovir LID: pause of %.1fs, new phrase", silentFor)
+        #endif
+        var events = r.finish()
+        r.begin(langs: sideLang)
+        resetPhrase()
+        return events
+    }
+
+    private func resetPhrase() {
+        #if DEBUG
+        if !phraseAudio.isEmpty { NSLog("Hovir LID: phrase ended after %.1fs", Double(phraseAudio.count) / 16_000) }
+        #endif
+        phraseAudio = []
+        phraseSpoke = false
+        lidNext = 0
+        lidSettled = false
+        phraseToken &+= 1
+    }
+
+    /// queue: after each chunk. At the next checkpoint (1, 2, 5, 10 s of the phrase) tinylid hears the phrase so
+    /// far; a sure enough answer for the side whose model isn't loaded switches to it (switchSide).
+    private func checkLanguage() {
+        guard let pair = lidPair, !lidSettled, !lidBusy, lidNext < LanguageDetection.checkpoints.count else { return }
+        let checkpoint = LanguageDetection.checkpoints[lidNext]
+        guard Double(phraseAudio.count) / 16_000 >= checkpoint.seconds else { return }
+        lidBusy = true
+        lidNext += 1
+        let clip = phraseAudio, token = phraseToken
+        Task { @MainActor in
+            let probs = await LanguageID.shared.predict(clip)
+            #if DEBUG
+            let top = (probs ?? [:]).sorted { $0.value > $1.value }.prefix(4).map { "\($0.key) \(Int($0.value * 100))%" }
+            let v = probs.flatMap { LanguageDetection.verdict(probs: $0, pair: pair) }
+            NSLog("Hovir LID @%.1fs: %@ -> %@ (need %.0f%%)", Double(clip.count) / 16_000, top.joined(separator: ", "),
+                  v.map { "\($0.side) \(Int($0.share * 100))%" } ?? "unsure", checkpoint.minShare * 100)
+            #endif
+            self.queue.async {
+                self.lidBusy = false
+                guard token == self.phraseToken, self.recording, let probs,
+                      let v = LanguageDetection.verdict(probs: probs, pair: pair), v.share >= checkpoint.minShare else { return }
+                self.switchSide(to: v.side)
+            }
+        }
+    }
+
+    /// queue: the phrase is in this language. Already its model: settled. Else that side's recognizer hears the
+    /// phrase again from its start (the words so far were the other model's guesses; its partial replaces them).
+    private func switchSide(to lang: String) {
+        lidSettled = true
+        let model = SpeechModel.model(for: lang)
+        guard let current = recognizer, current.model != model else { return }
+        let next: Recognizer
+        do {
+            next = try spare[model] ?? Recognizer(model: model)
+        } catch {
+            NSLog("Hovir: no model for %@: %@", lang, error.localizedDescription)
+            return
+        }
+        current.end()
+        spare[current.model] = current
+        spare[model] = nil
+        recognizer = next
+        next.begin(langs: lang)
+        sideLang = lang
+        var events: [Recognizer.Event] = []
+        for i in stride(from: 0, to: phraseAudio.count, by: 1600) {
+            events += next.push(Array(phraseAudio[i..<min(i + 1600, phraseAudio.count)]))
+        }
+        DispatchQueue.main.async {
+            self.language = lang
+            self.apply(events)
+            self.publish()
+        }
     }
 
     func stopListening() {
@@ -390,6 +520,8 @@ final class DictationService: ObservableObject {
 
     #if DEBUG
     private var testingFile = false
+    /// a test file plays in as the mic (the simulator's own mic would mix its silence in)
+    private var playingTestFile = false
     /// Test hook: plays a 16 kHz float WAV through the same push/finish path as the mic
     /// (simulator mics are unreliable). Run with env HOVIR_TEST_WAV=/path/to.wav.
     func runFileTest(_ path: String) {
@@ -400,11 +532,15 @@ final class DictationService: ObservableObject {
         testingFile = true
         startListening()
         testingFile = false
-        for i in stride(from: 0, to: pcm.count, by: 1600) {
-            let chunk = Array(pcm[i..<min(i + 1600, pcm.count)])
-            queue.async { self.feed(chunk) }
+        // at the speed of speech (0.1 s chunks every 0.1 s), as a mic would: language checks then land mid-phrase
+        let chunks = stride(from: 0, to: pcm.count, by: 1600).map { Array(pcm[$0..<min($0 + 1600, pcm.count)]) }
+        playingTestFile = true
+        for (n, chunk) in chunks.enumerated() {
+            queue.asyncAfter(deadline: .now() + Double(n) * 0.1) { self.feed(chunk) }
         }
-        queue.async { DispatchQueue.main.async { self.stopListening() } }
+        queue.asyncAfter(deadline: .now() + Double(chunks.count) * 0.1 + 0.3) {
+            DispatchQueue.main.async { self.playingTestFile = false; self.stopListening() }
+        }
     }
     #endif
 
@@ -428,8 +564,10 @@ final class DictationService: ObservableObject {
         }
         fileBusy = true
         defer { fileBusy = false }
-        // always automatic: a voice message can be in either language, whatever the mic is set to
-        let langs = Bridge.autoLangs
+        // automatic (Ukrainian or English: a voice message can be in either, whatever the mic is set to), unless a
+        // downloaded language is chosen: then that one
+        let chosen = Bridge.langs
+        let langs = ["", "uk", "en"].contains(chosen) ? Bridge.autoLangs : chosen
         let media = try await MediaReader.open(url)
         return try await withCheckedThrowingContinuation { cont in
             queue.async {
@@ -444,9 +582,17 @@ final class DictationService: ObservableObject {
         }
     }
 
+    /// On `queue`: the recognizer with the speech model these languages need ("uk,en", "es"), swapped in when the
+    /// one loaded is another language group's.
+    private func loadRecognizer(for codes: String) throws {
+        let list = codes.split(separator: ",").map(String.init)
+        let needed = SpeechModel.model(forAll: list) ?? SpeechModel.model(for: list.first ?? "en")
+        if recognizer?.model != needed { recognizer = try Recognizer(model: needed) }
+    }
+
     /// On `queue`.
     private func transcribeOnQueue(_ media: MediaReader, langs: String, progress: @escaping (Double) -> Void) throws -> FileTranscript {
-        if recognizer == nil { recognizer = try Recognizer() }
+        try loadRecognizer(for: langs)
         guard let r = recognizer else { throw Recognizer.Failure(message: "speech model unavailable") }
         var text = ""
         func take(_ events: [Recognizer.Event]) {
@@ -463,11 +609,12 @@ final class DictationService: ObservableObject {
         }
         take(r.finish())
         progress(1)
-        // by its letters: mostly Cyrillic is Ukrainian, else English (the recognizer's current language is just
-        // the last pass it ran, with both languages on)
+        // one language asked for (a downloaded one): that one. Else by its letters: mostly Cyrillic is Ukrainian,
+        // else English (the recognizer's current language is just the last pass it ran, with both languages on)
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }.count
-        let lang = letters.isEmpty ? "" : cyrillic * 2 >= letters.count ? "uk" : "en"
+        let lang = letters.isEmpty ? "" : !langs.contains(",") && !langs.isEmpty ? langs
+            : cyrillic * 2 >= letters.count ? "uk" : "en"
         return FileTranscript(text: text, lang: lang, duration: media.duration)
     }
 
@@ -475,8 +622,15 @@ final class DictationService: ObservableObject {
 
     /// On `queue`. Audio outside an utterance is dropped.
     private func feed(_ pcm: [Float]) {
-        guard recording, let r = recognizer else { return }
-        let events = r.push(pcm)
+        guard recording else { return }
+        var closed: [Recognizer.Event] = []
+        if lidPair != nil {
+            closed = pauseCheck(pcm)
+            phraseAudio += pcm
+        }
+        guard let r = recognizer else { return }
+        let events = closed + r.push(pcm)
+        if lidPair != nil { checkLanguage() }
         guard !events.isEmpty else { return }
         let lang = r.currentLanguage
         DispatchQueue.main.async {

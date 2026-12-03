@@ -51,9 +51,10 @@ enum Bridge {
 
     static var langs: String {
         get {
-            // never chosen: the iPhone's language when Hovir has it, else English (not Auto)
-            guard let v = try? String(contentsOf: langsURL, encoding: .utf8) else { return defaultLang }
-            return languages.contains { $0.code == v } ? v : defaultLang  // a removed choice (ru) too
+            // never chosen: Automatic (Ukrainian and English, told apart as you speak)
+            guard let v = try? String(contentsOf: langsURL, encoding: .utf8) else { return "" }
+            // a removed choice (ru), or a language whose downloaded model was deleted since: Automatic
+            return offeredLanguages.contains { $0.code == v } ? v : ""
         }
         set { try? newValue.write(to: langsURL, atomically: true, encoding: .utf8) }
     }
@@ -67,11 +68,77 @@ enum Bridge {
         return "en"
     }
 
-    /// Offered choices: code, short label (keyboard), full name (app). The model also knows Russian;
-    /// it is deliberately not offered.
+    /// Every choice: code, short label (keyboard), name in its own language (app). Ukrainian and English come
+    /// with the app; the others with their downloaded model (SpeechModel). en-ru-uk also knows Russian; it is
+    /// deliberately not offered.
     static let languages: [(code: String, short: String, name: String)] = [
         ("", "Auto", "Automatic"), ("uk", "UA", "Українська"), ("en", "EN", "English"),
+        ("es", "ES", "Español"), ("it", "IT", "Italiano"), ("pt", "PT", "Português"),
+        ("fr", "FR", "Français"), ("de", "DE", "Deutsch"),
     ]
+
+    /// The choices this iPhone can dictate in now: Auto, Ukrainian, English, and the downloaded languages.
+    static var offeredLanguages: [(code: String, short: String, name: String)] {
+        languages.filter { $0.code.isEmpty || SpeechModel.model(for: $0.code).isInstalled }
+    }
+
+    /// The full keyboard's typing languages, in the order a swipe of the space bar goes through them: Ukrainian,
+    /// English, then the downloaded ones (their speech model is here, so they can be dictated too)
+    /// Every language the keyboard can type here (Ukrainian, English, the downloaded ones), whatever Multilang has.
+    static var typingLanguagesAll: [String] { offeredLanguages.map(\.code).filter { !$0.isEmpty } }
+
+    /// (a keyboard set to Multilang; one set to a language keeps it). Only those chosen in
+    /// Settings › Keyboard › Languages; never none.
+    static var typingLanguages: [String] {
+        let all = offeredLanguages.map(\.code).filter { !$0.isEmpty }
+        guard let chosen = keyboardLanguages else { return all }
+        let some = all.filter(chosen.contains)
+        return some.isEmpty ? all : some
+    }
+
+    /// The language of Hovir Primary / Hovir Secondary ("primary" / "secondary"), chosen in Settings › Keyboard,
+    /// or Multilang (multiSlot). A language whose model was deleted since: its default.
+    static func keyboardLanguage(slot: String) -> String {
+        // Primary: Multilang (what the removed Hovir Multilang keyboard was); Secondary: Ukrainian
+        let fallback = slot == "secondary" ? "uk" : multiSlot
+        guard let v = try? String(contentsOf: dir.appendingPathComponent("keyboard-\(slot).txt"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) else { return fallback }
+        // "multi": that keyboard works as Multilang (the languages chosen above, swiped on the space bar)
+        if v == multiSlot { return v }
+        return offeredLanguages.contains { $0.code == v && !v.isEmpty } ? v : fallback
+    }
+
+    /// a Primary / Secondary keyboard set to work as Multilang
+    static let multiSlot = "multi"
+
+    static func setKeyboardLanguage(_ lang: String, slot: String) {
+        try? lang.write(to: dir.appendingPathComponent("keyboard-\(slot).txt"), atomically: true, encoding: .utf8)
+    }
+
+    private static var keyboardLanguagesURL: URL { dir.appendingPathComponent("keyboard-langs.txt") }
+
+    /// The languages chosen for the multilingual keyboard ("uk,en,es"); nil: never chosen, all of them (a language
+    /// downloaded later is then in it too).
+    static var keyboardLanguages: Set<String>? {
+        get {
+            guard let v = try? String(contentsOf: keyboardLanguagesURL, encoding: .utf8) else { return nil }
+            return Set(v.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+        }
+        set {
+            guard let newValue else { try? FileManager.default.removeItem(at: keyboardLanguagesURL); return }
+            try? newValue.sorted().joined(separator: ",").write(to: keyboardLanguagesURL, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// The system dictionary (UITextChecker) for a typing language.
+    static func dictionary(for lang: String) -> String {
+        ["uk": "uk_UA", "en": "en_US", "es": "es_ES", "it": "it_IT", "pt": "pt_PT", "fr": "fr_FR", "de": "de_DE"][lang] ?? "en_US"
+    }
+
+    /// "Español" for "es" (a language's name in itself)
+    static func languageName(_ code: String) -> String {
+        languages.first { $0.code == code }?.name ?? code
+    }
     /// What "Auto" decodes with: never the model's full list, which includes Russian.
     static let autoLangs = "uk,en"
 
@@ -167,22 +234,43 @@ extension Bridge {
         set { try? newValue.write(to: translateURL, atomically: true, encoding: .utf8) }
     }
 
-    /// Offered pairs. A new pair needs a recognition model for both of its languages; today's model
-    /// covers Ukrainian and English.
-    static let translatePairs: [(id: String, label: String, name: String)] = [
+    /// Every pair. Both languages in one speech model: Ukrainian ⇄ English (inside the app), English ⇄ Spanish /
+    /// Italian / Portuguese, French ⇄ German. In two models (Ukrainian ⇄ Portuguese, English ⇄ French…): tinylid
+    /// tells which side is speaking and that side's model hears the phrase (LanguageDetection).
+    static let allTranslatePairs: [(id: String, label: String, name: String)] = [
         ("uk-en", "UA ⇄ EN", "Українська ⇄ English"),
+        ("uk-es", "UA ⇄ ES", "Українська ⇄ Español"),
+        ("uk-it", "UA ⇄ IT", "Українська ⇄ Italiano"),
+        ("uk-pt", "UA ⇄ PT", "Українська ⇄ Português"),
+        ("uk-fr", "UA ⇄ FR", "Українська ⇄ Français"),
+        ("uk-de", "UA ⇄ DE", "Українська ⇄ Deutsch"),
+        ("en-es", "EN ⇄ ES", "English ⇄ Español"),
+        ("en-it", "EN ⇄ IT", "English ⇄ Italiano"),
+        ("en-pt", "EN ⇄ PT", "English ⇄ Português"),
+        ("en-fr", "EN ⇄ FR", "English ⇄ Français"),
+        ("en-de", "EN ⇄ DE", "English ⇄ Deutsch"),
+        ("fr-de", "FR ⇄ DE", "Français ⇄ Deutsch"),
     ]
+
+    /// The pairs this iPhone can translate now: the speech model (or each side's model) is here.
+    static var translatePairs: [(id: String, label: String, name: String)] {
+        allTranslatePairs.filter { p in
+            let l = pairLangs(p.id)
+            if let shared = SpeechModel.model(forAll: l) { return shared.isInstalled }
+            return l.allSatisfy { SpeechModel.model(for: $0).isInstalled }
+        }
+    }
 
     static func pairLangs(_ pair: String) -> [String] { pair.split(separator: "-").map(String.init) }
 
-    /// From/to for one phrase. Ukrainian vs English is decided by the script (exact for this pair),
-    /// other pairs by the recognizer's detected language.
+    /// From/to for one phrase. A pair with Ukrainian: by the script (Cyrillic is Ukrainian; exact). Other pairs:
+    /// by the recognizer's language (one model per side, or the shared model's own guess).
     static func direction(text: String, detected: String, pair: String) -> (from: String, to: String)? {
         let langs = pairLangs(pair)
         guard langs.count == 2 else { return nil }
         let cyrillic = text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
         let from: String
-        if Set(langs) == ["uk", "en"] { from = cyrillic ? "uk" : "en" }
+        if langs.contains("uk") { from = cyrillic ? "uk" : langs.first { $0 != "uk" }! }
         else { from = langs.contains(detected) ? detected : langs[0] }
         return (from, from == langs[0] ? langs[1] : langs[0])
     }
@@ -223,7 +311,6 @@ extension Bridge {
 }
 
 extension Bridge {
-    private static var micSoundOffURL: URL { dir.appendingPathComponent("mic-sound-off") }
     private static var hapticsOnURL: URL { dir.appendingPathComponent("haptics-on") }
 
     private static var keyboardHistoryOffURL: URL { dir.appendingPathComponent("keyboard-history-off") }
@@ -266,15 +353,6 @@ extension Bridge {
     static var keyboardDictationLang: String {
         get { ((try? String(contentsOf: keyboardDictationLangURL, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         set { try? newValue.write(to: keyboardDictationLangURL, atomically: true, encoding: .utf8) }
-    }
-
-    /// The keyboard's begin/end dictation tones on the mic key (on unless turned off in the app's Settings).
-    static var keyboardMicSound: Bool {
-        get { !FileManager.default.fileExists(atPath: micSoundOffURL.path) }
-        set {
-            if newValue { try? FileManager.default.removeItem(at: micSoundOffURL) }
-            else { FileManager.default.createFile(atPath: micSoundOffURL.path, contents: Data()) }
-        }
     }
 }
 

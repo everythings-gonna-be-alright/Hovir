@@ -17,16 +17,22 @@ final class Translator {
         guard !text.isEmpty, from != to else { return text }
         guard #available(iOS 26, *) else { throw Failure.unavailable }
         let key = "\(from)>\(to)"
+        // kept only once it has translated: a session made before the packs were installed stays broken
+        // (until the app restarts), so a failed one is never reused
         let session = (sessions[key] as? TranslationSession) ?? TranslationSession(
             installedSource: Locale.Language(identifier: from), target: Locale.Language(identifier: to))
-        sessions[key] = session
         do {
-            return try await session.translate(text).targetText
+            let out = try await session.translate(text).targetText
+            sessions[key] = session
+            return out
         } catch {
-            sessions[key] = nil  // a session made before the packs were installed stays broken
+            sessions[key] = nil
             throw error
         }
     }
+
+    /// Language packs were just installed: sessions made before can't see them, start fresh ones.
+    func reset() { sessions = [:] }
 
     enum Failure: LocalizedError {
         case unavailable

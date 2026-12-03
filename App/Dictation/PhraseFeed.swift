@@ -63,7 +63,7 @@ final class PhraseFeed: ObservableObject {
         let words = words.trimmingCharacters(in: .whitespaces)
         guard !words.isEmpty else { return }
         partial = ""
-        let script = Self.lang(of: words)
+        let script = Self.lang(of: words, detected: detected)
         if let i = openIndex, script == nil || script == phrases[i].lang {
             phrases[i].raw = Self.join([phrases[i].raw, words])
             phrases[i].text = phrases[i].raw
@@ -253,7 +253,9 @@ final class PhraseFeed: ObservableObject {
     }
 
     /// "uk" for Cyrillic, "en" for Latin letters, nil for no letters (punctuation, digits).
-    static func lang(of text: String) -> String? {
+    /// A phrase's language by its letters: Cyrillic is Ukrainian; Latin is the pair's Latin-script side (Portuguese
+    /// in Ukrainian ⇄ Portuguese), or with two Latin languages the recognizer's (`detected`); nil with no letters.
+    static func lang(of text: String, detected: String = "", pair: String = Bridge.translatePair) -> String? {
         var latin = false
         for s in text.unicodeScalars {
             if (0x0400...0x04FF).contains(s.value) { return "uk" }
@@ -261,7 +263,10 @@ final class PhraseFeed: ObservableObject {
                 latin = true
             }
         }
-        return latin ? "en" : nil
+        guard latin else { return nil }
+        let sides = Bridge.pairLangs(pair).filter { $0 != "uk" }
+        if sides.count == 1 { return sides[0] }
+        return sides.contains(detected) ? detected : sides.first ?? "en"
     }
 
     private static func join(_ parts: [String]) -> String {

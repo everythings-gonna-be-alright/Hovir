@@ -1,26 +1,44 @@
 import SwiftUI
 import Translation
 
-/// Installs the language packs the first time a pair is chosen (so the keyboard can translate offline too),
-/// and has the phrase feed translate again when the pair changes. The translating itself is PhraseFeed's.
+/// Installs the language packs when a pair is chosen (so the keyboard can translate offline too), again whenever
+/// they may have gone (back in the app; a translation failed: packs removed in iOS Settings meanwhile), and has
+/// the phrase feed translate again when the pair changes. The translating itself is PhraseFeed's.
 struct LiveTranslation: ViewModifier {
     @EnvironmentObject private var service: DictationService
+    @ObservedObject private var feed = PhraseFeed.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var download: TranslationSession.Configuration?
     @State private var step = 0
+    /// when the packs were last asked for: a failure asks again only after a minute (declining the sheet
+    /// mustn't bring it straight back)
+    @State private var asked = Date.distantPast
+    /// the user closed Apple's prompt without downloading: not asked again on coming back to the app, only
+    /// when the pair changes or a translation fails
+    @State private var declined = false
 
     func body(content: Content) -> some View {
         content
             .onChange(of: service.translatePair, initial: true) { old, new in
                 // turning translation on (or to another pair) starts a new conversation in History
                 if old != new && !new.isEmpty { PhraseFeed.shared.newSession() }
+                declined = false
                 prepare(0)
                 PhraseFeed.shared.retranslate()
             }
-            // the system sheet that downloads Ukrainian/English packs (once); then translation is offline
-            // one pack download per direction: uk->en first, then en->uk
+            // packs removed in iOS Settings since: asked for again, only if one is really missing and the user
+            // hasn't just declined (Apple's prompt takes the app's presentation: the player couldn't open)
+            .onChange(of: scenePhase) { if scenePhase == .active && !declined { prepare(0) } }
+            .onChange(of: feed.translationError) {
+                if feed.translationError != nil, Date().timeIntervalSince(asked) > 60 { declined = false; prepare(0) }
+            }
+            // the system sheet that downloads the pair's packs (once); then translation is offline
+            // one pack download per direction: the first side's first, then the other's
             .translationTask(download) { session in
-                try? await session.prepareTranslation()
-                if step == 0 { prepare(1) } else { PhraseFeed.shared.retranslate() }
+                do { try await session.prepareTranslation() } catch { declined = true }
+                // sessions made while the packs were missing would keep failing until a relaunch
+                Translator.shared.reset()
+                if step == 0 && !declined { prepare(1) } else { PhraseFeed.shared.retranslate() }
             }
     }
 
@@ -31,9 +49,22 @@ struct LiveTranslation: ViewModifier {
         #endif
         let langs = Bridge.pairLangs(service.translatePair)
         guard langs.count == 2 else { return }
-        self.step = step
+        if step == 0 { asked = Date() }
         let (a, b) = step == 0 ? (langs[0], langs[1]) : (langs[1], langs[0])
-        download = .init(source: Locale.Language(identifier: a), target: Locale.Language(identifier: b))
+        let source = Locale.Language(identifier: a), target = Locale.Language(identifier: b)
+        Task {
+            // Apple's prompt only for a pack that's missing and can be downloaded: installed (nothing to do) or
+            // unsupported (the prompt would only say so) never shows anything
+            let status = await LanguageAvailability().status(from: source, to: target)
+            guard status == .supported else {
+                if step == 0 { prepare(1) }
+                return
+            }
+            self.step = step
+            // the same pair again: the task runs again only when its configuration is invalidated
+            if download?.source == source, download?.target == target { download?.invalidate() }
+            else { download = .init(source: source, target: target) }
+        }
     }
 }
 
@@ -207,25 +238,27 @@ struct SpeakButton: View {
     }
 }
 
-/// The translation under the transcript (and in history): brand-tinted card with its target language.
+/// The translation under a saved dictation (History): in History's own plain style, no glass. A hairline,
+/// "Translation → EN" and a speaker, then the text.
 struct TranslationCard: View {
     let text: String
     var target: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
+            Divider().padding(.bottom, Space.s)
             HStack {
                 Label(target.map { String(format: "Translation → %@".localized, Bridge.shortName($0)) } ?? "Translation".localized,
                       systemImage: "translate")
-                    .font(.label)
-                    .foregroundStyle(Color.brand)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HistoryView.color(.conversation))
                 Spacer()
                 Button {
                     Speaker.shared.speak(text, lang: target)
                 } label: {
                     Image(systemName: "speaker.wave.2.fill")
-                        .font(.label)
-                        .foregroundStyle(Color.brand)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .frame(width: 32, height: 32)
                         .contentShape(.rect)
                 }
@@ -233,13 +266,10 @@ struct TranslationCard: View {
                 .accessibilityLabel("Read aloud")
             }
             Text(text)
-                .font(.transcriptSmall)
+                .font(.body)
+                .lineSpacing(5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentTransition(.opacity)
-                .animation(.smooth(duration: 0.25), value: text)
         }
-        .padding(Space.l)
-        .glass(in: .rect(cornerRadius: Radius.card), tint: Color.brand.opacity(0.10))
     }
 }

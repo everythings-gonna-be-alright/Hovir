@@ -4,15 +4,32 @@ import UIKit
 
 /// The keyboard is a thin client: iOS gives keyboard extensions no microphone and ~50-70 MB of memory,
 /// so the Hovir app records and transcribes; this only starts/stops it and inserts the text.
-/// The language a single-language keyboard is fixed to ("Hovir English": en, "Hovir Українська": uk, from its
-/// Info.plist); nil for the bilingual "Hovir", whose space bar swipes between the two.
-let keyboardFixedLanguage = Bundle.main.object(forInfoDictionaryKey: "HovirLanguage") as? String
+/// Which one-language keyboard this is ("primary": Hovir Primary, "secondary": Hovir Secondary, from its
+/// Info.plist).
+let keyboardSlot = Bundle.main.object(forInfoDictionaryKey: "HovirSlot") as? String
+
+/// The language a one-language keyboard types and dictates in (chosen in the app, read again each time the
+/// keyboard appears); nil when it's set to Multilang (its space bar swipes between the languages).
+var keyboardFixedLanguage: String? = slotLanguage()
+
+/// the slot's language; nil: set to Multilang
+func slotLanguage() -> String? {
+    guard let slot = keyboardSlot else { return nil }
+    let l = Bridge.keyboardLanguage(slot: slot)
+    return l == Bridge.multiSlot ? nil : l
+}
 
 final class KeyboardViewController: UIInputViewController {
     private lazy var model = KeyboardModel(controller: self)
     private var height: NSLayoutConstraint!
+    private var hostView: UIView?
+    /// appearing (a switch from another keyboard with the globe): iOS resizes us inside its own animation, and
+    /// the keys, laid out within it, slid up from below and wobbled as the height settled. Until shortly after
+    /// we're on screen, our content is laid out outside any animation: drawn in place at once.
+    private var appearing = false
 
     override func viewDidLoad() {
+        AppLanguage.apply()  // Russian phone: Ukrainian (before the keyboard's first string)
         super.viewDidLoad()
         // system input clicks only play for an input view that opts in (UIInputViewAudioFeedback)
         inputView = ClickableInputView(frame: .zero, inputViewStyle: .keyboard)
@@ -29,6 +46,7 @@ final class KeyboardViewController: UIInputViewController {
         host.view.translatesAutoresizingMaskIntoConstraints = false
         host.view.backgroundColor = UIColor(white: 0.5, alpha: 0.002)  // see KeyTouchSurface: never fully transparent
         host.view.isMultipleTouchEnabled = true
+        hostView = host.view
         addChild(host)
         view.addSubview(host.view)
         host.didMove(toParent: self)
@@ -56,6 +74,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func viewWillAppear(_ animated: Bool) {
+        appearing = true
+        // its language may have been changed in the app since
+        keyboardFixedLanguage = slotLanguage()
         super.viewWillAppear(animated)
         // WebKit's audio running while the keyboard is up: a press then opens the mic in ~70 ms, not ~0.8 s
         if model.hasFullAccess { model.web.wake() }
@@ -69,6 +90,11 @@ final class KeyboardViewController: UIInputViewController {
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         model.needsGlobe = needsInputModeSwitchKey
         model.hasFullAccess = hasFullAccess
+        // the keyboard's own defaults (readable without Full Access, unlike the App Group): it had Full Access
+        // before. Off now with the switch still on in Settings happens after the app is reinstalled (an iOS quirk):
+        // say to switch it off and on, not to "turn it on"
+        if hasFullAccess { UserDefaults.standard.set(true, forKey: "hadFullAccess") }
+        model.accessReset = !hasFullAccess && UserDefaults.standard.bool(forKey: "hadFullAccess")
         if hasFullAccess { Bridge.markKeyboardReady() }  // lets the app's onboarding finish by itself
         model.langs = Bridge.langs
         model.layout = Bridge.keyboardLayout
@@ -164,6 +190,17 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if appearing, let hostView {
+            // the keys straight to where they go, not along iOS's resize animation
+            UIView.performWithoutAnimation {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                hostView.layoutIfNeeded()
+                hostView.layer.removeAllAnimations()
+                hostView.layer.sublayers?.forEach { $0.removeAllAnimations() }
+                CATransaction.commit()
+            }
+        }
         let h = view.bounds.height
         // Only while appearing: once we're at our own height (no interim from another keyboard), the check is
         // done, so our later resizes (emoji page, search) aren't mistaken for one.
@@ -175,8 +212,15 @@ final class KeyboardViewController: UIInputViewController {
             // our own last height (e.g. closed on the emoji page) isn't another keyboard: iOS reuses it
             let ours = abs(h - Self.lastSettledHeight) < 0.5
             if h != Self.freshKeyboardHeight, !ours, model.layout == .full, model.topCompensation == 0, !Self.isLandscape {
-                model.topCompensation = Self.switchBackCompensation
-                height?.constant = wantedHeight()
+                // in one step, not animated: this second height change (just after iOS's own) was the shake left
+                // after a switch
+                UIView.performWithoutAnimation {
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { model.topCompensation = Self.switchBackCompensation }
+                    height?.constant = wantedHeight()
+                    view.superview?.layoutIfNeeded()
+                    hostView?.layoutIfNeeded()
+                }
                 KeyTouchSurface.debug("took over from another keyboard (interim \(h)): compensating")
             }
         }
@@ -196,6 +240,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // the height settles just after (the switch-back compensation): then our own animations again
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.appearing = false }
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         // iOS wraps the keyboard in container views and a hosted window: multi-touch off, and system gesture
         // recognizers that hold a touch's began until they give up. A second finger arrived only after the first

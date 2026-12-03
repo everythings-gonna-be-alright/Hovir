@@ -19,7 +19,7 @@ final class HolosVoice: ObservableObject {
     /// use it for Ukrainian when installed
     @AppStorage("holosOn") var enabled = true
     /// "female" / "male": which blend
-    @AppStorage("holosVoice") var voice = "female"
+    @AppStorage("holosVoice") var voice = "male"
 
     static let voices: [(id: String, name: String)] = [("female", "Female".localized), ("male", "Male".localized)]
 
@@ -30,14 +30,18 @@ final class HolosVoice: ObservableObject {
     static let variant = "fp32"
     private static var variantMarker: URL { dir.appendingPathComponent("variant") }
 
-    /// (remote URL, local file name, share of the download)
-    private static var files: [(URL, String, Double)] {
+    /// (remote URL, local file name, share of the download, SHA-256 at that revision: checked after download)
+    private static var files: [(URL, String, Double, String)] {
         let model = "https://huggingface.co/patriotyk/HolosTTS/resolve/\(revision)/onnx/"
         return [
-            (URL(string: model + "holos_onnx.json")!, "holos_onnx.json", 0.001),
-            (URL(string: model + "encoder.onnx")!, "encoder.onnx", 0.49),
-            (URL(string: model + "prosody.onnx")!, "prosody.onnx", 0.125),
-            (URL(string: model + "decoder.onnx")!, "decoder.onnx", 0.384),
+            (URL(string: model + "holos_onnx.json")!, "holos_onnx.json", 0.001,
+             "d83ca98a93515eef8bb85276bf5ae7710f07f6da39b87be3e6fedbfca4476919"),
+            (URL(string: model + "encoder.onnx")!, "encoder.onnx", 0.49,
+             "948e4ebcc0fac1c8a31f5804d65459275a841cffff78e75d11b4fb14ae183060"),
+            (URL(string: model + "prosody.onnx")!, "prosody.onnx", 0.125,
+             "ac5ca06e46b4e4c44670ecb94744e4f5d4214931bfb070b1c63e9f50dbe5e901"),
+            (URL(string: model + "decoder.onnx")!, "decoder.onnx", 0.384,
+             "8de4592bea18d15398a949a60ea794c3affec31845623179f5245d48e301c800"),
         ]
     }
 
@@ -63,9 +67,9 @@ final class HolosVoice: ObservableObject {
         Task {
             do {
                 var done = 0.0
-                for (url, name, share) in Self.files {
+                for (url, name, share, sha256) in Self.files {
                     let base = done
-                    try await NaturalVoice.fetch(url, to: Self.dir.appendingPathComponent(name)) { [weak self] p in
+                    try await NaturalVoice.fetch(url, to: Self.dir.appendingPathComponent(name), sha256: sha256) { [weak self] p in
                         self?.status = .downloading(min(base + share * p, 0.99))
                     }
                     done += share
@@ -82,6 +86,11 @@ final class HolosVoice: ObservableObject {
             }
         }
     }
+
+    #if DEBUG
+    /// HOVIR_DOWNLOAD_VOICES=fail: the failed state (the download island, screenshots)
+    func simulateFailure() { status = .failed("simulated") }
+    #endif
 
     func delete() {
         NaturalVoice.shared.dropHolos()

@@ -24,14 +24,44 @@ struct DictateView: View {
         return translating && !translated.isEmpty ? translated : feed.text
     }
 
+    /// set by the welcome tour as it closes from its orange last page
+    @AppStorage("tourWarm") private var tourWarm = false
+    @State private var warm: Double = 0
+
+    /// the download island's tap: Settings, where each voice shows its own progress
+    var openSettings: () -> Void = {}
+
+    /// the languages sheet (hold Translate), and the button held down
+    @State private var showPairs = false
+    private static let holdDuration = 0.3
+    @State private var holdTimer: Task<Void, Never>?
+    /// this touch's hold already opened the languages (its lift is no tap)
+    @State private var heldOpened = false
+
+    #if DEBUG
+    private static var autostarted = false
+    #endif
+
     var body: some View {
         NavigationStack {
             Group {
                 if hasText && translating { conversation } else { page }
             }
+            // voices downloading (started in the tour): right under the wordmark, the page moved down for it
+            .safeAreaInset(edge: .top, spacing: 0) {
+                DownloadIsland(open: openSettings)
+                    .padding(.bottom, Space.s)
+            }
             .background {
-                ButtonLight(active: listening, level: service.level)
+                ButtonLight(active: listening, level: service.level, warm: warm)
                     .ignoresSafeArea()
+            }
+            // just out of the welcome tour (its last page glows orange): start orange, ease back to blue
+            .onChange(of: tourWarm, initial: true) {
+                guard tourWarm else { return }
+                tourWarm = false
+                warm = 1
+                withAnimation(.easeInOut(duration: 1.6).delay(0.25)) { warm = 0 }
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
@@ -46,6 +76,17 @@ struct DictateView: View {
                 if translating && speakTranslation { NaturalVoice.shared.preload() }
                 service.prewarm()  // the mic session ready before the first press
                 #if DEBUG
+                // HOVIR_PAIRS=1: the languages sheet (screenshots)
+                if ProcessInfo.processInfo.environment["HOVIR_PAIRS"] != nil {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        showPairs = true
+                    }
+                }
+                // HOVIR_TEST_WAV with HOVIR_AUTOSTART=1: press the mic by itself (the file plays in as the mic)
+                if ProcessInfo.processInfo.environment["HOVIR_AUTOSTART"] != nil, !Self.autostarted {
+                    Self.autostarted = true  // onAppear can run twice: once
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { service.toggleListening() }
+                }
                 if ProcessInfo.processInfo.environment["HOVIR_FAKE_TOGGLE"] != nil {
                     Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in
                         Task { @MainActor in fakeListening.toggle() }
@@ -204,9 +245,14 @@ struct DictateView: View {
 
             GlassGroup(spacing: Space.xl) {
                 HStack(alignment: .top, spacing: 0) {  // the three close together
+                    // translating: the pair's two languages are heard (Bridge.recognizerLangs), so the language
+                    // choice has no effect then: dimmed and not tappable
                     ControlSlot(caption: languageCaption, tint: .secondary) {
                         languageButton
                     }
+                    .disabled(translating)
+                    .opacity(translating ? 0.35 : 1)
+                    .accessibilityHint(translating ? "Translation sets the languages" : "")
 
                     ControlSlot(caption: hint, tint: listening ? .live : .secondary) {
                         MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: service.level, pulse: true) {
@@ -234,7 +280,7 @@ struct DictateView: View {
                 ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
             }
         } label: {
-            CircleControl(systemImage: "globe")  // a picker, not a toggle: never shown "on"
+            CircleControl(systemImage: "globe", dimmed: translating)  // a picker, not a toggle: never shown "on"
         }
         .menuStyle(.button)
         .buttonStyle(PressableStyle())
@@ -257,36 +303,61 @@ struct DictateView: View {
     }
 
     /// Tap: translation on/off. Hold: the pair and "Speak Translation".
+    /// Tap: translation on (the last pair) / off. Hold: the languages (TranslationPairSheet).
     private var translateButton: some View {
-        Menu {
-            Picker("Live Translation", selection: $service.translatePair) {
-                Text("Off").tag("")
-                ForEach(Bridge.translatePairs, id: \.id) { Text($0.name.localized).tag($0.id) }
-            }
-            Toggle("Speak Translation", systemImage: "speaker.wave.2", isOn: $speakTranslation)
+        // a real Button (as the language one): iOS shows its press the moment the finger lands; a custom gesture
+        // here got the touch late. The style reports the press: held past holdDuration, the languages open,
+        // and the lift that follows is no tap.
+        Button {
+            if heldOpened { return }
+            toggleTranslation()
         } label: {
-            CircleControl(systemImage: "translate", active: translating)
-        } primaryAction: {
-            if translating {
-                lastPair = service.translatePair
-                service.translatePair = ""
-            } else {
-                let fallback = Bridge.translatePairs.first?.id ?? ""
-                service.translatePair = Bridge.translatePairs.contains { $0.id == lastPair } ? lastPair : fallback
-            }
+            CircleControl(systemImage: "translate", active: translating, interactive: false)
         }
-        .menuStyle(.button)
-        .buttonStyle(PressableStyle())
-        .sensoryFeedback(.selection, trigger: translating)
-        .glassID("translate", in: glassSpace)
-        .accessibilityLabel((translating ? "Turn off translation" : "Translate").localized)
-        .accessibilityHint("Touch and hold for options")
+        .buttonStyle(HoldButtonStyle { down in
+            if down {
+                heldOpened = false
+                holdTimer?.cancel()
+                holdTimer = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(Self.holdDuration))
+                    guard !Task.isCancelled else { return }
+                    heldOpened = true
+                    showPairs = true  // the sheet's own slide-up
+                }
+            } else {
+                holdTimer?.cancel()
+                // the button's action (on lift) has run by now: the next press starts fresh
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { heldOpened = false }
+            }
+        })
+            .sensoryFeedback(.selection, trigger: translating)
+            .sensoryFeedback(.impact(weight: .medium), trigger: showPairs) { _, now in now }
+            .glassID("translate", in: glassSpace)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel((translating ? "Turn off translation" : "Translate").localized)
+            .accessibilityHint("Touch and hold to choose the languages")
+            .accessibilityAction { toggleTranslation() }
+            .accessibilityAction(named: Text("Languages")) { showPairs = true }
+            .sheet(isPresented: $showPairs) {
+                TranslationPairSheet(speakTranslation: $speakTranslation)
+                    // most of the screen, the app still showing above it; pulled up: all of it
+                    .presentationDetents([.fraction(0.7), .large])
+            }
     }
 
-    private var translateCaption: String {
-        guard let p = Bridge.translatePairs.first(where: { $0.id == service.translatePair }) else { return "Translate" }
-        return p.label
+    private func toggleTranslation() {
+        if translating {
+            lastPair = service.translatePair
+            service.translatePair = ""
+        } else {
+            let fallback = Bridge.translatePairs.first?.id ?? ""
+            service.translatePair = Bridge.translatePairs.contains { $0.id == lastPair } ? lastPair : fallback
+        }
     }
+
+    /// "Translate" whether it's on or off: the pair itself is above the text (and in the sheet), not under the button
+    private var translateCaption: String { "Translate".localized }
 
     private var hint: String {
         switch service.state {
@@ -335,10 +406,13 @@ struct DictateView: View {
                 .accessibilityLabel((copied ? "Copied" : "Copy").localized)
                 .tint(.primary)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: outputText) { Image(systemName: "square.and.arrow.up") }
-                    .accessibilityLabel("Share")
-                    .tint(.primary)
+            // dictation only: a conversation's phrases are copied (or shared from History), not shared from here
+            if !translating {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: outputText) { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Share")
+                        .tint(.primary)
+                }
             }
         }
     }
@@ -376,20 +450,25 @@ private struct ControlSlot<Content: View>: View {
 struct CircleControl: View {
     let systemImage: String
     var active = false
+    /// not available right now: the icon faded (glass ignores the view's opacity inside a GlassGroup)
+    var dimmed = false
+    /// the glass's own press response; off where a gesture of ours handles the touch (Translate: interactive
+    /// glass held a hold's touch back ~0.6 s before the gesture saw it)
+    var interactive = true
 
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 20, weight: .semibold))
             // on: blue on a white face; off: the text colour (white in dark mode, black in light mode, where a
             // white icon vanished against the pale glass)
-            .foregroundStyle(active ? Color.brand : Color(uiColor: .label))
+            .foregroundStyle(active ? Color.brand : Color(uiColor: dimmed ? .tertiaryLabel : .label))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: CircleControl.size, height: CircleControl.size)
             .contentShape(.circle)
             // on: a solid white face with a blue icon (the light behind doesn't show through it)
             .background(Circle().fill(Color.activeFace).opacity(active ? 1 : 0))
             // pure interactive glass (it draws its own edge and depth: no hairline, no shadow)
-            .glass(in: Circle(), tint: nil, interactive: true)
+            .glass(in: Circle(), tint: nil, interactive: interactive)
             .animation(.smooth(duration: 0.25), value: active)
     }
 
@@ -485,6 +564,8 @@ struct ButtonLight: View {
     /// Ambient (History): dimmer and still. No clock, no breathing: a moving light behind a scrolling list
     /// re-rendered its gradients every frame on the main thread and made scrolling stutter.
     var ambient = false
+    /// 0 blue, 1 orange: the welcome tour's last page, and the home screen fading back to blue after it
+    var warm: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -515,7 +596,8 @@ struct ButtonLight: View {
                 let t = context.date.timeIntervalSinceReferenceDate
                 ZStack {
                     // blue at rest and red while recording, cross-faded (colours themselves don't animate smoothly)
-                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : 1)
+                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : 1 - warm)
+                    light(deep: .warmDeep, core: .warmCore, w: w, t: t).opacity(on ? 0 : warm)
                     light(deep: .liveDeep, core: .liveCore, w: w, t: t).opacity(on ? 1 : 0)
                 }
             }
@@ -613,7 +695,23 @@ private extension Color {
     static let activeFace = Color.white
     /// blue at rest (deep glow, lighter core) and red while recording
     static let restDeep = Color(red: 0.05, green: 0.30, blue: 0.85)
+    /// orange: the welcome tour's last page
+    static let warmDeep = Color(red: 0.90, green: 0.38, blue: 0.02)
+    static let warmCore = Color(red: 1.0, green: 0.70, blue: 0.28)
     static let restCore = Color(red: 0.35, green: 0.68, blue: 1.0)
     static let liveDeep = Color(red: 0.75, green: 0.08, blue: 0.10)
     static let liveCore = Color(red: 1.0, green: 0.38, blue: 0.32)
+}
+
+/// The language button's press (PressableStyle), telling its owner when the finger goes down and up: the
+/// Translate button times its hold from it.
+struct HoldButtonStyle: ButtonStyle {
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, down in pressed(down) }
+    }
 }

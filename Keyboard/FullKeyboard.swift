@@ -5,7 +5,7 @@ import UIKit
 
 /// One key of the full keyboard.
 enum Key: Hashable {
-    case char(String), shift, delete, page, symbols, lang, mic, space, ret, globe, emoji
+    case char(String), shift, delete, page, symbols, lang, mic, space, ret, globe, emoji, pad
     /// a slot of the suggestion strip (0 left ... 2 right)
     case suggestion(Int)
     /// emoji search (in the strip while searching): a result, and the ✕ that ends the search
@@ -36,6 +36,10 @@ struct FullKeyboard: View {
     @State private var listeningSince: Date?
     /// keys whose long press has fired: their callout shows the alternate letter that was typed
     @State private var altFired: Set<Key> = []
+    /// Held і / г: the panel of choices above it (as Apple's: і ї), the one under the finger highlighted
+    @State private var altPanelKey: Key?
+    @State private var altOptions: [String] = []
+    @State private var altChoice = 0
 
     /// The space bar's gesture: a tap types a space (on release), a quick sideways swipe switches the language,
     /// holding it turns the keyboard into a trackpad that moves the cursor.
@@ -51,6 +55,18 @@ struct FullKeyboard: View {
     @State private var deleteSwiped = false
     /// set when the mic key started dictation: holding it past `pushToTalk` stops on release
     @State private var micDownAt: CFTimeInterval?
+    /// Right after a held message, the mic waits for the finger: a tap dictates as always, a hold opens the
+    /// redo menu above it (Again: dictate it again; Rewrite: Apple Intelligence), picked by sliding onto it.
+    @State private var micDeferred = false
+    @State private var redoMenu = false
+    /// the field being typed in asks for numbers (followFieldType)
+    @State private var inNumberField = false
+    @State private var redoChoice: Int?
+    /// the menu says "from here": the cursor is inside the message
+    @State private var redoFromHere = false
+    /// the menu centred on the mic, slid inward this much where that would cross the screen's edge
+    @State private var redoShift: CGFloat = 0
+    @State private var redoTimer: Timer?
     /// Emoji search: the letter keys type into `searchQuery` (shown in the strip with its results) instead of
     /// the text field. A keyboard can't type into a text field of its own, so the search field is drawn.
     @State private var emojiSearch = false
@@ -67,9 +83,28 @@ struct FullKeyboard: View {
     private static let pushToTalk: CFTimeInterval = 0.5
 
     /// Hold a key for its alternate letter, as on Apple's Ukrainian keyboard.
-    private static let alternates: [String: String] = ["і": "ї", "г": "ґ"]
+    /// Hold a letter for these (Ukrainian as Apple's: ї, ґ; Latin layouts: the accented letters).
+    private static let ukrainianAlternates: [String: [String]] = ["і": ["ї"], "г": ["ґ"]]
+    private static let latinAlternates: [String: [String]] = [
+        "a": ["à", "á", "â", "ä", "ã"], "e": ["é", "è", "ê", "ë"], "i": ["í", "ì", "î", "ï"],
+        "o": ["ó", "ò", "ô", "ö", "õ"], "u": ["ú", "ù", "û", "ü"], "c": ["ç"], "n": ["ñ"], "s": ["ß"],
+    ]
+    private var alternates: [String: [String]] { typingLang == "uk" ? Self.ukrainianAlternates : Self.latinAlternates }
+    /// where the held letter's panel sits: its first choice's centre, from the key's centre (slid in at the edges)
+    @State private var altFirstOffset: CGFloat = 0
+    @State private var altStep: CGFloat = 40
 
-    enum Page { case letters, numbers, symbols, emoji }
+    /// the currency on the numbers page: ₴ for Ukrainian, € for the European languages, $ for English
+    static func currency(_ lang: String) -> String {
+        switch lang {
+        case "uk": "₴"
+        case "es", "it", "pt", "fr", "de": "€"
+        default: "$"
+        }
+    }
+
+    /// pad: a phone-style number pad (1–9, 0), from its key beside 123 or by itself in a number field
+    enum Page { case letters, numbers, symbols, emoji, pad }
 
     /// Measured against the system keyboard (iPhone 16 Pro, iOS 26): its rows span 598–803 pt with 43 pt keys,
     /// but an extension's view ends at 799 pt (the system clips below it). 42 pt keys with 11 pt gaps fill
@@ -88,26 +123,45 @@ struct FullKeyboard: View {
     static var calloutSpace: CGFloat { KeyboardView.landscape ? 41 : 44 }
     static var height: CGFloat { calloutSpace + 4 * keyHeight + 3 * rowGap + 8 }
 
-    private var letterRows: [[String]] {
-        typingLang == "uk"
-            ? [["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],  // ї, ґ: hold і, г (as Apple's)
-               ["ф", "і", "в", "а", "п", "р", "о", "л", "д", "ж", "є"],
-               ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"]]
-            : [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
-               ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
-               ["z", "x", "c", "v", "b", "n", "m"]]
+    /// Each language's letters as on Apple's keyboard for it (accented letters: hold the plain one).
+    private var letterRows: [[String]] { Self.letterRows(typingLang) }
+
+    static func letterRows(_ lang: String) -> [[String]] {
+        switch lang {
+        case "uk":
+            [["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],  // ї, ґ: hold і, г (as Apple's)
+             ["ф", "і", "в", "а", "п", "р", "о", "л", "д", "ж", "є"],
+             ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"]]
+        case "es":
+            [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+             ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ"],
+             ["z", "x", "c", "v", "b", "n", "m"]]
+        case "fr":  // AZERTY
+            [["a", "z", "e", "r", "t", "y", "u", "i", "o", "p"],
+             ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m"],
+             ["w", "x", "c", "v", "b", "n"]]
+        case "de":  // QWERTZ
+            [["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"],
+             ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"],
+             ["y", "x", "c", "v", "b", "n", "m"]]
+        default:  // English, Italian, Portuguese: QWERTY
+            [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+             ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+             ["z", "x", "c", "v", "b", "n", "m"]]
+        }
     }
 
     private var rows: [[String]] {
         switch page {
         case .letters: letterRows
         case .numbers: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-                        ["-", "/", ":", ";", "(", ")", typingLang == "uk" ? "₴" : "$", "&", "@", "\""],
+                        ["-", "/", ":", ";", "(", ")", Self.currency(typingLang), "&", "@", "\""],
                         [".", ",", "?", "!", "'"]]
         case .symbols: [["[", "]", "{", "}", "#", "%", "^", "*", "+", "="],
                         ["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"],
                         [".", ",", "?", "!", "'"]]
         case .emoji: letterRows  // not shown (EmojiPage covers the keys)
+        case .pad: [["1", "2", "3", "-"], ["4", "5", "6", ","], ["7", "8", "9"]]
         }
     }
 
@@ -117,7 +171,7 @@ struct FullKeyboard: View {
                 let gap: CGFloat = 6
                 // the grid of the page showing: number/symbol pages are 10 wide in every language (Apple's
                 // Ukrainian letters are 11 wide, which made its number keys narrow and inset)
-                let columns = CGFloat(page == .letters ? max(10, letterRows[0].count) : 10)
+                let columns = CGFloat(page == .pad ? 4 : page == .letters ? max(10, letterRows[0].count) : 10)
                 let keyW = (geo.size.width - 2 * Self.sideMargin - gap * (columns - 1)) / columns
                 VStack(spacing: Self.rowGap) {
                     if page == .emoji {
@@ -133,35 +187,7 @@ struct FullKeyboard: View {
                     charRow(rows[1], keyW: keyW, gap: gap)
                         .zIndex(rowPressed(rows[1]) ? 1 : 0)
                         .opacity(spaceMode == .trackpad ? 0.15 : 1)
-                    // Apple: English shift/delete are wider with a gap; Ukrainian's 9 letters leave them letter-wide
-                    let narrowFn = page == .letters && rows[2].count >= 9
-                    let fnW = narrowFn ? keyW : keyW * 1.36
-                    HStack(spacing: gap) {
-                        if page == .letters {
-                            key(.shift, width: fnW, function: !(shift || capsLock)) {
-                                Image(systemName: capsLock ? "capslock.fill" : shift ? "shift.fill" : "shift")
-                            }
-                        } else {
-                            key(.symbols, width: fnW) {
-                                Text(page == .numbers ? "#+=" : "123").font(.system(size: 15))
-                            }
-                        }
-                        // spacers only around the narrower English/number rows: each one adds a gap,
-                        // and the full-width Ukrainian row has none to spare
-                        if !narrowFn { Spacer(minLength: 0) }
-                        HStack(spacing: gap) {
-                            ForEach(rows[2], id: \.self) { c in
-                                // Apple's number/symbol pages: five wide punctuation keys (~49 pt on a 402 pt screen)
-                                charKey(c, width: page == .letters ? keyW : keyW * 1.48)
-                            }
-                        }
-                        if !narrowFn { Spacer(minLength: 0) }
-                        key(.delete, width: fnW) {
-                            Image(systemName: pressed.contains(.delete) ? "delete.left.fill" : "delete.left")
-                        }
-                    }
-                    .zIndex(rowPressed(rows[2]) ? 1 : 0)
-                    .opacity(spaceMode == .trackpad ? 0.15 : 1)
+                    thirdRow(keyW: keyW, gap: gap)
                     bottomRow(keyW: keyW, gap: gap)
                     }
                 }
@@ -188,7 +214,11 @@ struct FullKeyboard: View {
             }
         }
         .onAppear {
+            followFieldType()
             if let fixed = keyboardFixedLanguage, typingLang != fixed { typingLang = fixed }  // its one language
+            // a language taken out of the multilingual keyboard in Settings (or its model deleted): the first left
+            else if keyboardFixedLanguage == nil, !Bridge.typingLanguages.contains(typingLang),
+                    let first = Bridge.typingLanguages.first { typingLang = first }
             connectTouches()
             refreshShift()
             // the height that goes with what's showing (a search left open last time doesn't keep it tall)
@@ -217,7 +247,7 @@ struct FullKeyboard: View {
             }
             #endif
         }
-        .onChange(of: model.contextTick) { connectTouches(); refreshShift() }  // also on reappearing
+        .onChange(of: model.contextTick) { connectTouches(); refreshShift(); followFieldType() }  // also on reappearing
         .onChange(of: model.showsRecording, initial: true) { listeningSince = model.showsRecording ? Date() : nil }
         .onChange(of: page) {
             if page == .emoji { emojiSearch = false; searchQuery = "" }
@@ -234,6 +264,51 @@ struct FullKeyboard: View {
     }
 
     /// top: no room above the keyboard for a bubble (iOS clips it), so the key enlarges in place
+    /// The third row: shift, letters, delete (or the page key, punctuation, delete; or the pad's 7 8 9 ⌫).
+    @ViewBuilder private func thirdRow(keyW: CGFloat, gap: CGFloat) -> some View {
+        Group {
+            // Apple: English shift/delete are wider with a gap; Ukrainian's 9 letters leave them letter-wide
+            let narrowFn = page == .letters && rows[2].count >= 9
+            let fnW = narrowFn ? keyW : keyW * 1.36
+            if page == .pad {
+                // 7 8 9 and delete: the pad's four columns
+                HStack(spacing: gap) {
+                    ForEach(rows[2], id: \.self) { c in charKey(c, width: keyW) }
+                    key(.delete, width: keyW) {
+                        Image(systemName: pressed.contains(.delete) ? "delete.left.fill" : "delete.left")
+                    }
+                }
+            } else {
+            HStack(spacing: gap) {
+                if page == .letters {
+                    key(.shift, width: fnW, function: !(shift || capsLock)) {
+                        Image(systemName: capsLock ? "capslock.fill" : shift ? "shift.fill" : "shift")
+                    }
+                } else {
+                    key(.symbols, width: fnW) {
+                        Text(page == .numbers ? "#+=" : "123").font(.system(size: 15))
+                    }
+                }
+                // spacers only around the narrower English/number rows: each one adds a gap,
+                // and the full-width Ukrainian row has none to spare
+                if !narrowFn { Spacer(minLength: 0) }
+                HStack(spacing: gap) {
+                    ForEach(rows[2], id: \.self) { c in
+                        // Apple's number/symbol pages: five wide punctuation keys (~49 pt on a 402 pt screen)
+                        charKey(c, width: page == .letters ? keyW : keyW * 1.48)
+                    }
+                }
+                if !narrowFn { Spacer(minLength: 0) }
+                key(.delete, width: fnW) {
+                    Image(systemName: pressed.contains(.delete) ? "delete.left.fill" : "delete.left")
+                }
+            }
+            }
+        }
+        .zIndex(rowPressed(rows[2]) ? 1 : 0)
+        .opacity(spaceMode == .trackpad ? 0.15 : 1)
+    }
+
     private func charRow(_ keys: [String], keyW: CGFloat, gap: CGFloat, top: Bool = false) -> some View {
         HStack(spacing: gap) {
             ForEach(keys, id: \.self) { c in charKey(c, width: keyW, topRow: top) }
@@ -386,8 +461,13 @@ struct FullKeyboard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .padding(.horizontal, 6)
+                            // as the system's: a changed word morphs letter by letter (what stays doesn't move,
+                            // new letters blend in); a word coming or going fades
+                            .contentTransition(.interpolate)
+                            .transition(.opacity)
                     }
                 }
+                .animation(.smooth(duration: 0.2), value: item)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
                 .background(GeometryReader { g in
@@ -409,21 +489,61 @@ struct FullKeyboard: View {
         keys.contains { pressed.contains(.char($0)) }
     }
 
+    /// The mic key.
+    @ViewBuilder private func micKey() -> some View {
+        // the mic (emoji: hold 123). Here, not in the strip: iOS sometimes keeps a band above the keyboard
+        // that clips anything drawn near our top edge; the bottom row is never affected.
+        key(.mic, width: 43, fill: .clear) {
+            // the stop face only once recording has really started (not on the press that starts it)
+            MicKeyFace(listening: model.listening && !model.stopPending, finishing: model.finishing && !model.showsRecording, pressed: pressed.contains(.mic),
+                       level: CGFloat(model.levels.last ?? 0), grey: model.micGrey)
+                // rewriting: the spinner in the mic's place (the mic itself hidden)
+                .opacity(model.rewriting ? 0 : 1)
+                .overlay { if model.rewriting { ProgressView().controlSize(.small).tint(.primary) } }
+        }
+        // held after a held message: Again / Rewrite above the mic (the touch surface does the picking)
+        .overlay(alignment: .bottom) {
+            if redoMenu {
+                RedoMenu(choice: redoChoice, canRewrite: model.canRewrite, fromHere: redoFromHere)
+                    .fixedSize()
+                    .offset(x: redoShift)
+                    .offset(y: -58)
+                    .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .zIndex(redoMenu ? 1 : 0)
+    }
+
     private func bottomRow(keyW: CGFloat, gap: CGFloat) -> some View {
         HStack(spacing: gap) {
             key(.page, width: 43) {
-                Text(page == .letters ? "123" : typingLang == "uk" ? "АБВ" : "ABC").font(.system(size: 15))
+                Text(page == .letters ? "123" : typingLang == "uk" ? "АБВ" : "ABC").font(.system(size: 15))  // Latin: ABC
             }
             .accessibilityHint("Touch and hold for emoji")
+            // on the number pad (it opens by itself in number fields): back to the numbers and punctuation. Not on
+            // the 123 / #+= pages: no pad key there
+            if page == .pad {
+                key(.pad, width: 43) {
+                    if page == .pad { Text(verbatim: "!#1").font(.system(size: 15)) }
+                    else { Image(systemName: "circle.grid.3x3.fill").font(.system(size: 15)) }
+                }
+            }
+            // the emoji on the number and symbol pages too (letters: hold 123)
+            if page == .numbers || page == .symbols {
+                key(.emoji, width: 43) { Image(systemName: "face.smiling").font(.system(size: 19)) }
+            }
             if model.needsGlobe {
                 key(.globe, width: 43) { Image(systemName: "globe") }
             }
-            // the mic (emoji: hold 123). Here, not in the strip: iOS sometimes keeps a band above the keyboard
-            // that clips anything drawn near our top edge; the bottom row is never affected.
-            key(.mic, width: 43, fill: .clear) {
-                MicKeyFace(listening: model.showsRecording, finishing: model.finishing && !model.showsRecording, pressed: pressed.contains(.mic),
-                           level: CGFloat(model.levels.last ?? 0), grey: model.micGrey)
-            }
+            micKey()
+            if page == .pad {
+                // the pad: a wide 0 where the space bar is, and the decimal point
+                key(.char("0"), width: nil, function: false) {
+                    Text(verbatim: "0").font(.system(size: Self.letterSize("0")))
+                }
+                charKey(".", width: 43)
+            } else {
             key(.space, width: nil, function: false,
                 fill: model.showsRecording ? (model.micGrey ? Color.micGreyTint : Color.mic).opacity(0.16) : nil) {
                 ZStack {
@@ -439,11 +559,11 @@ struct FullKeyboard: View {
                         ZStack {
                             // the outgoing language, sliding away while the new one slides in
                             if let out = labelLang {
-                                Text(out == "uk" ? "Українська" : "English")
+                                Text(Bridge.languageName(out))
                                     .offset(x: outOffset)
                                     .opacity(outOpacity)
                             }
-                            Text(typingLang == "uk" ? "Українська" : "English")
+                            Text(Bridge.languageName(typingLang))
                                 .offset(x: langOffset)
                                 .opacity(langOpacity)
                         }
@@ -473,6 +593,7 @@ struct FullKeyboard: View {
             }
             .animation(.smooth(duration: 0.2), value: model.showsRecording)  // into and out of recording, from the press
             .modifier(LanguageSwitchAction(typingLang: typingLang, action: switchLanguage))
+            }
             // search: a magnifying glass; inactive (dimmed) while a field that asks for it is empty, blue when an
             // action key (search, go, send…) can act, as on the system keyboard
             let retOn = emojiSearch || model.returnEnabled
@@ -504,10 +625,23 @@ struct FullKeyboard: View {
     }
 
     private func charKey(_ c: String, width: CGFloat, callout: Bool = true, topRow: Bool = false) -> some View {
-        key(.char(c), width: width, function: false, callout: callout, topRow: topRow) {
-            Text(display(c)).font(.system(size: KeyboardView.landscape ? 21 : 25))
+        let d = display(c)
+        // a lowercase letter sits a little higher on its key, as on the system keyboard (its x-height centred,
+        // not its line box, which left it looking low)
+        let lower = d != d.uppercased() && d == d.lowercased()
+        return key(.char(c), width: width, function: false, callout: callout, topRow: topRow) {
+            Text(d).font(.system(size: Self.letterSize(d)))
+                .offset(y: lower ? -2 : 0)
         }
     }
+
+    /// The system keyboard's letter sizes, measured on its keys (iOS 26, iPhone portrait): lowercase 24 pt,
+    /// capitals 22 pt (Apple draws lowercase larger, so both look alike in weight); landscape a little smaller.
+    static func letterSize(_ shown: String) -> CGFloat {
+        let capital = shown != shown.lowercased()
+        return KeyboardView.landscape ? (capital ? 18.5 : 20) : (capital ? 22 : 24)
+    }
+
 
     /// A key face; touches come from KeyTouchLayer, VoiceOver activates it directly.
     private func key<L: View>(_ k: Key, width: CGFloat?, function: Bool = true, fill: Color? = nil,
@@ -517,15 +651,15 @@ struct FullKeyboard: View {
         let isDown = pressed.contains(k)
         let isChar: Bool = { if case .char = k { return true }; return false }()
         let callout: String? = {
-            guard isDown && showsCallout, case .char(let c) = k else { return nil }
+            guard isDown && showsCallout, altPanelKey != k, case .char(let c) = k else { return nil }
             // after a long press: the alternate it typed
-            if altFired.contains(k), let alt = Self.alternates[c] { return display(c) != c ? alt.uppercased() : alt }
+            if altFired.contains(k), let alt = alternates[c]?.first { return display(c) != c ? alt.uppercased() : alt }
             return display(c)
         }()
         // what a long press on this key would type, shown small in the bubble's corner while it's held
         let calloutHint: String? = {
             guard callout != nil, !altFired.contains(k), page == .letters, case .char(let c) = k,
-                  let alt = Self.alternates[c] else { return nil }
+                  let alt = alternates[c]?.first else { return nil }
             return display(c) != c ? alt.uppercased() : alt
         }()
         return label()
@@ -535,8 +669,20 @@ struct FullKeyboard: View {
             .frame(width: width, height: Self.keyHeight)
             // characters: Apple's callout (the key grows a bubble above it with the character); other keys
             // brighten while held
-            .background(isDown && isChar ? Color.calloutFace : fill ?? (isDown ? Color.keyPressed : Color.keyGlass),
+            .background(fill ?? (isDown ? Color.keyPressed : Color.keyGlass),
                         in: .rect(cornerRadius: Self.keyRadius))
+            .overlay(alignment: .bottomLeading) {
+                if altPanelKey == k, let w = width {
+                    // above the key (top row: as high as the room above it allows), its first choice centred on it
+                    let panelH = AltPanel.height(Self.keyHeight)
+                    let room = Self.calloutSpace - model.topCompensation + 6
+                    let y = topRow ? max(-Self.keyHeight - 6, panelH - Self.keyHeight - room) : -Self.keyHeight - 6
+                    AltPanel(options: altOptions, choice: altChoice, keyWidth: w, keyHeight: Self.keyHeight)
+                        .fixedSize()
+                        .offset(x: altFirstOffset + w / 2 - AltPanel.optionWidth(w) / 2 - AltPanel.pad, y: y)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+                }
+            }
             .overlay(alignment: .bottom) {
                 if let callout {
                     // full-size bubble, except on the top row: only the room above it inside the keyboard
@@ -580,12 +726,13 @@ struct FullKeyboard: View {
         case .delete: "Delete"
         case .page: page == .letters ? "Numbers" : "Letters"
         case .symbols: page == .numbers ? "Symbols" : "Numbers"
-        case .lang: typingLang == "uk" ? "Ukrainian, switch to English" : "English, switch to Ukrainian"
+        case .lang: Bridge.languageName(typingLang)
         case .mic: model.listening ? "Stop dictation" : "Dictate"
         case .space: model.listening ? "Stop dictation" : "Space"
         case .ret: model.returnLabel
         case .globe: "Next keyboard"
         case .emoji: "Emoji"
+        case .pad: page == .pad ? "Numbers and Punctuation" : "Number Pad"
         case .suggestion(let i): i < model.suggestions.count ? model.suggestions[i].text : ""
         case .searchResult(let i): i < searchResults.count ? searchResults[i] : ""
         case .searchCancel: "Cancel search"
@@ -625,14 +772,24 @@ struct FullKeyboard: View {
         switch k {
         case .char(let c):
             model.type(c == "\"" || c == "'" ? c : display(c))  // quotes: the model picks “ ” ‘ ’ by context
-            if page == .letters, let alt = Self.alternates[c] {
+            if page == .letters, let alts = alternates[c] {
                 let typedUpper = display(c) != c
                 altTimer?.invalidate()
                 altTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { _ in
                     guard pressed.contains(k) else { return }
-                    model.backspace()  // the held letter becomes its alternate
-                    model.type(typedUpper ? alt.uppercased() : alt)
-                    withTransaction(Self.instant) { _ = altFired.insert(k) }
+                    // the choices above the key; sliding picks, letting go types the picked one
+                    altOptions = [display(c)] + alts.map { typedUpper ? $0.uppercased() : $0 }
+                    altChoice = 0
+                    // the first choice over the key; a panel that would cross the screen's right edge slides left
+                    let frame = model.touch.frames[AnyHashable(k)] ?? .zero
+                    let w = frame.width > 0 ? frame.width : 33
+                    altStep = AltPanel.optionWidth(w) + AltPanel.spacing
+                    let panelW = AltPanel.width(count: altOptions.count, keyWidth: w)
+                    let left = frame.midX - AltPanel.optionWidth(w) / 2 - AltPanel.pad
+                    let over = max(0, left + panelW - (UIScreen.main.bounds.width - 2))
+                    altFirstOffset = -over
+                    withAnimation(.snappy(duration: 0.16)) { altPanelKey = k }
+                    model.gestureHaptic()
                 }
             }
             if page == .letters {
@@ -695,6 +852,9 @@ struct FullKeyboard: View {
         case .symbols:
             model.click()
             page = page == .numbers ? .symbols : .numbers
+        case .pad:
+            model.click()
+            page = page == .pad ? .numbers : .pad
         case .lang:
             model.click()
             switchLanguage()
@@ -702,8 +862,31 @@ struct FullKeyboard: View {
             model.micHaptic()
             // tap: start/stop. Started and held past pushToTalk: talk while held, stops on release
             let wasOn = model.showsRecording || model.finishing
-            model.micTapped()  // plays the begin/end dictation tone itself (no key click on top)
+            // the last message is by the cursor: still held after pushToTalk, this press is for the redo menu
+            let redoable = !wasOn && model.canRedo
+            let fromHere = redoable && model.redoFromCursor
+            model.micTapped()  // at once, always (no key click on top: the key has its own haptic)
             micDownAt = wasOn ? nil : CACurrentMediaTime()
+            redoTimer?.invalidate()
+            if redoable {
+                redoTimer = Timer.scheduledTimer(withTimeInterval: Self.pushToTalk, repeats: false) { _ in
+                    guard pressed.contains(.mic), micDownAt != nil else { return }
+                    // held: the recording just started is dropped, the menu opens instead
+                    model.cancelForRedo()
+                    micDownAt = nil
+                    micDeferred = true
+                    redoChoice = nil
+                    redoFromHere = fromHere
+                    redoShift = 0
+                    if let mic = model.touch.frames[AnyHashable(Key.mic)] {
+                        let w = RedoMenu.width(fromHere: fromHere, canRewrite: model.canRewrite)
+                        let left = mic.midX - w / 2, screen = UIScreen.main.bounds.width
+                        redoShift = max(0, 4 - left) - max(0, left + w - (screen - 4))
+                    }
+                    withAnimation(.snappy(duration: 0.18)) { redoMenu = true }
+                    model.gestureHaptic()
+                }
+            }
         case .ret:
             guard model.returnEnabled else { break }  // inactive while the field is empty
             model.newline()
@@ -742,6 +925,22 @@ struct FullKeyboard: View {
             case .swipe, .stopsDictation:
                 break
             }
+        case .char where altPanelKey == k:
+            // the choice under the finger: the panel's choices are a step apart, the first at altFirstOffset
+            let choice = min(max(Int(((d.width - altFirstOffset) / altStep).rounded()), 0), altOptions.count - 1)
+            if choice != altChoice {
+                altChoice = choice
+                model.gestureHaptic()
+            }
+        case .mic where redoMenu:
+            // up onto the menu: left half Again, right half Rewrite (Again only without Apple Intelligence)
+            // the finger moves from the mic's centre; the split is measured from the menu's (centred, maybe slid)
+            let split = RedoMenu.split(fromHere: redoFromHere, canRewrite: model.canRewrite) + redoShift
+            let choice: Int? = d.height < -18 ? (d.width < split || !model.canRewrite ? 0 : 1) : nil
+            if choice != redoChoice {
+                redoChoice = choice
+                if choice != nil { model.gestureHaptic() }
+            }
         case .delete:
             // swipe left on delete: the rest of the word goes at once
             if !deleteSwiped && d.width < -30 && abs(d.width) > abs(d.height) {
@@ -756,8 +955,17 @@ struct FullKeyboard: View {
         }
     }
 
+    /// A number field (a code, an amount, a phone number) opens on the number pad; leaving it, back to letters.
+    /// Only on the change: in the field, the user can still go to letters.
+    private func followFieldType() {
+        let numeric = model.wantsNumberPad
+        guard numeric != inNumberField else { return }
+        inNumberField = numeric
+        if numeric { if page != .emoji { page = .pad } } else if page == .pad { page = .letters; refreshShift() }
+    }
+
     private func switchLanguage() {
-        guard keyboardFixedLanguage == nil else { return }  // "Hovir English" / "Hovir Українська": fixed
+        guard keyboardFixedLanguage == nil else { return }  // Hovir Primary / Secondary: one language
         model.gestureHaptic()
         // the label: the old one slides out with the swipe, the new one in from the other side (both directions)
         let dir: CGFloat = spaceDX < 0 ? -1 : 1
@@ -767,7 +975,10 @@ struct FullKeyboard: View {
         withTransaction(t) {
             labelLang = typingLang
             outOffset = 0; outOpacity = 1
-            typingLang = typingLang == "uk" ? "en" : "uk"
+            // the next language one way or the other, round the list (Ukrainian, English, the downloaded ones)
+            let all = Bridge.typingLanguages
+            let i = all.firstIndex(of: typingLang) ?? 0
+            typingLang = all.isEmpty ? typingLang : all[(i + (dir < 0 ? all.count - 1 : 1)) % all.count]
             langOffset = -distance * dir; langOpacity = 0
         }
         withAnimation(.smooth(duration: 0.2)) {
@@ -798,7 +1009,8 @@ struct FullKeyboard: View {
             switch spaceMode {
             case .tap:
                 model.space()
-                if page != .letters { page = .letters }  // like iOS: space after a number goes back to letters
+                // like iOS: space after a number goes back to letters (the pad stays: it has no space bar)
+                if page == .numbers || page == .symbols { page = .letters }
                 refreshShift()
             case .swipe:
                 if abs(spaceDX) > 40 { switchLanguage() }
@@ -810,7 +1022,23 @@ struct FullKeyboard: View {
             withAnimation(.easeOut(duration: 0.15)) { spaceMode = .tap }
         }
         if k == .mic {
-            if let at = micDownAt, CACurrentMediaTime() - at > Self.pushToTalk, model.showsRecording { model.micTapped() }
+            redoTimer?.invalidate(); redoTimer = nil
+            if micDeferred {
+                micDeferred = false
+                if redoMenu {
+                    let choice = redoChoice
+                    withAnimation(.easeOut(duration: 0.12)) { redoMenu = false }
+                    redoChoice = nil
+                    switch choice {
+                    case 0: model.redoDictation()
+                    case 1: model.rewriteHeld()
+                    default: break  // let go on the mic itself: nothing
+                    }
+                }
+            } else if let at = micDownAt, CACurrentMediaTime() - at > Self.pushToTalk, model.showsRecording {
+                model.micTapped()
+                model.noteHeld()  // a held message: it can be redone or rewritten
+            }
             micDownAt = nil
         }
         if k == .page {
@@ -820,6 +1048,127 @@ struct FullKeyboard: View {
                 refreshShift()
             }
         }
-        if case .char = k { altTimer?.invalidate(); altTimer = nil }
+        if case .char = k {
+            altTimer?.invalidate(); altTimer = nil
+            if altPanelKey == k {
+                // the held letter was typed on the press; the other choice takes its place
+                if altChoice > 0, altChoice < altOptions.count {
+                    model.backspace()
+                    model.type(altOptions[altChoice])
+                }
+                withAnimation(.easeOut(duration: 0.1)) { altPanelKey = nil }
+                altChoice = 0
+            }
+        }
+    }
+}
+
+/// Above the mic, held right after a dictated message: two round buttons, ↺ (dictate it again) and ✦ (rewrite
+/// with Apple Intelligence), in one bubble of the keys' callout colour; the one under the finger in the mic's
+/// blue. With the cursor inside the message, a text cursor at the left: both start from there.
+struct RedoMenu: View {
+    let choice: Int?
+    let canRewrite: Bool
+    var fromHere = false
+
+    private static let circle: CGFloat = 56
+    private static let gap: CGFloat = 14
+    private static let pad: CGFloat = 6
+    private static let cursor: CGFloat = 18
+
+    static func width(fromHere: Bool, canRewrite: Bool) -> CGFloat {
+        let count: CGFloat = canRewrite ? 2 : 1
+        let items = (fromHere ? cursor + 12 + gap : 0) + count * circle + (count - 1) * gap
+        return items + 2 * (pad + 4)
+    }
+
+    /// Where Again ends and Rewrite begins, from the menu's centre.
+    static func split(fromHere: Bool, canRewrite: Bool) -> CGFloat {
+        let fromLeft = pad + 4 + (fromHere ? cursor + 12 + gap : 0) + circle + gap / 2
+        return fromLeft - width(fromHere: fromHere, canRewrite: canRewrite) / 2
+    }
+
+    var body: some View {
+        // Solid colours, no Liquid Glass: a keyboard extension doesn't render it (it, and what it covered,
+        // came out invisible)
+        HStack(spacing: Self.gap) {
+            if fromHere {
+                Image(systemName: "character.cursor.ibeam")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: Self.cursor + 12, height: Self.cursor + 12)
+                    .background(Circle().fill(Color.primary.opacity(0.08)))
+            }
+            option(0, "arrow.counterclockwise", fromHere ? "Again from here" : "Again")
+            if canRewrite { option(1, "wand.and.sparkles", fromHere ? "Rewrite from here" : "Rewrite") }
+        }
+        .padding(Self.pad + 4)  // room for the picked one's ring
+        .background(Color.calloutFace, in: .capsule)
+        // a hairline edge, no shadow (the shadow smeared over the keys)
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+        .animation(.snappy(duration: 0.15), value: choice)
+    }
+
+    /// monochrome, as the letter popups: the icon in the text colour on a faint circle; under the finger, the
+    /// same lighter fill as a picked letter (AltPanel)
+    private func option(_ i: Int, _ symbol: String, _ name: String) -> some View {
+        let on = choice == i
+        return Image(systemName: symbol)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(.primary)
+            .frame(width: Self.circle, height: Self.circle)
+            .background(Circle().fill(Color.primary.opacity(on ? 0.16 : 0.06)))
+            .accessibilityLabel(name.localized)
+    }
+}
+
+/// A pressed letter's popup, and a held і / г's choices side by side (і ї), as on Apple's keyboard: one rounded
+/// panel, each choice a little bigger than a key, the one under the finger on a lighter square.
+struct AltPanel: View {
+    let options: [String]
+    let choice: Int
+    let keyWidth: CGFloat
+    let keyHeight: CGFloat
+    /// the letter's long-press alternate, small in the corner (a single letter's popup only)
+    var hint: String? = nil
+
+    static let pad: CGFloat = 6
+    static let spacing: CGFloat = 4
+    static func optionWidth(_ keyWidth: CGFloat) -> CGFloat { keyWidth * 1.2 }
+    static func optionHeight(_ keyHeight: CGFloat) -> CGFloat { keyHeight * 1.2 }
+    static func width(count: Int, keyWidth: CGFloat) -> CGFloat {
+        CGFloat(count) * optionWidth(keyWidth) + CGFloat(max(count - 1, 0)) * spacing + 2 * pad
+    }
+    static func height(_ keyHeight: CGFloat) -> CGFloat { optionHeight(keyHeight) + 2 * pad }
+    private static let corner = FullKeyboard.keyRadius + pad + 6
+
+    var body: some View {
+        HStack(spacing: Self.spacing) {
+            ForEach(Array(options.enumerated()), id: \.offset) { i, letter in
+                Text(letter)
+                    .font(.system(size: FullKeyboard.letterSize(letter) * 1.25))
+                    .foregroundStyle(.primary)
+                    .frame(width: Self.optionWidth(keyWidth), height: Self.optionHeight(keyHeight))
+                    .background(RoundedRectangle(cornerRadius: FullKeyboard.keyRadius + 2, style: .continuous)
+                        // the picked one's lighter square only among several choices: a pressed letter's popup is
+                        // just the letter, no box inside the box
+                        .fill(i == choice && options.count > 1 ? Color.primary.opacity(0.14) : .clear))
+                    .overlay(alignment: .topTrailing) {
+                        if let hint, options.count == 1 {
+                            Text(hint)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 3)
+                                .padding(.trailing, 5)
+                        }
+                    }
+            }
+        }
+        .padding(Self.pad)
+        .background(RoundedRectangle(cornerRadius: Self.corner, style: .continuous).fill(Color.calloutFace))
+        .overlay(RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+        .animation(.snappy(duration: 0.12), value: choice)
+        .allowsHitTesting(false)
     }
 }

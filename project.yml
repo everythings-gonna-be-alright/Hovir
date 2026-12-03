@@ -2,7 +2,7 @@
 name: Hovir
 options:
   bundleIdPrefix: com.mju5bgnrys
-  developmentLanguage: en  # interface: English, Ukrainian (string catalogs in App, Keyboard, Widgets)
+  developmentLanguage: en  # interface: English, Ukrainian, Spanish, Italian, Portuguese, French, German (string catalogs)
   deploymentTarget:
     iOS: "18.0"
 settings:
@@ -11,8 +11,8 @@ settings:
     DEVELOPMENT_TEAM: MJU5BGNRYS
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.3.0"    # the App Store version (all targets must match)
-    CURRENT_PROJECT_VERSION: "9" # build number: bump for every upload
+    MARKETING_VERSION: "1.4.0"    # the App Store version (all targets must match)
+    CURRENT_PROJECT_VERSION: "10" # build number: bump for every upload
     HEADER_SEARCH_PATHS: $(SRCROOT)/../tinyasr/include $(SRCROOT)/Vendor/marisa/include $(SRCROOT)/Vendor/marisa/lib
 targets:
   Hovir:
@@ -27,6 +27,11 @@ targets:
       - path: Resources/en-ru-uk.tzf
         buildPhase: resources
       - path: Resources/silero_vad.onnx
+        buildPhase: resources
+      # tinylid (language ID, WebAssembly + model): which side of a translation pair is speaking
+      - path: Resources/tinylid.wasm
+        buildPhase: resources
+      - path: Resources/tinylid.bin
         buildPhase: resources
       # marisa-trie 0.3.1 (BSD-2-Clause): reads the Ukrainian stress dictionary for the HolosTTS voice
       - path: Vendor/marisa/lib
@@ -54,7 +59,6 @@ targets:
       - sdk: CoreML.framework
       - sdk: libz.tbd
       - sdk: libsqlite3.tbd
-      - target: HovirKeyboard
       - target: HovirKeyboardEN
       - target: HovirKeyboardUK
       - target: HovirWidgets
@@ -115,36 +119,6 @@ targets:
         CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO  # onnxruntime's headers
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-  HovirKeyboard:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: Keyboard
-        excludes: ["Info*.plist"]  # each keyboard's own Info.plist is set below, not copied as a resource
-      - Shared
-    entitlements:
-      path: Keyboard/Keyboard.entitlements
-      properties:
-        com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
-    info:
-      path: Keyboard/Info.plist
-      properties:
-        CFBundleDisplayName: Hovir Multilang
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.keyboard-service
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
-          NSExtensionAttributes:
-            IsASCIICapable: false
-            PrefersRightToLeft: false
-            PrimaryLanguage: en-US
-            RequestsOpenAccess: true
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mju5bgnrys.hovir.keyboard
-        TARGETED_DEVICE_FAMILY: "1"  # iPhone only (XcodeGen's per-target default is 1,2)
   HovirKeyboardEN:
     type: app-extension
     platform: iOS
@@ -157,10 +131,10 @@ targets:
       properties:
         com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
     info:
-      path: Keyboard/Info-en.plist
+      path: Keyboard/Info-en.plist  # Hovir Primary (target and bundle ID kept from "Hovir English": added keyboards stay; Hovir Multilang, the third keyboard, is gone: Primary is Multilang by default)
       properties:
-        CFBundleDisplayName: Hovir English
-        HovirLanguage: en  # one fixed language: no space-bar language swipe
+        CFBundleDisplayName: Hovir Primary
+        HovirSlot: primary  # its language chosen in Hovir › Settings › Keyboard (Multilang unless changed)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
@@ -170,7 +144,7 @@ targets:
           NSExtensionAttributes:
             IsASCIICapable: false
             PrefersRightToLeft: false
-            PrimaryLanguage: en-US
+            PrimaryLanguage: mul  # its language is set in the app
             RequestsOpenAccess: true
     settings:
       base:
@@ -188,10 +162,10 @@ targets:
       properties:
         com.apple.security.application-groups: [group.com.mju5bgnrys.hovir]
     info:
-      path: Keyboard/Info-uk.plist
+      path: Keyboard/Info-uk.plist  # Hovir Secondary (kept from "Hovir Українська")
       properties:
-        CFBundleDisplayName: Hovir Українська
-        HovirLanguage: uk  # one fixed language: no space-bar language swipe
+        CFBundleDisplayName: Hovir Secondary
+        HovirSlot: secondary  # one language, chosen in Hovir › Settings › Keyboard (Ukrainian unless changed)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.
@@ -201,7 +175,7 @@ targets:
           NSExtensionAttributes:
             IsASCIICapable: false
             PrefersRightToLeft: false
-            PrimaryLanguage: uk-UA
+            PrimaryLanguage: mul  # its language is set in the app
             RequestsOpenAccess: true
     settings:
       base:
@@ -215,6 +189,7 @@ targets:
       - path: Share
         excludes: ["Info.plist", "*.entitlements"]
       - Shared/SharedInbox.swift
+      - Shared/AppLanguage.swift
     entitlements:
       path: Share/Share.entitlements
       properties:
@@ -253,6 +228,8 @@ targets:
       - LiveActivity
       - path: Shared/Shared.swift
       - path: Shared/Theme.swift
+      - path: Shared/AppLanguage.swift
+      - path: Shared/SpeechModels.swift
     info:
       path: Widgets/Info.plist
       properties:
