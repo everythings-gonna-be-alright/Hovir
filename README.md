@@ -37,7 +37,8 @@ Third-party components:
 
 | Component | Licence |
 |---|---|
-| [tinyasr](https://github.com/dkaraush/tinyasr) (speech recognition library and models) | GPL-3.0-or-later |
+| [tinyasr](https://github.com/dkaraush/tinyasr) (speech recognition library and models: Ukrainian/English in the app; Spanish/Italian/Portuguese and French/German downloaded on request) | GPL-3.0-or-later |
+| tinylid, part of tinyasr (spoken language identification, for translation between languages of different models) | GPL-3.0-or-later |
 | [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (training data of the speech models) | CC BY 3.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |

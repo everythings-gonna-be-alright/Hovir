@@ -6184,53 +6184,6 @@
         }
       }
     },
-    "Speech recognition library and models, by dkaraush.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бібліотека й моделі розпізнавання мовлення, від dkaraush."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biblioteca y modelos de reconocimiento de voz, de dkaraush."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libreria e modelli di riconoscimento vocale, di dkaraush."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biblioteca e modelos de reconhecimento de fala, por dkaraush."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biblioteca e modelos de reconhecimento de fala, por dkaraush."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bibliothèque et modèles de reconnaissance vocale, par dkaraush."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bibliothek und Modelle zur Spracherkennung, von dkaraush."
-          }
-        }
-      }
-    },
     "Start Dictating": {
       "extractionState": "manual",
       "localizations": {
@@ -22035,6 +21988,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weniger anzeigen"
+          }
+        }
+      }
+    },
+    "Speech recognition library and models (more languages downloaded on request), and tinylid, its spoken language identification. By dkaraush.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бібліотека й моделі розпізнавання мовлення (інші мови завантажуються на запит) і tinylid, її визначення мови мовлення. Автор: dkaraush."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biblioteca y modelos de reconocimiento de voz (más idiomas se descargan a petición) y tinylid, su identificación del idioma hablado. Por dkaraush."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libreria e modelli di riconoscimento vocale (altre lingue scaricate su richiesta) e tinylid, la sua identificazione della lingua parlata. Di dkaraush."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biblioteca e modelos de reconhecimento de fala (mais idiomas baixados sob demanda) e tinylid, sua identificação do idioma falado. Por dkaraush."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biblioteca e modelos de reconhecimento de fala (mais idiomas transferidos a pedido) e tinylid, a sua identificação do idioma falado. Por dkaraush."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothèque et modèles de reconnaissance vocale (d’autres langues téléchargées à la demande) et tinylid, son identification de la langue parlée. Par dkaraush."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spracherkennungsbibliothek und -modelle (weitere Sprachen auf Anfrage geladen) und tinylid, ihre Erkennung der gesprochenen Sprache. Von dkaraush."
           }
         }
       }

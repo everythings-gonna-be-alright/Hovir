@@ -696,7 +696,7 @@ struct AcknowledgementsView: View {
                note: "This app's source code. Free software: you may study, change and share it.",
                url: "https://github.com/everythings-gonna-be-alright/hovir"),
         Credit(name: "tinyasr", license: "GPL-3.0-or-later",
-               note: "Speech recognition library and models, by dkaraush.",
+               note: "Speech recognition library and models (more languages downloaded on request), and tinylid, its spoken language identification. By dkaraush.",
                url: "https://github.com/dkaraush/tinyasr"),
         Credit(name: "YODAS v3", license: "CC BY 3.0",
                note: "Speech data the recognition models were trained on (ESPnet).",
