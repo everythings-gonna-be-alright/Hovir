@@ -89,6 +89,10 @@ if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.pos
 registerProcessor("p",P)`;
 
 const words = a => (a || []).map(w => w.text);
+// a step that must not wait forever: iOS can leave WebKit's audio "interrupted" (a call, Siri, other audio, the app's
+// own recording), and then resume() / getUserMedia never settle. Before, every later press waited on that same
+// stuck promise, until the keyboard's process restarted (toggling Full Access was the only cure).
+const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + " timed out")), ms))]);
 function onWorker(ev) {
   const m = ev.data;
   if (m.type === "events") {
@@ -125,7 +129,14 @@ const engine = {
   // - the audio context and worklet are made once and kept (building them took ~0.3-0.5 s per press);
   // - opening the mic starts at the finger's touch-down (prewarm), and the context wakes in parallel;
   // - a touch without a press keeps the opened mic a few seconds (held), then closes it.
+  // the context and worklet again from scratch (after a stuck or closed context)
+  resetAudio() {
+    if (audio) { try { audio.node.disconnect(); audio.ctx.close(); } catch (_) {} }
+    audio = null;
+  },
   async ensureAudio() {
+    // closed (or left interrupted) by iOS: a new one
+    if (audio && (audio.ctx.state === "closed" || audio.ctx.state === "interrupted")) engine.resetAudio();
     if (audio) return;
     const ctx = new AudioContext();
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PROC], { type: "text/javascript" })));
@@ -146,8 +157,11 @@ const engine = {
     if (navigator.audioSession && navigator.audioSession.type !== "auto") navigator.audioSession.type = "auto";
     if (held) { clearTimeout(held.timer); const s = held.stream; held = null; opening = Promise.resolve(s); }
     if (!opening) {
-      opening = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-      opening.catch(() => { opening = null; });
+      const p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+      opening = p;
+      p.catch(() => { if (opening === p) opening = null; });
+      // given up on (timed out) and opened after all: closed at once, or iOS would show the mic in use
+      p.then(stream => { if (opening !== p && !(mic && mic.stream === stream) && !(held && held.stream === stream)) stream.getTracks().forEach(t => t.stop()); }, () => {});
     }
     return opening;
   },
@@ -176,32 +190,49 @@ const engine = {
     engine.openMic().then(stream => { if (!mic && opening) { opening = null; engine.hold(stream); } }).catch(() => {});
   },
   async start(langs, file) {
-    try {
-      const t0 = performance.now();
-      engine.setModel(file);
-      await engine.load();
-      if (mic) return;
-      const tLoad = performance.now();
-      await engine.ensureAudio();
-      const tCtx = performance.now();
-      const resumed = audio.ctx.state !== "running" ? audio.ctx.resume() : Promise.resolve();
-      const stream = await engine.openMic();
-      opening = null;
-      // the touch-down prewarm may have parked this very stream as held: it's dictating now, never closed by that timer
-      if (held && held.stream === stream) { clearTimeout(held.timer); held = null; }
-      const tMic = performance.now();
-      const source = audio.ctx.createMediaStreamSource(stream);
-      source.connect(audio.node);
-      await resumed;
-      const tResume = performance.now();
-      mic = { stream, source };
-      timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic };
-      worker.postMessage({ type: "start", langs });
-      native({ type: "listening" });
-    } catch (err) {
-      opening = null;
-      native({ type: "micError", text: (err && err.name ? err.name + ": " : "") + (err && err.message || err) });
+    // twice at most: a stuck context or mic request is dropped and everything opened afresh once
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await engine.startOnce(langs, file);
+        return;
+      } catch (err) {
+        const text = (err && err.name && err.name !== "Error" ? err.name + ": " : "") + (err && err.message || err);
+        const stuck = /timed out/.test(text);
+        opening = null;
+        if (stuck && attempt === 0) {
+          native({ type: "log", text: "retrying: " + text + " (context " + (audio ? audio.ctx.state : "none") + ")" });
+          engine.resetAudio();
+          continue;
+        }
+        native({ type: "micError", text });
+        return;
+      }
     }
+  },
+  async startOnce(langs, file) {
+    const t0 = performance.now();
+    engine.setModel(file);
+    await engine.load();
+    if (mic) return;
+    const tLoad = performance.now();
+    await engine.ensureAudio();
+    const tCtx = performance.now();
+    const resumed = audio.ctx.state !== "running" ? audio.ctx.resume() : Promise.resolve();
+    const stream = await within(engine.openMic(), 4000, "getUserMedia");
+    opening = null;
+    // the touch-down prewarm may have parked this very stream as held: it's dictating now, never closed by that timer
+    if (held && held.stream === stream) { clearTimeout(held.timer); held = null; }
+    const tMic = performance.now();
+    try {
+      await within(resumed, 3000, "audio resume");
+    } catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
+    const source = audio.ctx.createMediaStreamSource(stream);
+    source.connect(audio.node);
+    const tResume = performance.now();
+    mic = { stream, source };
+    timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic };
+    worker.postMessage({ type: "start", langs });
+    native({ type: "listening" });
   },
   // the mic kept open a few seconds after a stop (or a touch without a press), then closed
   hold(stream) {

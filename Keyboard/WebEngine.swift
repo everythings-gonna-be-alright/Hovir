@@ -144,6 +144,8 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         case "stopped":
             state = .ready
             onStopped?()
+        case "log":
+            debugLog(m["text"] as? String ?? "")
         case "micError", "error":
             state = .failed(m["text"] as? String ?? type)
             debugLog("\(type): \(m["text"] ?? "")")
