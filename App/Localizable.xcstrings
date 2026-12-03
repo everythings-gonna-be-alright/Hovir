@@ -87,6 +87,12 @@
             "state": "translated",
             "value": "%@ Sätze"
           }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "фраз: %@"
+          }
         }
       }
     },
@@ -132,6 +138,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@%% von %@ MB · Hovir geöffnet lassen"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@%% з %2$@ МБ · не закривайте Hovir"
           }
         }
       }
