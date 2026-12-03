@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.4.0
+
+- **Seven languages.** Spanish, Italian, Portuguese, French and German join Ukrainian and English: download a language group once, then dictate offline in the app and the keyboard. The app itself is translated into all seven (Russian-language phones get Ukrainian).
+- **Translation between any two.** New pairs such as Ukrainian ⇄ Portuguese: Hovir hears who is speaking (on-device language identification) and translates for the other. Hold Translate to choose both languages and download what's missing; Apple's language packs per pair in Settings › Translation.
+- **Hovir Primary and Hovir Secondary.** Two keyboards, each set to a language of its own or to Multilang (which languages to swipe between is up to you). They replace Hovir English, Hovir Українська and Hovir Multilang.
+- **Say it again, or rewrite.** After dictating, hold the mic: dictate it again, or let Apple Intelligence clean it up, from the start or from the cursor. On the mic-only keyboard too.
+- **A better full keyboard.** Autocorrect like the system's, accents on a held letter, each language's own layout (QWERTY, AZERTY, QWERTZ), a number pad in number fields, emoji on the 123 page, letters sized like the system's.
+- **Your own voices.** Add a Supertonic voice style from Files as a new speaker for the Natural Voice.
+- **Clearer setup.** The welcome tour asks for the keyboard first and lets you try it, then offers the voices (the Ukrainian one by default); downloads show their progress at the top.
+- **Tips.** Optional tips in Settings › Support Hovir, which unlock nothing.
+- **Privacy, enforced.** Network requests only to declared hosts over HTTPS, with checked redirects; every download pinned and checked by SHA-256.
+- **Fixes.** Translation right after the first download, the player not opening, the Translate button reacting late, and many smaller ones.
+
+## 1.3
+
+- **Listening queue.** Share more while Hovir reads, and it plays on by itself, even with the screen locked.
+- **Mini player.** Swipe the player down and keep listening while you use the app.
+- **Share text.** Share selected text from any app to hear it.
+- **Enhanced Ukrainian voice (beta).** HolosTTS, with better stress in words and names; a more natural voice for English.
+- **Faster keyboard mic**, and fewer phrases lost in noisy places.
+- **New icon** and a redesigned welcome tour.
+- **Fixes.** A crash at launch on iOS 18, and many smaller fixes.
+
 ## 1.2
 
 - **Listen & Translate.** Share any web page to Hovir: it reads the article aloud, without menus, ads or comments. Pages in other languages are translated into English, and you can switch to Ukrainian. Speed 1×, 1.5×, 2×, and it keeps reading with the screen locked, with Lock Screen controls.
