@@ -1,5 +1,7 @@
 # Hovir — notes for agents
 
+Tooling (tests, coverage, App Store screenshots in every language, App Store Connect): `AGENTS.md`.
+
 On-device dictation, translation and reading aloud for iPhone (Ukrainian and English), with a custom keyboard.
 SwiftUI, iOS 18+ (Liquid Glass on iOS 26). Nothing leaves the phone: no analytics, no telemetry, no accounts.
 

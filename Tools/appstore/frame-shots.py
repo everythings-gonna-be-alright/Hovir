@@ -4,6 +4,7 @@ subtitle, and the app's screen in an iPhone, like the English and Ukrainian ones
 from capture-shots.sh; this lays them out with Chrome (headless) from an HTML template.
 
   python3 -I Tools/appstore/frame-shots.py es it pt fr de      # -> Tools/appstore/shots/final/<lang>/*.png
+  (no languages: all of them: en uk es it pt fr de; JOBS=6 Chrome processes at once)
 """
 import html, os, subprocess, sys, tempfile
 
@@ -12,6 +13,22 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # per language: screen -> (label, headline line 1, headline line 2 (blue), subtitle)
 TEXT = {
+    "en": {
+        "01-privacy": ("Private by design", "Your voice never", "leaves your iPhone.", "Dictation, translation and voices\nrun entirely on device."),
+        "02-listen": ("Listen", "Any page,", "read aloud.", "Share a page or text from any app.\nHovir reads it to you."),
+        "05-translation": ("Translation", "Talk across", "languages.", "Ukrainian ⇄ English, phrase by phrase.\nTranslated on device."),
+        "06-keyboard": ("Keyboard", "Write", "anywhere.", "Speak or type in any app with the Hovir keyboard.\nYour words stay on your iPhone."),
+        "07-history": ("History", "Everything", "in one place.", "Dictations, translations and articles.\nOnly on this iPhone."),
+        "badges": ["No cloud", "No data sharing", "No account"],
+    },
+    "uk": {
+        "01-privacy": ("Приватно за задумом", "Ваш голос не залишає", "ваш iPhone.", "Диктування, переклад і голоси\nпрацюють лише на пристрої."),
+        "02-listen": ("Слухати", "Будь-яка сторінка", "вголос.", "Поширте сторінку чи текст із будь-якого застосунку.\nHovir прочитає їх вам."),
+        "05-translation": ("Переклад", "Говоріть", "різними мовами.", "Українська ⇄ English, фраза за фразою.\nПереклад на пристрої."),
+        "06-keyboard": ("Клавіатура", "Пишіть", "будь-де.", "Говоріть чи друкуйте з клавіатурою Hovir.\nВаші слова лишаються на iPhone."),
+        "07-history": ("Історія", "Усе", "в одному місці.", "Диктування, переклади й статті.\nЛише на цьому iPhone."),
+        "badges": ["Без хмари", "Без передачі даних", "Без акаунта"],
+    },
     "es": {
         "01-privacy": ("Privado por diseño", "Tu voz nunca", "sale de tu iPhone.", "Dictado, traducción y voces\nfuncionan solo en el dispositivo."),
         "02-listen": ("Escuchar", "Cualquier página,", "en voz alta.", "Comparte una página o un texto desde cualquier app.\nHovir te lo lee."),
@@ -99,6 +116,9 @@ body {{ font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-ser
 def render(lang, screen):
     label, h1, h2, sub = TEXT[lang][screen]
     raw = os.path.join(HERE, "shots", "raw", lang, screen + ".png")
+    if not os.path.exists(raw):
+        print(f"missing {raw} (capture-shots.sh {lang})", file=sys.stderr)
+        return
     out_dir = os.path.join(HERE, "shots", "final", lang)
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, screen + ".png")
@@ -126,6 +146,8 @@ def render(lang, screen):
 
 
 if __name__ == "__main__":
-    for lang in sys.argv[1:] or TEXT.keys():
-        for screen in SCREENS:
-            render(lang, screen)
+    # every (language, screen) at once, a few Chrome processes at a time
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(lang, screen) for lang in (sys.argv[1:] or TEXT.keys()) for screen in SCREENS]
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", "6"))) as pool:
+        list(pool.map(lambda j: render(*j), jobs))

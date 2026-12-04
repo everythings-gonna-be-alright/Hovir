@@ -1,0 +1,90 @@
+# Hovir — tools for agents
+
+How to do the recurring release chores with the scripts in this repo. Project notes, layout and working rules
+are in `CLAUDE.md`; this file is the tooling around it: tests, App Store screenshots, App Store Connect.
+
+## Tests
+
+| Command | Runs |
+|---|---|
+| `scripts/test.sh SuiteA SuiteB` | those suites (the usual way: the feature's suites) |
+| `scripts/test.sh` | everything (only when asked) |
+| `scripts/test.sh IntegrationTests` | whole paths with the real parts (see below) |
+
+`Tests/IntegrationTests.swift` runs real paths end to end, with only the network, the voice and Apple's
+translation stood in for:
+- voice messages to text: OGG/Opus and M4A fixtures (`voice-en.ogg`, `voice-uk.m4a`, made with macOS `say`)
+  through MediaReader and the real en-ru-uk model, the language told apart on its own;
+- a shared page fetched (StubServer), its article extracted, read aloud to the end, and in translation;
+- the Share extension's inbox to Listen, the keyboard's queued dictation to History;
+- the Siri "Read" shortcut to the player.
+
+Coverage (the whole suite, about 2 minutes):
+
+```sh
+sim=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone 1[6-9] Pro \(/ {print $2; exit}')
+xcodebuild test -project Hovir.xcodeproj -scheme Hovir -destination "id=$sim" -derivedDataPath build/sim \
+  -enableCodeCoverage YES -resultBundlePath build/cov.xcresult
+xcrun xccov view --report build/cov.xcresult | grep -E 'Hovir.app|\.swift'
+```
+
+## App Store screenshots (all languages, in parallel)
+
+```sh
+Tools/appstore/make-shots.sh                 # en uk es it pt fr de: build, capture, frame (~10 min)
+Tools/appstore/make-shots.sh es fr           # some languages
+JOBS=4 KEEP=1 NO_BUILD=1 Tools/appstore/make-shots.sh
+python3 -I Tools/appstore/asc_screenshots.py 1.4.0            # dry run of the upload
+python3 -I Tools/appstore/asc_screenshots.py 1.4.0 --apply    # upload (pages that have their own are kept)
+```
+
+What it does:
+1. Builds the Debug app for the simulator and installs it on the base simulator (`HOVIR_SIM`).
+2. **Four screens per language, in parallel** (`JOBS`, default 3; each simulator takes ~1.5 GB): a clone of
+   the base simulator per language (`Hovir shots <lang>`), each running `capture-shots.sh` for the main screen,
+   the player, a two-person conversation and History. The clones are deleted afterwards unless `KEEP=1`.
+3. **The keyboard shot, on the base simulator itself**, one language after another: a clone loses the keyboard's
+   Full Access (as a reinstall does on a phone), and without it the keyboard can't read which language to type in.
+4. **The framed images** (`frame-shots.py`, Chrome headless, several at once): the hovir logo, a label, a
+   two-line headline (the second line blue), a subtitle (badges on the first), the screen in an iPhone frame;
+   1206 × 2622, the size the store's `APP_IPHONE_61` set takes.
+
+Out: `Tools/appstore/shots/raw/<lang>/` (the app) and `shots/final/<lang>/` (for the store); logs in
+`shots/logs/`. The folder is git-ignored: it's made again each time.
+
+The base simulator is prepared once, by hand (clones copy it all):
+- the Hovir keyboard added in Settings › General › Keyboard, **Allow Full Access** on;
+- the app opened once; the language groups downloaded: launch with `HOVIR_DOWNLOAD_MODEL=en-es-it-pt`, then
+  `fr-de` (`SIMCTL_CHILD_HOVIR_DOWNLOAD_MODEL=… xcrun simctl launch <sim> com.mju5bgnrys.hovir`).
+
+Robustness built in (each came from a real failure): a warm-up launch first (fresh clones are slow, the
+keyboard slow to load the first time); launches retried for up to a minute, the simulator restarted once if a
+clone won't start the app; a blank screenshot (< 150 KB) taken again; waits scaled with the simulators running.
+
+Where things are:
+- the screens' sample content in each language: `App/Debug/DemoContent.swift` (article, conversation, chat,
+  History), Debug builds only;
+- the headlines, labels, subtitles and badges per language: `TEXT` in `Tools/appstore/frame-shots.py`;
+- the screens and their debug switches: `Tools/appstore/capture-shots.sh` (`HOVIR_SHOTS`, `HOVIR_DEMO_LANG`,
+  `HOVIR_LISTEN_ARTICLE`, `HOVIR_DEMO_FEED`, `HOVIR_DEMO_HISTORY`, `HOVIR_KB_PREVIEW`; see CLAUDE.md).
+
+A new language: its demo content in `DemoContent.swift`, its texts in `frame-shots.py`, its locale in
+`asc_screenshots.py` (`LOCALES`) and in `capture-shots.sh` (`-AppleLanguages`), then `make-shots.sh <lang>`.
+
+## App Store Connect
+
+All through the App Store Connect API with an **App Manager** key: `~/.appstoreconnect/private_keys/
+AuthKey_<KEY_ID>.p8` (never in the repo); the key and issuer IDs are in `Tools/appstore/asc_tips.py`
+(`ASC_KEY_ID`, `ASC_ISSUER_ID` override them). Every script is a dry run unless `--apply`, and skips what's there.
+
+| Script | Does |
+|---|---|
+| `asc_tips.py [--apply]` | the three tips (consumables): names and descriptions in 7 languages, prices, all countries, review note and screenshot |
+| `asc_listing.py 1.4.0 [--apply]` | a version's store pages in 7 languages: name, subtitle, description, keywords, What's New, promotional text |
+| `asc_screenshots.py 1.4.0 [--apply]` | the framed screenshots to the pages that have none of their own |
+| `swift tip-images.swift Tools/appstore` | the tips' 1024 × 1024 images (the icon with one, two, three hearts) |
+
+The API can't: the Paid Apps agreement (bank, tax); a first in-app purchase's submission (it goes with an app
+version, ticked on the version's page in the website); emoji in a tip's display name. Building and uploading:
+`scripts/release.sh` (bump `CURRENT_PROJECT_VERSION` first); if Xcode's account is signed out, sign in again in
+Xcode › Settings › Accounts (an App Manager API key can't sign for the store).

@@ -521,22 +521,23 @@ struct FullKeyboard: View {
                 Text(page == .letters ? "123" : typingLang == "uk" ? "АБВ" : "ABC").font(.system(size: 15))  // Latin: ABC
             }
             .accessibilityHint("Touch and hold for emoji")
-            // on the number pad (it opens by itself in number fields): back to the numbers and punctuation. Not on
-            // the 123 / #+= pages: no pad key there
+            if model.needsGlobe {
+                key(.globe, width: 43) { Image(systemName: "globe") }
+            }
+            micKey()
+            // the number pad's way back to the numbers and punctuation (the pad opens by itself in number fields);
+            // after the mic, as the emoji below: the mic never moves
             if page == .pad {
                 key(.pad, width: 43) {
                     if page == .pad { Text(verbatim: "!#1").font(.system(size: 15)) }
                     else { Image(systemName: "circle.grid.3x3.fill").font(.system(size: 15)) }
                 }
             }
-            // the emoji on the number and symbol pages too (letters: hold 123)
+            // the emoji on the number and symbol pages too (letters: hold 123), after the mic: the mic stays where
+            // it is on every page
             if page == .numbers || page == .symbols {
                 key(.emoji, width: 43) { Image(systemName: "face.smiling").font(.system(size: 19)) }
             }
-            if model.needsGlobe {
-                key(.globe, width: 43) { Image(systemName: "globe") }
-            }
-            micKey()
             if page == .pad {
                 // the pad: a wide 0 where the space bar is, and the decimal point
                 key(.char("0"), width: nil, function: false) {
