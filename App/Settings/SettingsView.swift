@@ -10,15 +10,15 @@ struct SettingsView: View {
     @AppStorage("saveHistory") private var saveHistory = true
     @AppStorage("onboarded") private var onboarded = true
     @ObservedObject private var natural = NaturalVoice.shared
+    @State private var keyboardReady = Bridge.keyboardReady
+    @Environment(\.scenePhase) private var scenePhase
+    /// Keep Recordings is on (read again each time Settings shows: it's changed a page deeper)
+    @State private var recordingsOn = Bridge.recordings != .off
     #if DEBUG
     @State private var debugTranslation = false
     @State private var debugKeyboard = false
     @State private var debugVoice = false
     @State private var debugDictation = false
-    @State private var keyboardReady = Bridge.keyboardReady
-    @Environment(\.scenePhase) private var scenePhase
-    /// Keep Recordings is on (read again each time Settings shows: it's changed a page deeper)
-    @State private var recordingsOn = Bridge.recordings != .off
     @State private var debugHistory = false
     @State private var debugMemos = false
     #endif
@@ -140,7 +140,6 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $debugHistory) { HistorySettings() }
             .navigationDestination(isPresented: $debugMemos) { VoiceMemoSettings() }
             .onAppear {
-                recordingsOn = Bridge.recordings != .off
                 switch ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] {
                 case "translation": debugTranslation = true
                 case "keyboard": debugKeyboard = true
@@ -152,7 +151,7 @@ struct SettingsView: View {
                 }
             }
             #endif
-            .onAppear { keyboardReady = Bridge.keyboardReady; natural.preload() }
+            .onAppear { keyboardReady = Bridge.keyboardReady; recordingsOn = Bridge.recordings != .off; natural.preload() }
             .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
         }
     }
