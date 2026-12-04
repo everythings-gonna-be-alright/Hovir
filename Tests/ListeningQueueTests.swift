@@ -140,6 +140,69 @@ struct ListeningQueueTests {
     }
 
     /// What the list shows before a page is opened: its site; text: its first words.
+    /// An article left unfinished (the player closed), then a voice memo played from History: the memo goes before
+    /// the article, so the article carries on after it.
+    @Test func playingFromHistoryGoesBeforeAnUnfinishedItem() {
+        let q = ListeningQueue(file: file)
+        let memo = ListeningQueue.Source.text("A voice memo")
+        q.add(page1)          // playing
+        q.stop()              // closed halfway: not finished
+        q.play(memo)
+        #expect(q.items.map(\.source) == [memo, page1])
+        #expect(q.upNext.map(\.source) == [page1])
+    }
+
+    /// The same after an article that did play to the end: the memo goes after it (it isn't played again).
+    @Test func playingFromHistoryGoesAfterAFinishedItem() {
+        let q = ListeningQueue(file: file)
+        let memo = ListeningQueue.Source.text("A voice memo")
+        q.add(page1); q.add(page2)
+        q.finished(q.current!)    // played to the end…
+        q.stop()                  // …and the player closed
+        q.play(memo)
+        #expect(q.items.map(\.source) == [page1, memo, page2])
+        #expect(q.upNext.map(\.source) == [page2])
+    }
+
+    /// What's on the phone: an article left halfway, then a voice memo listed after it (played from History before).
+    /// The memo ends: the article plays, though it's above it in the list (finished items are skipped).
+    @Test func afterAnItemEndsTheNextUnfinishedPlays() {
+        let q = ListeningQueue(file: file)
+        let memo = ListeningQueue.Source.text("A voice memo")
+        q.add(page1); q.add(memo)      // the article playing, the memo after it
+        q.stop()                       // the article left halfway
+        q.play(q.items[1])             // the memo, where it is
+        q.finished(q.current!)
+        #expect(q.nextUnfinished?.source == page1)
+        q.playOn()
+        #expect(q.current?.source == page1)
+    }
+
+    /// Unfinished items after the current one come first; finished ones are skipped; nothing left: nothing plays.
+    @Test func playOnSkipsFinishedItems() {
+        let q = ListeningQueue(file: file)
+        q.add(page1); q.add(page2); q.add(text)
+        q.finished(q.items[1])         // page2 already heard
+        q.finished(q.current!)         // page1 ends
+        q.playOn()
+        #expect(q.current?.source == text)
+        q.finished(q.current!)
+        #expect(q.nextUnfinished == nil)
+        q.playOn()
+        #expect(q.current == nil)
+    }
+
+    /// Which items played to the end is kept across launches.
+    @Test func finishedIsKept() {
+        let q = ListeningQueue(file: file)
+        q.add(page1)
+        q.finished(q.current!)
+        q.stop()
+        let again = ListeningQueue(file: file)
+        again.play(text)
+        #expect(again.items.map(\.source) == [page1, text])
+    }
+
     @Test func titles() {
         #expect(ListeningQueue.Item(source: page1).title == "example.com")
         #expect(ListeningQueue.Item(source: text).title == "Перший абзац.")

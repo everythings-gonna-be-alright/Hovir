@@ -87,13 +87,17 @@ struct KeyboardCheckBanner: View {
     @Environment(\.openURL) private var openURL
     @State private var show = Bridge.keyboardNeedsCheck
     @AppStorage("keyboardCheckDismissed") private var dismissedFor = ""
+    /// swiped sideways: the card follows the finger; far enough (or flicked), it's dismissed
+    @State private var drag: CGFloat = 0
+
+    private func dismiss() { withAnimation(.smooth) { dismissedFor = Bundle.main.bundleURL.path } }
 
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "keyboard")
                     .font(.title3)
-                    .foregroundStyle(Color.brand)
+                    .foregroundStyle(.primary)   // black / white: a note, not a call to action
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Check the Hovir Keyboard").font(.subheadline.weight(.semibold))
                     Text("After an update iOS can turn off its Full Access. If the keyboard's mic doesn't work, turn Allow Full Access off and on.")
@@ -103,19 +107,39 @@ struct KeyboardCheckBanner: View {
                     }
                     .font(.footnote.weight(.semibold))
                     .buttonStyle(.borderless)
-                    .tint(Color.brand)
+                    .tint(.primary)
+                    .padding(.top, 4)   // set apart from the text above
                 }
                 Spacer(minLength: 0)
-                Button {
-                    withAnimation { dismissedFor = Bundle.main.bundleURL.path }
-                } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Button(action: dismiss) {
+                    // a finger-sized target around the small ×
+                    // plain grey (in a button, .secondary is a shade of its tint: it came out blue)
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Color(.secondaryLabel))
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .padding(.top, -14)
+                .padding(.trailing, -14)
                 .accessibilityLabel("Dismiss")
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.brand.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.06)))
+            // swipe it away, either side, as a notification
+            .offset(x: drag)
+            .opacity(1 - min(abs(drag) / 300, 0.6))
+            .gesture(DragGesture(minimumDistance: 12)
+                .onChanged { v in if abs(v.translation.width) > abs(v.translation.height) { drag = v.translation.width } }
+                .onEnded { v in
+                    let flung = abs(v.predictedEndTranslation.width) > 200
+                    if abs(drag) > 100 || flung {
+                        withAnimation(.smooth(duration: 0.25)) { drag = drag < 0 ? -500 : 500 }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { dismiss(); drag = 0 }
+                    } else {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { drag = 0 }
+                    }
+                })
+            .accessibilityAction(named: "Dismiss", dismiss)
             // the keyboard ran with Full Access since (back from Settings or from another app): gone
             .onChange(of: scenePhase) { if scenePhase == .active { withAnimation { show = Bridge.keyboardNeedsCheck } } }
             .transition(.opacity)

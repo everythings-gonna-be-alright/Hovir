@@ -8410,52 +8410,6 @@
         }
       }
     },
-    "Download %@ in Settings › Dictation first.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Спершу завантажте %@ у Налаштуваннях › Диктування."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primero descarga %@ en Ajustes › Dictado."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima scarica %@ in Impostazioni › Dettatura."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primeiro baixe %@ em Ajustes › Ditado."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primeiro baixe %@ em Ajustes › Ditado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargez d’abord %@ dans Réglages › Dictée."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lade zuerst %@ unter Einstellungen › Diktat."
-          }
-        }
-      }
-    },
     "Number Pad": {
       "localizations": {
         "uk": {
@@ -8728,6 +8682,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Startet…"
+          }
+        }
+      }
+    },
+    "Download %@ in Settings › Dictation first.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спершу завантажте %@ у Налаштуваннях › Диктування."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero descarga %@ en Ajustes › Dictado."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima scarica %@ in Impostazioni › Dettatura."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro baixe %@ em Ajustes › Ditado."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro baixe %@ em Ajustes › Ditado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargez d’abord %@ dans Réglages › Dictée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade zuerst %@ unter Einstellungen › Diktieren."
           }
         }
       }

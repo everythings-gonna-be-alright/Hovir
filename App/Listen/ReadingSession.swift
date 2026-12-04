@@ -11,10 +11,16 @@ protocol ReadingVoice: AnyObject {
     var speed: Float { get set }
     /// Get a line ready ahead of time (generate its audio), so say() of it starts at once.
     func prepare(_ text: String, lang: String)
+    /// Which line say() is about to read, of all of them (a recording plays that line's share of its audio).
+    func reading(line: Int, of lines: [String])
+    /// 0...1: how far into the line being said, when the voice knows (a recording); nil: estimated from the time
+    var lineProgress: Double? { get }
 }
 
 extension ReadingVoice {
     func prepare(_ text: String, lang: String) {}
+    func reading(line: Int, of lines: [String]) {}
+    var lineProgress: Double? { nil }
 }
 
 @MainActor
@@ -104,7 +110,9 @@ final class ReadingSession: ObservableObject {
         let before = lengths[..<i].reduce(0, +)
         let starts = Self.sentences(lines[i]).map(\.start)
         var inLine = Double(starts[min(sentence, starts.count - 1)])
-        if state == .playing, let lineStarted {
+        if state == .playing, let heard = voice.lineProgress {
+            inLine = heard * Double(lengths[i])   // a recording knows where it is
+        } else if state == .playing, let lineStarted {
             inLine += max(0, now.timeIntervalSince(lineStarted)) * Self.charactersPerSecond * Double(speed)
         }
         return (Double(before) + min(inLine, Double(lengths[i]))) / Double(total)
@@ -259,6 +267,7 @@ final class ReadingSession: ObservableObject {
                 text = own[min(k, own.count - 1)...].map(\.text).joined(separator: " ")
             }
             lineStarted = .now
+            voice.reading(line: i, of: lines)
             let spoken = await voice.say(text, lang: translated == nil ? article.lang : spokenLanguage)
             if Task.isCancelled { return }
             lineStarted = nil

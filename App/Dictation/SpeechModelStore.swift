@@ -36,14 +36,16 @@ final class SpeechModelStore: ObservableObject {
                 let dest = SpeechModel.directory.appendingPathComponent(m.fileName)
                 let part = dest.appendingPathExtension("part")
                 try await Task.detached { try Gunzip.file(tmp, to: part) }.value
+                // the multilingual keyboard's languages stay as they were: the new ones are offered in Settings ›
+                // Keyboard › Languages, ticked there by hand (all of them turned on at once was too many). Its set
+                // is pinned before the model lands, so the download doesn't change what it types.
+                if Bridge.keyboardLanguages == nil { Bridge.keyboardLanguages = Set(Bridge.typingLanguages) }
                 try? FileManager.default.removeItem(at: dest)
                 try FileManager.default.moveItem(at: part, to: dest)
                 // downloaded again on request: kept out of iCloud backups
                 var dir = SpeechModel.directory
                 var values = URLResourceValues(); values.isExcludedFromBackup = true
                 try? dir.setResourceValues(values)
-                // a keyboard with chosen languages gets the new ones too (taken out in Settings › Keyboard if unwanted)
-                if let chosen = Bridge.keyboardLanguages { Bridge.keyboardLanguages = chosen.union(m.languages) }
                 status[m] = .installed
             } catch {
                 status[m] = .failed(error.localizedDescription)

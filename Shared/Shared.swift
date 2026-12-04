@@ -58,6 +58,12 @@ enum Bridge {
 
     static var keyboardReady: Bool { FileManager.default.fileExists(atPath: keyboardURL.path) }
 
+    /// When the Hovir keyboard last came up with Full Access (it marks each appearance): the tour sees it switched to.
+    static var keyboardSeen: Date? {
+        let json = (try? Data(contentsOf: keyboardURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return (json?["seen"] as? Double).map(Date.init(timeIntervalSince1970:))
+    }
+
     // Recognition language, shared so the app's Settings and the keyboard's picker are one setting.
     // "" = automatic (Ukrainian + English). A file, like state.json, because cross-process defaults lag.
     private static var langsURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("langs.txt") }
@@ -104,9 +110,19 @@ enum Bridge {
     /// Settings › Keyboard › Languages; never none.
     static var typingLanguages: [String] {
         let all = offeredLanguages.map(\.code).filter { !$0.isEmpty }
-        guard let chosen = keyboardLanguages else { return all }
+        let chosen = keyboardLanguages ?? Set(defaultKeyboardLanguages(preferred: Locale.preferredLanguages, offered: all))
         let some = all.filter(chosen.contains)
         return some.isEmpty ? all : some
+    }
+
+    /// Never chosen: English and the iPhone's language (a Russian iPhone: Ukrainian, as the app); an English
+    /// iPhone, English only; a language that isn't here yet (or that Hovir doesn't type): English only. Order: the
+    /// local language first, as the space bar's swipe goes.
+    static func defaultKeyboardLanguages(preferred: [String], offered: [String]) -> [String] {
+        let first = preferred.first.map { Locale(identifier: $0).language.languageCode?.identifier ?? $0 } ?? "en"
+        let local = first == "ru" ? "uk" : first
+        guard local != "en", offered.contains(local) else { return ["en"] }
+        return [local, "en"]
     }
 
     /// The language of Hovir Primary / Hovir Secondary ("primary" / "secondary"), chosen in Settings › Keyboard,
@@ -217,12 +233,68 @@ struct QueuedDictation: Codable {
     var lang: String
     var date: Date
     var duration: Double
+    /// its recording (Keep Recordings › Main Screen and Keyboard): a WAV's name in the App Group's kb-audio
+    var audio: String? = nil
+}
+
+/// Settings › Dictation › Word Replacements: a word as it's heard, and what to write instead ("hover" → "Hovir").
+struct WordReplacement: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var from: String
+    var to: String
+}
+
+extension Bridge {
+    private static var replacementsURL: URL {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)!.appendingPathComponent("replacements.json")
+    }
+
+    /// The replacements, in the App Group: the keyboard applies them too.
+    static var replacements: [WordReplacement] {
+        get { (try? JSONDecoder().decode([WordReplacement].self, from: Data(contentsOf: replacementsURL))) ?? [] }
+        set { try? JSONEncoder().encode(newValue).write(to: replacementsURL, options: .atomic) }
+    }
+
+    /// The text with each replacement made: whole words or phrases only (not inside a longer word), whatever
+    /// their capitals; Cyrillic as Latin.
+    static func applyReplacements(_ text: String, _ list: [WordReplacement] = Bridge.replacements) -> String {
+        var out = text
+        for r in list {
+            let from = r.from.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !from.isEmpty else { continue }
+            let pattern = "(?<![\\p{L}\\p{N}])" + NSRegularExpression.escapedPattern(for: from) + "(?![\\p{L}\\p{N}])"
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+            out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out),
+                                              withTemplate: NSRegularExpression.escapedTemplate(for: r.to))
+        }
+        return out
+    }
+}
+
+/// Settings › Voice Memos › Keep Recordings: whose dictations keep their audio with the text (a voice memo).
+enum RecordingScope: String, CaseIterable {
+    case off
+    /// the main screen's button
+    case app
+    /// the main screen and the keyboard
+    case everywhere
 }
 
 extension Bridge {
     private static var dir: URL { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)! }
     private static var queueURL: URL { dir.appendingPathComponent("history-queue.json") }
     private static var translateURL: URL { dir.appendingPathComponent("translate.txt") }
+
+    private static var recordingsURL: URL { dir.appendingPathComponent("recordings.txt") }
+
+    /// Keep Recordings (off by default): in the App Group, the keyboard reads it too.
+    static var recordings: RecordingScope {
+        get { (try? String(contentsOf: recordingsURL, encoding: .utf8)).flatMap(RecordingScope.init) ?? .off }
+        set { try? newValue.rawValue.write(to: recordingsURL, atomically: true, encoding: .utf8) }
+    }
+
+    /// The keyboard's recordings until the app files them (WAV, 16 kHz mono 16-bit).
+    static var keyboardAudioDir: URL { dir.appendingPathComponent("kb-audio", isDirectory: true) }
 
     static func queueHistory(_ item: QueuedDictation) {
         var all = (try? JSONDecoder().decode([QueuedDictation].self, from: Data(contentsOf: queueURL))) ?? []

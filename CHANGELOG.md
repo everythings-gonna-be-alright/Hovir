@@ -13,7 +13,13 @@
 - **A steadier keyboard mic.** It recovers when iOS leaves its audio stuck (before, only switching Full Access off and on helped), a dictation right after another starts at once, and the key shows "Starting…" until the mic really listens.
 - **Setup help.** If the welcome tour was skipped, the main screen lists what's left; after an update, a note if the keyboard may have lost Full Access.
 - **Pages in your language.** A page in the app's language is read as written; others are translated into it.
-- **Tips.** Optional tips in Settings › Support Hovir, which unlock nothing.
+- **Voice memos.** Touch and hold the record button to keep your voice with its text in History (Settings › Recordings, off until you turn it on); recordings from the keyboard too, if you choose. Memos play in the player with a waveform you can drag like tape, and ⏪ ⏩ held wind it like a tape deck. Recordings with no words heard are kept as well.
+- **More dictation settings.** Stop after a few seconds of silence, copy the text when you finish, and your own word replacements (in the app and the keyboard).
+- **The Hovir icon's menu.** Touch and hold the app icon: Dictate, New Voice Memo, Translate, Read Clipboard.
+- **A clearer History entry.** Its details in one box (type, time, language, length, words), Listen, Copy and Share under it.
+- **A calmer player.** It pauses when you start dictating, and after an item ends it plays the next one you haven't finished.
+- **Keyboard languages your way.** English and your iPhone's language by default; a newly downloaded language waits until you switch it on.
+- **Tips.** Optional tips in Settings › Support Hovir, which unlock nothing; supporters get a thank-you with Hovir's heart badge.
 - **Privacy, enforced.** Network requests only to declared hosts over HTTPS, with checked redirects; every download pinned and checked by SHA-256.
 - **Fixes.** Translation right after the first download, the player not opening, the Translate button reacting late, and many smaller ones.
 

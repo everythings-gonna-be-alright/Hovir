@@ -22,6 +22,11 @@ struct OnboardingView: View {
     private static let voicesStep = 5
     @ObservedObject private var natural = NaturalVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
+    /// the voices ticked on the voices step (both, unless one is unticked): only those are downloaded
+    /// the Hovir keyboard came up on the try page (switched to with the globe)
+    @State private var hovirUp = false
+    @State private var wantNatural = true
+    @State private var wantHolos = true
     /// the try step's text field: what was typed or dictated into it, and whether it has the keyboard
     @State private var tried = ""
     @FocusState private var tryFocused: Bool
@@ -83,8 +88,9 @@ struct OnboardingView: View {
         }
         // the app's own background: the blue light rising from below, here from behind the main button
         .background {
-            // the last page glows orange (its button too); the home screen fades from it back to blue
-            ButtonLight(fromBottom: 110, warm: step == Self.steps - 1 ? 1 : 0)
+            // blue, except sharing (violet, as its tile) and the last page (orange, its button too); the home
+            // screen fades from the orange back to blue
+            ButtonLight(fromBottom: 110, warm: step == Self.steps - 1 ? 1 : 0, violet: step == 6 ? 1 : 0)
                 .ignoresSafeArea()
                 .animation(.smooth(duration: 0.7), value: step)
         }
@@ -189,10 +195,10 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "Natural voice",
                              text: "English and other languages.", mb: NaturalVoice.downloadMB,
-                             state: Self.rowState(naturalStatus))
+                             state: Self.rowState(naturalStatus), selected: $wantNatural)
                     VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Ukrainian voice",
                              text: "Holos, made for Ukrainian. Beta.", mb: HolosVoice.downloadMB,
-                             state: Self.rowState(holosStatus))
+                             state: Self.rowState(holosStatus), selected: $wantHolos)
                 }
                 .padding(20)
                 .glass(in: .rect(cornerRadius: Radius.card))
@@ -200,10 +206,11 @@ struct OnboardingView: View {
                 .animation(.smooth, value: holos.status)
 
                 if voicesOffered {
-                    Text("Optional. You can get them later in Settings › Voice.")
+                    Text("Tick the ones you want. You can get them later in Settings › Voice.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, 24)
@@ -220,10 +227,15 @@ struct OnboardingView: View {
         return status == .installed ? .ready : .offered
     }
 
-    /// Both voices that aren't here yet. The Ukrainian one becomes the voice for Ukrainian, the male blend.
+    /// a ticked voice is still to download
+    private var voicesChosen: Bool {
+        (wantNatural && Self.offered(naturalStatus)) || (wantHolos && Self.offered(holosStatus))
+    }
+
+    /// The ticked voices that aren't here yet. The Ukrainian one becomes the voice for Ukrainian, the male blend.
     private func downloadVoices() {
-        if Self.offered(natural.status) { natural.download() }
-        if Self.offered(holos.status) {
+        if wantNatural && Self.offered(natural.status) { natural.download() }
+        if wantHolos && Self.offered(holos.status) {
             holos.voice = "male"
             holos.enabled = true
             holos.download()
@@ -252,8 +264,7 @@ struct OnboardingView: View {
         StepLayout(symbol: keyboardReady ? "checkmark" : "keyboard.badge.ellipsis",
                    tile: keyboardReady ? Kind.translation : Kind.keyboard,
                    title: keyboardReady ? "Keyboard added" : "Add the keyboard",
-                   text: keyboardReady ? "Tap 🌐 in any app and switch to Hovir."
-                                       : "English and Ukrainian in one keyboard.") {
+                   text: keyboardReady ? "Tap 🌐 in any app and switch to Hovir." : keyboardLanguagesText) {
             if !keyboardReady {
                 VStack(spacing: 14) {
                     // the three taps on Hovir's page in iOS Settings (where Open Settings lands)
@@ -277,55 +288,72 @@ struct OnboardingView: View {
         }
     }
 
+    /// What the keyboard types, as it will (Bridge.typingLanguages: English and the iPhone's language, Ukrainian for
+    /// a Russian one): "Ukrainian and English in one keyboard."; an English iPhone, English with more in Settings.
+    private var keyboardLanguagesText: String {
+        guard let local = Bridge.typingLanguages.first(where: { $0 != "en" }) else {
+            return "Speak and type in English. Add more languages in Settings.".localized
+        }
+        // the language's name in the interface's language ("Ukrainian", "українська" → "Українська")
+        let ui = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        let name = (ui.localizedString(forLanguageCode: local) ?? Bridge.languageName(local)).capitalized(with: ui)
+        return String(format: "%@ and English in one keyboard.".localized, name)
+    }
+
     /// Try it: a text field with the keyboard up; switch to Hovir with 🌐, tap the mic, speak. A line under the
     /// field follows along: Hovir's keyboard came up (it ran with Full Access), then the words arrived.
     private var tryKeyboard: some View {
         // compact: it all has to fit above the keyboard, with the tour's buttons
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Try the keyboard")
-                .font(.title.bold())
-            StepLayout<EmptyView>.withSymbols("Tap 🌐 until Hovir appears, then tap the mic and say something.".localized)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(.title2.bold())
+                .padding(.bottom, 8)   // a little air before the steps
+            // two steps, each ticked as it happens: the globe (the Hovir keyboard came up), then the words
+            VStack(alignment: .leading, spacing: 6) {
+                TryStep(number: 1, done: hovirUp, active: !hovirUp,
+                        title: "Tap 🌐 below the keyboard",
+                        text: hovirUp ? "Hovir is on." : "Tap it until the Hovir keyboard appears.",
+                        symbol: "globe")
+                TryStep(number: 2, done: !tried.isEmpty, active: hovirUp && tried.isEmpty,
+                        title: "Tap the mic and say something",
+                        text: tried.isEmpty ? "Your words appear in the field below." : "It works.",
+                        symbol: nil)
+            }
             TextField("Your words appear here", text: $tried, axis: .vertical)
                 .font(.body)
-                .lineLimit(2...3)
+                .lineLimit(1...3)
                 .focused($tryFocused)
-                .padding(14)
+                .padding(12)
                 .glass(in: .rect(cornerRadius: Radius.card))
-            Label(tried.isEmpty ? (keyboardReady ? "Hovir keyboard is on." : "Switch to the Hovir keyboard with the globe key.")
-                                : "It works.",
-                  systemImage: tried.isEmpty ? (keyboardReady ? "mic" : "globe") : "checkmark.circle.fill")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(tried.isEmpty ? Color.secondary : Kind.translation)
-                // the same circled icon as the hint lines below, so all three line up
-                .labelStyle(TipLabelStyle(tint: tried.isEmpty ? .primary : Kind.translation))
-                .contentTransition(.symbolEffect(.replace))
-                .animation(.smooth, value: tried.isEmpty)
-            // what holding the mic does right after a message (the keyboard's redo menu): two short lines
-            VStack(alignment: .leading, spacing: 8) {
+                .padding(.top, 10)   // set apart from the steps above
+            // what holding the mic does right after a message (the keyboard's redo menu)
+            VStack(alignment: .leading, spacing: 6) {
                 Label("Then hold the mic to say it again.", systemImage: "arrow.counterclockwise")
                 if Rewriter.isAvailable {
                     Label("Or to rewrite English with Apple Intelligence.", systemImage: "wand.and.sparkles")
                 }
             }
-            .font(.subheadline)
+            .font(.footnote)
             .foregroundStyle(.secondary)
             .labelStyle(TipLabelStyle())
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 8)
-        .sensoryFeedback(.success, trigger: tried.isEmpty)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)   // clear of the back button and the progress bar above
+        .animation(.smooth, value: hovirUp)
+        .animation(.smooth, value: tried.isEmpty)
+        .sensoryFeedback(.success, trigger: hovirUp) { _, now in now }
+        .sensoryFeedback(.success, trigger: tried.isEmpty) { was, now in was && !now }
         .task {
             // the keyboard up a moment after the page slides in
+            let shown = Date()
             try? await Task.sleep(for: .milliseconds(500))
             tryFocused = true
-            // Hovir's keyboard drops its marker when it runs with Full Access: follow it while here
+            // Hovir's keyboard marks each appearance (with Full Access): up since this page opened = switched to
             while !Task.isCancelled {
                 keyboardReady = Bridge.keyboardReady
-                try? await Task.sleep(for: .seconds(1))
+                if let seen = Bridge.keyboardSeen, seen > shown.addingTimeInterval(-1) { hovirUp = true }
+                try? await Task.sleep(for: .milliseconds(400))
             }
         }
     }
@@ -367,7 +395,7 @@ struct OnboardingView: View {
         case 1: micGranted ? "Continue" : "Allow Microphone"
         case 3: keyboardReady ? "Continue" : "Open Settings"
         case 4: "Continue"
-        case 5: voicesOffered ? "Download Voices" : "Continue"
+        case 5: voicesChosen ? "Download Voices" : "Continue"
         case 6: "Continue"
         default: "Start Dictating"
         }
@@ -378,10 +406,10 @@ struct OnboardingView: View {
         }
         .glassButtonStyle(prominent: true)
         // the last page's button stands out: orange, off into the app
-        .tint(step == Self.steps - 1 ? Color.orange : nil)
+        .tint(step == Self.steps - 1 ? Color.orange : step == 6 ? Kind.article : nil)  // sharing violet, as its glow
         .controlSize(.large)
 
-        if step == Self.voicesStep && voicesOffered {
+        if step == Self.voicesStep && voicesChosen {
             Button("Not now") { next() }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
@@ -435,7 +463,7 @@ struct OnboardingView: View {
                 openedSettings = true
                 UIApplication.shared.open(url)
             }
-        case 5 where voicesOffered:
+        case 5 where voicesChosen:
             downloadVoices()  // stays on this step: the progress shows here, Continue moves on
         case 3, 4, 5, 6:
             tryFocused = false
@@ -641,6 +669,8 @@ private struct VoiceRow: View {
     let text: String
     let mb: Int
     let state: State
+    /// offered: ticked to be downloaded (tap the row to change)
+    @Binding var selected: Bool
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -656,14 +686,20 @@ private struct VoiceRow: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if case .downloading(let p) = state {
-                    ProgressView(value: p).tint(Color.brand).padding(.top, 6)
+                    ProgressView(value: p).tint(Color.primary).padding(.top, 6)
                 }
             }
             Spacer(minLength: 0)
             Group {
                 switch state {
                 case .offered:
-                    Text(String(format: "%lld MB".localized, mb))
+                    HStack(spacing: 8) {
+                        Text(String(format: "%lld MB".localized, mb))
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(selected ? Color.brand : Color.secondary)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
                 case .downloading(let p):
                     Text(verbatim: "\(Int(p * 100))%")
                 case .ready:
@@ -675,6 +711,10 @@ private struct VoiceRow: View {
             .monospacedDigit()
             .contentTransition(.numericText())
         }
+        .contentShape(.rect)
+        .onTapGesture { if state == .offered { withAnimation(.snappy(duration: 0.2)) { selected.toggle() } } }
+        .accessibilityAddTraits(state == .offered ? [.isButton] : [])
+        .accessibilityValue(state == .offered ? (selected ? "Selected" : "Not selected").localized : "")
     }
 }
 
@@ -831,5 +871,77 @@ private struct TourProgress: View {
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue(String(format: "Step %lld of %lld".localized, step + 1, steps))
+    }
+}
+
+/// A step of trying the keyboard: its number (a green check once done), what to do and a line under it; the one
+/// to do now is bright, its symbol breathing.
+private struct TryStep: View {
+    let number: Int
+    let done: Bool
+    let active: Bool
+    let title: String
+    let text: String
+    /// the thing to tap; nil: the keyboard's own record key (a blue key with a white dot), as it looks
+    let symbol: String?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            ZStack {
+                // the step to do in the text's own colour (black, white in dark mode), not blue
+                Circle().fill(done ? Kind.translation : active ? Color.primary : Color.secondary.opacity(0.25))
+                if done {
+                    Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                } else {
+                    Text(verbatim: "\(number)").font(.subheadline.weight(.bold))
+                        .foregroundStyle(active ? Color(.systemBackground) : .white)
+                }
+            }
+            .frame(width: 26, height: 26)
+            .contentTransition(.symbolEffect(.replace))
+            VStack(alignment: .leading, spacing: 2) {
+                StepLayout<EmptyView>.withSymbols(title.localized)
+                    .font(.headline)
+                    .foregroundStyle(done || active ? .primary : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                // the line under it only while it's the step to do, or once done (compact: above the keyboard)
+                if active || done {
+                    Text(text.localized).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            Group {
+                if let symbol {
+                    // the same 30 pt square as the record key beside the other step
+                    Image(systemName: symbol)
+                        .font(.system(size: 27, weight: .regular))
+                        .frame(width: 30, height: 30)
+                        .foregroundStyle(active ? Color.primary : .secondary)
+                } else {
+                    // the record key: a blue key with a white dot, small
+                    Image(systemName: "circle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)   // square, as the keyboard's record key
+                        .background(active ? Color.brand : Color.secondary.opacity(0.5),
+                                    in: .rect(cornerRadius: 8, style: .continuous))
+                }
+            }
+            .symbolEffect(.pulse, isActive: active)
+            .opacity(done ? 0.35 : 1)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 16)
+        .padding(.vertical, 12)
+        // both steps the same size, whichever has its line under the title
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .fill(active ? Color.primary.opacity(0.07) : Color.primary.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .strokeBorder(active ? Color.primary.opacity(0.6) : .clear, lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(done ? .isSelected : [])
     }
 }

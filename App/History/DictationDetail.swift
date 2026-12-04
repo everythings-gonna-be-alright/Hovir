@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One dictation, full text, selectable; actions in the toolbar.
+/// One History entry: its facts, its actions, then its text (selectable).
 struct DictationDetail: View {
     private let entry: Dictation
     @EnvironmentObject private var history: HistoryStore
@@ -18,87 +18,30 @@ struct DictationDetail: View {
 
     private var words: Int { item.text.split(whereSeparator: \.isWhitespace).count }
 
+    /// what it is: a voice memo when it kept its recording, else its kind (Voice Note, Keyboard, Article…)
+    private var kindName: String { item.recording != nil ? "Voice Memo".localized : HistoryView.name(item.kind) }
+
+    /// Its facts in a box, then the actions (Listen first, in Liquid Glass), then the text; the rarer actions in
+    /// the ⋯ menu.
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                // everything about the entry, and what can be done with it, first; then the text itself
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-                    meta(item.url == nil ? "Recorded" : "Saved", item.date.formatted(date: .abbreviated, time: .shortened))
-                    if !item.lang.isEmpty { meta("Language", item.lang.uppercased()) }
-                    if let url = item.url, let site = HistoryView.site(url) {
-                        meta("Source", site)
-                    } else {
-                        meta("Length", Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .wide)))
-                    }
-                    meta("Words", "\(words)")
-                }
-                .font(.subheadline)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background.secondary, in: .rect(cornerRadius: 20))
-
-                HStack(spacing: 12) {
-                    // read it aloud from the saved text (no network), with speed and translation
-                    Button { NowPlaying.shared.open(.saved(item)) } label: {
-                        Label("Listen", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .glassButtonStyle(prominent: true)
-                    .tint(Color.brand)
-                    // something is already being read: this can wait its turn instead of interrupting it
-                    if nowPlaying.model != nil {
-                        let queued = queue.items.contains { $0.source == .saved(item) }
-                        Button { queue.enqueue(.saved(item)) } label: {
-                            Label(queued ? "In Queue" : "Add to Queue", systemImage: queued ? "checkmark" : "text.badge.plus")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .glassButtonStyle()
-                        .disabled(queued)
-                        .sensoryFeedback(.success, trigger: queued)
-                    }
-                    // a saved article: its page, in Safari (only its icon when three buttons share the row)
-                    if let url = item.url {
-                        Link(destination: url) {
-                            if nowPlaying.model != nil {
-                                Image(systemName: "safari").padding(.horizontal, 4)
-                            } else {
-                                Label("Original", systemImage: "safari").frame(maxWidth: .infinity)
-                            }
-                        }
-                        .glassButtonStyle()
-                        .accessibilityLabel("Original")
-                    }
-                }
-                .controlSize(.large)
-                .lineLimit(1)
-
+            VStack(alignment: .leading, spacing: 20) {
+                // everything about it first, then what to do with it (Listen, Share…), then the text itself
+                info
+                actions
                 SavedText(text: item.text, headline: item.kind == .article)
-
                 if let t = item.translation {
                     TranslationCard(text: t)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
         .navigationTitle(HistoryView.dayTitle(Calendar.current.startOfDay(for: item.date)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if Rewriter.isAvailable {
-                    Button("Rewrite", systemImage: "wand.and.stars") { rewriting = true }
-                }
-                Button("Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.string = item.text
-                    copied.toggle()
-                }
-                ShareLink(item: item.text) { Image(systemName: "square.and.arrow.up") }
-                Menu {
-                    Button("Edit", systemImage: "pencil") { editing = true }
-                    Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .accessibilityLabel("More")
-            }
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
         .sheet(isPresented: $editing) {
             TextEditSheet(text: item.text) { history.update(item, text: $0) }
@@ -117,11 +60,106 @@ struct DictationDetail: View {
         .sheet(isPresented: $rewriting) { RewriteView(original: item.text) }
     }
 
-    private func meta(_ label: String, _ value: String) -> some View {
-        GridRow {
-            Text(label.localized).foregroundStyle(.secondary)
-            Text(value)
+    /// Everything about it, one fact a row (as iOS's Info panels): what it is, when, language, length or source,
+    /// words.
+    private var info: some View {
+        VStack(spacing: 0) {
+            infoRow("Type", kindName)
+            Divider()
+            infoRow(item.url == nil ? "Recorded" : "Saved", item.date.formatted(date: .abbreviated, time: .shortened))
+            if !item.lang.isEmpty {
+                Divider()
+                infoRow("Language", Bridge.languageName(item.lang))
+            }
+            if let url = item.url, let site = HistoryView.site(url) {
+                Divider()
+                infoRow("Source", site)
+            } else if item.duration > 0 {
+                Divider()
+                infoRow("Length", Duration.seconds(item.duration.rounded()).formatted(.time(pattern: .minuteSecond)))
+            }
+            Divider()
+            infoRow("Words", "\(words)")
         }
+        .padding(.horizontal, 16)
+        .background(.background.secondary, in: .rect(cornerRadius: 20, style: .continuous))
+    }
+
+    private func infoRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label.localized).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(value).multilineTextAlignment(.trailing).monospacedDigit()
+        }
+        .font(.subheadline)
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The actions, under the facts: Listen (or Play, for a recording) tinted, the others clear glass circles.
+    private var actions: some View {
+        GlassGroup(spacing: 10) {
+            HStack(spacing: 10) {
+                Button { NowPlaying.shared.open(.saved(item)) } label: {
+                    Label(item.recording != nil ? "Play" : "Listen", systemImage: "play.fill")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .glass(in: Capsule(), tint: Color.brand, interactive: true)
+                        .contentShape(Capsule())   // the whole pill takes the tap, not only its label
+                }
+                circle(copied ? "checkmark" : "doc.on.doc", label: "Copy") {
+                    UIPasteboard.general.string = item.text
+                    copied.toggle()
+                }
+                ShareLink(item: item.text) { circleFace("square.and.arrow.up") }
+                    .accessibilityLabel("Share")
+                if Rewriter.isAvailable {
+                    circle("wand.and.stars", label: "Rewrite") { rewriting = true }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func circleFace(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 18, weight: .medium))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 52, height: 52)
+            .glass(in: Circle(), interactive: true)
+            .contentShape(Circle())
+    }
+
+    private func circle(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { circleFace(symbol) }
+            .accessibilityLabel(label.localized)
+    }
+
+    /// The rarer actions: edit, queue it, the page it came from, its recording as a file, delete.
+    private var moreMenu: some View {
+        Menu {
+            Button("Edit", systemImage: "pencil") { editing = true }
+            // something is already being read: this can wait its turn instead of interrupting it
+            if nowPlaying.model != nil {
+                let queued = queue.items.contains { $0.source == .saved(item) }
+                Button(queued ? "In Queue" : "Add to Queue", systemImage: queued ? "checkmark" : "text.badge.plus") {
+                    queue.enqueue(.saved(item))
+                }
+                .disabled(queued)
+            }
+            if let url = item.url {
+                Link(destination: url) { Label("Original", systemImage: "safari") }
+            }
+            if let url = item.recording {
+                ShareLink(item: url) { Label("Share Recording", systemImage: "waveform") }
+            }
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .accessibilityLabel("More")
     }
 }
 

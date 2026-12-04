@@ -71,7 +71,8 @@ final class KeyboardModel: ObservableObject {
         // the keyboard types what was said, never a translation (translation is the app's)
         web.onCommit = { [weak self] w in
             guard let self else { return }
-            let text = Self.clean(w)
+            // Settings › Dictation › Word Replacements, as in the app
+            let text = Bridge.applyReplacements(Self.clean(w))
             guard !text.isEmpty else { return }
             webFirstChunk = false
             webPartial = ""
@@ -87,10 +88,16 @@ final class KeyboardModel: ObservableObject {
         web.onStopped = { [weak self] in
             guard let self else { return }
             webPartial = ""
-            guard !webOriginal.isEmpty else { return }
+            let audio = web.takeRecording()
+            let duration = Date().timeIntervalSince(webStarted)
+            // no words: kept only as a recording (Keep Recordings), and only if it's a second or more
+            guard !webOriginal.isEmpty || (audio != nil && duration >= 1) else {
+                if let audio { try? FileManager.default.removeItem(at: Bridge.keyboardAudioDir.appendingPathComponent(audio)) }
+                return
+            }
             if Bridge.keyboardHistory { Bridge.queueHistory(QueuedDictation(
                 text: webOriginal, translation: nil, lang: webLang.isEmpty ? langs : webLang,
-                date: webStarted, duration: Date().timeIntervalSince(webStarted))) }
+                date: webStarted, duration: duration, audio: audio)) }
             webOriginal = ""
         }
     }

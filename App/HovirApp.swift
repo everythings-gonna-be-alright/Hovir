@@ -3,6 +3,7 @@ import os
 
 @main
 struct HovirApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var service = DictationService.shared
     @StateObject private var history = HistoryStore.shared
 
@@ -27,7 +28,20 @@ struct HovirApp: App {
         Speaker.shared.engine = { NaturalVoice.shared.speak($0, lang: $1) }
         Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
         Speaker.shared.engineSpeed = { NaturalVoice.shared.setSpeed($0) }
-        DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard in
+        DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard, audio in
+            // a recording with no words heard (a voice memo): kept as it is, its text "Voice Memo"
+            if text.isEmpty {
+                guard let audio else { return }
+                let keep = (UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true)
+                    && (!fromKeyboard || Bridge.keyboardHistory)
+                if keep {
+                    HistoryStore.shared.add("Voice Memo".localized, lang: lang, duration: duration,
+                                            source: fromKeyboard ? .keyboard : .memo, audio: audio)
+                } else {
+                    VoiceMemos.delete(audio)
+                }
+                return
+            }
             Task { @MainActor in
                 let feed = PhraseFeed.shared
                 let session = feed.session
@@ -43,6 +57,8 @@ struct HovirApp: App {
                     }
                 }
                 let phrases = await full.value
+                // the text is final now: the main screen copies it if asked to (Copy When Finished)
+                if !fromKeyboard { NotificationCenter.default.post(name: .hovirDictationFinished, object: nil) }
                 #if DEBUG
                 for p in phrases {
                     FileHandle.standardError.write(Data("HovirPhrase [\(p.lang)] raw=\(p.raw) | text=\(p.text) | \(p.target ?? "-")=\(p.translation ?? "-")\n".utf8))
@@ -59,11 +75,15 @@ struct HovirApp: App {
                     let saved = phrases.filter { !$0.text.isEmpty }.map {
                         SavedPhrase(id: $0.id, text: $0.text, lang: $0.lang, translation: $0.translation, target: $0.target)
                     }
+                    // a recording goes with a plain dictation (a conversation is its bubbles)
+                    if conversation, let audio { VoiceMemos.delete(audio) }
                     if conversation && saved.isEmpty { return }  // every phrase was removed
                     HistoryStore.shared.add(fixed.isEmpty ? text : fixed, lang: phrases.first?.lang ?? lang,
                                             duration: duration, translation: translation,
                                             session: conversation ? session : nil, phrases: conversation ? saved : nil,
-                                            source: fromKeyboard ? .keyboard : .app)
+                                            source: fromKeyboard ? .keyboard : .app, audio: conversation ? nil : audio)
+                } else if let audio {
+                    VoiceMemos.delete(audio)   // History is off: nothing is kept
                 }
             }
         }
@@ -167,6 +187,7 @@ struct RootView: View {
     @ObservedObject private var incoming = Incoming.shared
     @ObservedObject private var queue = ListeningQueue.shared
     @ObservedObject private var nowPlaying = NowPlaying.shared
+    @ObservedObject private var memo = MemoRecorder.shared
     #if DEBUG
     @State private var debugRewrite: String?
     #endif
@@ -266,8 +287,13 @@ struct RootView: View {
             incoming.takeInbox()
         }
         // dictating from another tab (or the keyboard) shows a mini "now listening" bar, like a mini player
+        // a voice memo being recorded (History's button, the app icon's menu)
+        .sheet(isPresented: Binding(get: { memo.presenting }, set: { if !$0 { memo.cancel() } })) {
+            MemoRecorderSheet().presentationDetents([.medium])
+        }
         // a Siri / Shortcuts action (dictate, translate) wants the Dictate tab
         .onReceive(NotificationCenter.default.publisher(for: .hovirShowDictate)) { _ in tab = .dictate }
+        .onReceive(NotificationCenter.default.publisher(for: .hovirShowHistory)) { _ in tab = .history }
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
             ListeningAccessory()
         }
@@ -334,6 +360,15 @@ struct RootView: View {
             if let text = ProcessInfo.processInfo.environment["HOVIR_LISTEN_TEXT"] {
                 for part in text.components(separatedBy: "|||") { queue.add(.text(part)) }
             }
+            // HOVIR_LISTEN_MEMO=/path/audio "text": the player on a recording kept with its text (simulator tests)
+            if let path = ProcessInfo.processInfo.environment["HOVIR_LISTEN_MEMO"] {
+                let name = "memo-debug.m4a"
+                try? FileManager.default.createDirectory(at: VoiceMemos.dir, withIntermediateDirectories: true)
+                try? FileManager.default.removeItem(at: VoiceMemos.url(name))
+                try? FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: VoiceMemos.url(name))
+                let text = ProcessInfo.processInfo.environment["HOVIR_MEMO_TEXT"] ?? "A recording."
+                nowPlaying.open(.saved(Dictation(text: text, date: .now, lang: "en", duration: 4, source: .memo, audio: name)))
+            }
             // HOVIR_MINI: then swipe the player down (the mini player, simulator screenshots)
             if ProcessInfo.processInfo.environment["HOVIR_MINI"] != nil {
                 try? await Task.sleep(for: .seconds(2))
@@ -345,6 +380,8 @@ struct RootView: View {
             RewriteView(original: debugRewrite ?? "")
         }
         .task { debugRewrite = ProcessInfo.processInfo.environment["HOVIR_REWRITE"] }
+        // HOVIR_MEMO=1: the voice memo recorder (simulator screenshots)
+        .task { if ProcessInfo.processInfo.environment["HOVIR_MEMO"] != nil { try? await Task.sleep(for: .seconds(1)); memo.presenting = true } }
         // HOVIR_TRANSCRIBE=/path/to/audio: transcribe that file on launch (simulator tests)
         .task {
             guard let path = ProcessInfo.processInfo.environment["HOVIR_TRANSCRIBE"] else { return }

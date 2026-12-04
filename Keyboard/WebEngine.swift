@@ -15,6 +15,9 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     var onLevel: ((Float) -> Void)?
     var onStopped: (() -> Void)?
     var onLanguage: ((String) -> Void)?
+    /// the last dictation's recording (Keep Recordings), written to the App Group: its file name, taken once
+    private var recording: String?
+    func takeRecording() -> String? { defer { recording = nil }; return recording }
 
     let webView: WKWebView
     private var pageLoaded = false
@@ -61,7 +64,8 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         state = .loading
         debugLog(String(format: "native: start sent %.0f ms after asked", (CACurrentMediaTime() - askedAt) * 1000))
-        webView.evaluateJavaScript("engine.start(\(Self.js(langs)), \(Self.js(model.fileName)))")
+        let keep = Bridge.recordings == .everywhere && Bridge.keyboardHistory
+        webView.evaluateJavaScript("engine.start(\(Self.js(langs)), \(Self.js(model.fileName)), \(keep))")
     }
 
     /// The speech model for a tinyasr language list ("uk,en", "es"): the one with all of them, else the first's.
@@ -154,6 +158,10 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             }
             onLevel?(Float(m["v"] as? Double ?? 0))
         case "language": if let l = m["lang"] as? String { onLanguage?(l) }
+        case "audio":
+            if let b64 = m["pcm"] as? String, let pcm = Data(base64Encoded: b64) {
+                recording = Self.writeWAV(pcm, rate: (m["rate"] as? Int) ?? 16000)
+            }
         case "stopped":
             state = .ready
             onStopped?()
@@ -164,6 +172,21 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             debugLog("\(type): \(m["text"] ?? "")")
         default: break
         }
+    }
+
+    /// 16-bit mono PCM as a WAV in the App Group (the app turns it into AAC when it files the dictation).
+    private static func writeWAV(_ pcm: Data, rate: Int) -> String? {
+        let dir = Bridge.keyboardAudioDir
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = "kb-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(4)).wav"
+        var h = Data()
+        func u32(_ v: Int) { var x = UInt32(v).littleEndian; h.append(Data(bytes: &x, count: 4)) }
+        func u16(_ v: Int) { var x = UInt16(v).littleEndian; h.append(Data(bytes: &x, count: 2)) }
+        h.append(contentsOf: Array("RIFF".utf8)); u32(36 + pcm.count); h.append(contentsOf: Array("WAVE".utf8))
+        h.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
+        h.append(contentsOf: Array("data".utf8)); u32(pcm.count)
+        do { try (h + pcm).write(to: dir.appendingPathComponent(name)) } catch { return nil }
+        return name
     }
 
     /// The page's getUserMedia: granted here; iOS still asks the user once for the microphone.

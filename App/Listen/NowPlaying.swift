@@ -70,8 +70,12 @@ final class NowPlaying: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, let m, m === self.model else { return }
                 self.objectWillChange.send()
-                // the article ended: on to the next in Up Next
-                if m.session?.state == .finished && !self.queue.upNext.isEmpty { self.playNext() }
+                // the article ended: noted (it isn't left halfway), and on to the next one not yet heard to the end
+                // (after it, else one left halfway earlier in the list)
+                if m.session?.state == .finished, let item = self.item {
+                    self.queue.finished(item)
+                    if self.queue.nextUnfinished != nil { self.queue.playOn() }
+                }
             }
         }
         Task { await m.load() }

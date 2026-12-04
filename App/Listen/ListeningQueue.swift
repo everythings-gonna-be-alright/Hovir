@@ -55,6 +55,8 @@ final class ListeningQueue: ObservableObject {
     @Published private(set) var current: Item? { didSet { if let current { lastPlayed = current.id }; save() } }
     /// the last item read: resume goes on after it
     private var lastPlayed: UUID?
+    /// items read to the end (the others were left halfway: something played from History goes before them)
+    private var done: Set<UUID> = []
     /// the last item queued (not played at once): the player says "Added to Up Next"
     @Published private(set) var lastQueued: Item?
     /// Listen's reading speed, kept from one item to the next
@@ -65,6 +67,7 @@ final class ListeningQueue: ObservableObject {
     private struct Saved: Codable {
         var items: [Item]
         var last: UUID?
+        var done: [UUID]? = nil
     }
 
     init(file: URL) {
@@ -73,6 +76,7 @@ final class ListeningQueue: ObservableObject {
         if let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             items = saved.items
             lastPlayed = saved.last
+            done = Set(saved.done ?? [])
         } else if let old = try? JSONDecoder().decode([Item].self, from: data) {
             items = old   // the first version kept only what was still to come
         }
@@ -123,12 +127,16 @@ final class ListeningQueue: ObservableObject {
     func play(_ item: Item) { current = item }
 
     /// Plays this now (History's Listen): an item already listed is played where it is; a new one goes right
-    /// after what was playing, the rest of the list unchanged.
+    /// after what was playing, the rest of the list unchanged. With nothing playing, the last item read is
+    /// where it goes: after it if it was read to the end, before it if it was left halfway (so it carries on
+    /// after this one).
     func play(_ source: Source) {
         if let listed = items.first(where: { $0.source == source }) { return play(listed) }
         let item = Item(source: source)
-        if let anchor = current?.id ?? lastPlayed, let i = items.firstIndex(where: { $0.id == anchor }) {
+        if let playing = current, let i = items.firstIndex(where: { $0.id == playing.id }) {
             items.insert(item, at: i + 1)
+        } else if let last = lastPlayed, let i = items.firstIndex(where: { $0.id == last }) {
+            items.insert(item, at: done.contains(last) ? i + 1 : i)
         } else {
             items.append(item)
         }
@@ -137,6 +145,22 @@ final class ListeningQueue: ObservableObject {
 
     /// What's playing is done: the next item (nil at the end of the list).
     func advance() { current = upNext.first }
+
+    /// What plays when the current item ends: the first item after it not yet read to the end, else any such
+    /// item earlier in the list (left halfway, it's still waiting); nil when everything has been heard.
+    var nextUnfinished: Item? {
+        upNext.first { !done.contains($0.id) }
+            ?? items.first { $0.id != current?.id && !done.contains($0.id) }
+    }
+
+    /// The current item ended: on to the next unfinished one (nothing left: stops).
+    func playOn() { current = nextUnfinished }
+
+    /// This item was read to the end.
+    func finished(_ item: Item) {
+        guard done.insert(item.id).inserted else { return }   // noted once (the player reports it more often)
+        save()
+    }
 
     /// Done: nothing plays; resume() goes on after it.
     func stop() { current = nil }
@@ -162,7 +186,9 @@ final class ListeningQueue: ObservableObject {
 
     private func save() {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(Saved(items: items, last: current?.id ?? lastPlayed)).write(to: file, options: .atomic)
+        let ids = Set(items.map(\.id))
+        try? JSONEncoder().encode(Saved(items: items, last: current?.id ?? lastPlayed, done: Array(done.intersection(ids))))
+            .write(to: file, options: .atomic)
     }
 }
 

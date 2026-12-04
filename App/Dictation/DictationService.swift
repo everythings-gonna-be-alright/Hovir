@@ -14,6 +14,10 @@ final class DictationService: ObservableObject {
     /// Record was pressed and the audio session is still opening (off the main thread): the button shows
     /// recording at once instead of waiting for it.
     @Published private(set) var starting = false
+    /// this utterance is a voice memo (the main button held): its audio is kept, whatever Keep Recordings says
+    @Published private(set) var memoMode = false
+    /// the next utterance is to be one (set by startMemo, taken when it starts)
+    private var memoNext = false
     @Published private(set) var committed = ""
     @Published private(set) var partial = ""
     @Published private(set) var language = ""
@@ -33,7 +37,8 @@ final class DictationService: ObservableObject {
 
     /// Called on main when an utterance with text finishes: (text, language, seconds, utterance number,
     /// from the keyboard). Keyboard utterances are typed as said: no translation, no speech.
-    var onFinished: ((String, String, TimeInterval, Int, Bool) -> Void)?
+    /// text, language, duration, utterance, from the keyboard, its recording's file name (Keep Recordings)
+    var onFinished: ((String, String, TimeInterval, Int, Bool, String?) -> Void)?
     /// the current utterance was started by the keyboard (Darwin note / URL / intent), not the app's mic button
     private(set) var fromKeyboard = false
     private var nextFromApp = false
@@ -304,7 +309,12 @@ final class DictationService: ObservableObject {
         // .finishing: the previous utterance's last words are still on their way; don't mix them in
         // (and an audio file being transcribed has the recognizer to itself)
         guard state == .idle, !fileBusy else { return }
-        Task { @MainActor in Speaker.shared.stop() }
+        // the player (an article, a voice memo, also in the background) pauses for dictation, before anything else
+        // stops its voice: stopped first, its reading would take that as a paragraph done and go on to the next
+        Task { @MainActor in
+            NowPlaying.shared.model?.session?.pause()
+            Speaker.shared.stop()
+        }
         #if DEBUG
         if !testingFile, let wav = ProcessInfo.processInfo.environment["HOVIR_TEST_WAV"] {
             queue.async { DispatchQueue.main.async { self.runFileTest(wav) } }  // after the model loads
@@ -313,6 +323,9 @@ final class DictationService: ObservableObject {
         #endif
         utterance += 1
         fromKeyboard = !nextFromApp
+        let memo = memoNext && nextFromApp
+        memoNext = false
+        if memoMode != memo { memoMode = memo }
         nextFromApp = false
         committed = ""
         partial = ""
@@ -327,6 +340,7 @@ final class DictationService: ObservableObject {
         // from the keyboard: its UA/EN key decides (full layout), else the language chosen here
         let keyboardLang = keyboard ? Bridge.keyboardDictationLang : ""
         let langs = keyboardLang.isEmpty ? self.langs : keyboardLang, keyboardUtterance = fromKeyboard
+        let silenceLimit = Self.stopAfterSilence
         queue.async {
             self.fromKeyboardOnQueue = keyboardUtterance
             let codes = Bridge.recognizerLangs(langs, translating: !self.fromKeyboardOnQueue)
@@ -347,6 +361,15 @@ final class DictationService: ObservableObject {
             NSLog("Hovir LID: recording, pair %@, side %@", self.lidPair ?? "-", self.sideLang)
             #endif
             self.resetPhrase()
+            // Settings › History › Keep Recordings: the main button's audio is kept with its text
+            // (Settings › Voice Memos › Keep Recordings: the main button, or the keyboard too when it uses the app)
+            let scope = Bridge.recordings
+            self.keepingAudio = memo || (keyboardUtterance ? scope == .everywhere : scope != .off)
+            self.keptAudio = []
+            // the main screen's dictation stops by itself after the quiet chosen (the keyboard's never: it's held
+            // or tapped there)
+            self.silence = SilenceStop(limit: keyboardUtterance ? 0 : silenceLimit)
+            self.silenceStopped = false
             self.recording = true
         }
         if !keyboard, LanguageDetection.isCrossModel(Bridge.translatePair) { MainActor.assumeIsolated { LanguageID.shared.prepare() } }
@@ -358,6 +381,17 @@ final class DictationService: ObservableObject {
     /// queue only: the pair, the phrase's audio so far, the next checkpoint, whether a check is out, whether the
     /// phrase's side is settled, and a token so a late answer about an earlier phrase is ignored
     private var lidPair: String?
+    /// queue: Stop After Silence for this utterance (limit 0: off), and whether it has fired
+    private var silence = SilenceStop(limit: 0)
+    private var silenceStopped = false
+    /// Settings › Dictation › Stop After Silence, in seconds (0: off)
+    static var stopAfterSilence: Double {
+        get { UserDefaults.standard.double(forKey: "stopAfterSilence") }
+        set { UserDefaults.standard.set(newValue, forKey: "stopAfterSilence") }
+    }
+    /// queue: this utterance's audio, kept (Keep Recordings) to be saved with its text
+    private var keepingAudio = false
+    private var keptAudio: [Float] = []
     private var phraseAudio: [Float] = []
     private var lidNext = 0
     private var lidBusy = false
@@ -469,6 +503,10 @@ final class DictationService: ObservableObject {
         queue.async {
             self.recording = false
             let events = self.recognizer?.finish() ?? []
+            // the kept audio is compressed after the screen has moved on (not before: it held up the stop)
+            let kept = self.keepingAudio && !self.keptAudio.isEmpty ? self.keptAudio : nil
+            self.keepingAudio = false
+            self.keptAudio = []
             DispatchQueue.main.async {
                 self.apply(events)
                 self.partial = ""
@@ -476,11 +514,24 @@ final class DictationService: ObservableObject {
                 self.level = 0
                 // endSession() may have run meanwhile: stay off, or the session (and Live Activity) comes back
                 if self.state == .finishing { self.state = .idle }
+                if self.memoMode { self.memoMode = false }
                 self.lastActivity = Date()
                 self.publish()
-                if !self.committed.isEmpty {
-                    self.onFinished?(self.committed, self.language, Date().timeIntervalSince(self.utteranceStarted), self.utterance, self.fromKeyboard)
-                }
+                // no words but a recording kept (a voice memo, Keep Recordings): still kept, with no text (History
+                // calls it a voice memo); under a second it's a slip of the finger, dropped
+                let keptWithoutWords = self.committed.isEmpty && (kept?.count ?? 0) >= VoiceMemos.minimumSamples
+                if !self.committed.isEmpty || keptWithoutWords {
+                    let text = self.committed, lang = self.language, utterance = self.utterance, keyboard = self.fromKeyboard
+                    let duration = Date().timeIntervalSince(self.utteranceStarted)
+                    if let kept {
+                        DispatchQueue.global(qos: .utility).async {
+                            let audio = try? VoiceMemos.write(kept)
+                            DispatchQueue.main.async { self.onFinished?(text, lang, duration, utterance, keyboard, audio) }
+                        }
+                    } else {
+                        self.onFinished?(text, lang, duration, utterance, keyboard, nil)
+                    }
+                }   // no words and no recording: nothing to keep
                 if !self.keepSession && self.state == .idle { self.endSession("one-off dictation finished", keepWarm: true) }
             }
         }
@@ -499,11 +550,19 @@ final class DictationService: ObservableObject {
         partial = ""
     }
 
+    /// The main button held: a voice memo, a dictation that keeps its recording.
+    func startMemo() {
+        guard state == .off || state == .idle, !starting else { return }
+        memoNext = true
+        toggleListening()
+    }
+
     func toggleListening() {
         switch state {
         case .off where starting:
             // pressed again while the session is still opening: don't record after all
             starting = false
+            memoNext = false
             listenWhenReady = false
         case .off:
             pressedAt = Date()
@@ -623,6 +682,13 @@ final class DictationService: ObservableObject {
     /// On `queue`. Audio outside an utterance is dropped.
     private func feed(_ pcm: [Float]) {
         guard recording else { return }
+        // Settings › Dictation › Stop After Silence (the app's own dictation): stopped once the quiet lasts
+        if silence.limit > 0, !silenceStopped,
+           silence.feed(rms: SilenceStop.rms(pcm), seconds: Double(pcm.count) / 16_000) {
+            silenceStopped = true
+            DispatchQueue.main.async { if self.state == .listening { self.stopListening() } }
+        }
+        if keepingAudio && Double(keptAudio.count) < VoiceMemos.maxKeptSeconds * 16000 { keptAudio += pcm }
         var closed: [Recognizer.Event] = []
         if lidPair != nil {
             closed = pauseCheck(pcm)
@@ -647,9 +713,11 @@ final class DictationService: ObservableObject {
             for event in events {
                 switch event {
                 case .commit(let words):
-                    committed = Self.join(committed, words.joined(separator: " "))
+                    // Settings › Dictation › Word Replacements, made as each phrase is committed
+                    let text = Bridge.applyReplacements(words.joined(separator: " "))
+                    committed = Self.join(committed, text)
                     partial = ""
-                    feed.commit(words.joined(separator: " "), detected: language)
+                    feed.commit(text, detected: language)
                 case .partial(let words):
                     partial = words.joined(separator: " ")
                     feed.partial(partial)
@@ -723,3 +791,25 @@ final class DictationService: ObservableObject {
         Bridge.post(.update)
     }
 }
+
+/// Settings › Dictation › Stop After Silence: counts the quiet since the last sound (or the start); says stop once
+/// it has lasted the limit. Loudness-based, as the phrase pauses.
+struct SilenceStop {
+    /// seconds of quiet that stop it (0: never)
+    let limit: Double
+    private(set) var quiet = 0.0
+    static let threshold: Float = 0.008
+
+    init(limit: Double) { self.limit = limit }
+
+    /// A chunk of audio heard: true once the quiet has lasted the limit.
+    mutating func feed(rms: Float, seconds: Double) -> Bool {
+        if rms >= Self.threshold { quiet = 0 } else { quiet += seconds }
+        return limit > 0 && quiet >= limit
+    }
+
+    static func rms(_ pcm: [Float]) -> Float {
+        pcm.isEmpty ? 0 : (pcm.reduce(Float(0)) { $0 + $1 * $1 } / Float(pcm.count)).squareRoot()
+    }
+}
+

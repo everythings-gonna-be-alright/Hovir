@@ -76,7 +76,10 @@ onmessage = ev => {
 <script>
 const native = msg => { try { webkit.messageHandlers.hovir.postMessage(msg); } catch (_) {} };
 const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); });
-let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;  // audio: the kept AudioContext + worklet
+let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;
+// Keep Recordings: this dictation's audio (16 kHz chunks), handed to the keyboard at stop; null: not kept
+let rec = null, recLength = 0;
+const REC_MAX = 16000 * 60 * 20;  // 20 minutes  // audio: the kept AudioContext + worklet
 let modelFile = "en-ru-uk.tzf";
 let lastStop = 0;  // when the last dictation ended (the timing log: is a slow start the first after a pause?)  // the speech model in the worker (another language group: another file)
 
@@ -149,6 +152,7 @@ const engine = {
       let s = 0; for (const v of x) s += v * v;
       const db = 20 * Math.log10(Math.max(Math.sqrt(s / x.length), 1e-6));
       native({ type: "level", v: Math.max(0, Math.min(1, (db + 55) / 45)) });  // same scale as the app's meter
+      if (rec && recLength < REC_MAX) { rec.push(x.slice()); recLength += x.length; }  // a copy: x goes to the worker
       worker.postMessage({ type: "audio", x }, [x.buffer]);
     };
     audio = { ctx, node };
@@ -193,7 +197,8 @@ const engine = {
     engine.ensureAudio().then(() => { if (audio.ctx.state !== "running") audio.ctx.resume(); }).catch(() => {});
     engine.openMic().then(stream => { if (!mic && opening) { opening = null; engine.hold(stream); } }).catch(() => {});
   },
-  async start(langs, file) {
+  async start(langs, file, keep) {
+    rec = keep ? [] : null; recLength = 0;
     // twice at most: a stuck context or mic request is dropped and everything opened afresh once
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -269,6 +274,18 @@ const engine = {
     mic = null;
     engine.hold(stream, 6000);
     worker.postMessage({ type: "stop" });
+    if (rec) { engine.sendRecording(rec, recLength); rec = null; }
+  },
+  // the kept audio to the keyboard as 16-bit PCM in base64 (a message carries strings, not buffers)
+  sendRecording(chunks, n) {
+    if (!n) return;
+    const pcm = new Int16Array(n);
+    let o = 0;
+    for (const c of chunks) for (const v of c) { if (o >= n) break; pcm[o++] = Math.max(-1, Math.min(1, v)) * 32767; }
+    const bytes = new Uint8Array(pcm.buffer);
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    native({ type: "audio", pcm: btoa(s), rate: 16000 });
   },
 };
 native({ type: "page" });

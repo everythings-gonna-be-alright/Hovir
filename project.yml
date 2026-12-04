@@ -74,6 +74,21 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false  # no encryption of our own: skips the export questions on upload
+        SKIncludeConsumableInAppPurchaseHistory: true
+        # touch and hold the app icon (QuickActions): titles translated in InfoPlist.xcstrings
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: com.mju5bgnrys.hovir.dictate
+            UIApplicationShortcutItemTitle: Dictate
+            UIApplicationShortcutItemIconSymbolName: mic.fill
+          - UIApplicationShortcutItemType: com.mju5bgnrys.hovir.memo
+            UIApplicationShortcutItemTitle: New Voice Memo
+            UIApplicationShortcutItemIconSymbolName: record.circle
+          - UIApplicationShortcutItemType: com.mju5bgnrys.hovir.translate
+            UIApplicationShortcutItemTitle: Translate
+            UIApplicationShortcutItemIconSymbolName: translate
+          - UIApplicationShortcutItemType: com.mju5bgnrys.hovir.read
+            UIApplicationShortcutItemTitle: Read Clipboard
+            UIApplicationShortcutItemIconSymbolName: doc.on.clipboard  # past tips (consumables) in Transaction.all: the thank-you survives a reinstall
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true  # portrait-only iPhone app: opts out of iPad multitasking (needs all orientations)

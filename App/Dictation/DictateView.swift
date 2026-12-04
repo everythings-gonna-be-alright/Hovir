@@ -37,6 +37,9 @@ struct DictateView: View {
     @State private var holdTimer: Task<Void, Never>?
     /// this touch's hold already opened the languages (its lift is no tap)
     @State private var heldOpened = false
+    /// Voice Memos are on (Settings › Voice Memos): only then does holding the mic record one (off: a hold is
+    /// a tap, nothing kept as audio). Read again whenever the screen shows.
+    @State private var memosOn = Bridge.recordings != .off
 
     #if DEBUG
     private static var autostarted = false
@@ -82,10 +85,13 @@ struct DictateView: View {
                         showPairs = true
                     }
                 }
-                // HOVIR_TEST_WAV with HOVIR_AUTOSTART=1: press the mic by itself (the file plays in as the mic)
-                if ProcessInfo.processInfo.environment["HOVIR_AUTOSTART"] != nil, !Self.autostarted {
+                // HOVIR_TEST_WAV with HOVIR_AUTOSTART=1: press the mic by itself (the file plays in as the mic);
+                // HOVIR_AUTOSTART=memo: hold it (a voice memo)
+                if let auto = ProcessInfo.processInfo.environment["HOVIR_AUTOSTART"], !Self.autostarted {
                     Self.autostarted = true  // onAppear can run twice: once
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { service.toggleListening() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        auto == "memo" ? service.startMemo() : service.toggleListening()
+                    }
                 }
                 if ProcessInfo.processInfo.environment["HOVIR_FAKE_TOGGLE"] != nil {
                     Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in
@@ -243,6 +249,18 @@ struct DictateView: View {
     /// the mic, the only solid control, stays centred. Each slot puts a caption under its control.
     private var controls: some View {
         VStack(spacing: Space.s) {
+            // held to record a voice memo: said above the waveform while it records (it's kept as audio too)
+            if service.memoMode {
+                // white on solid red, a size up: readable over the moving light behind it
+                Label("Voice Memo", systemImage: "record.circle.fill")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.pulse, options: .repeating, isActive: listening)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Color.live, in: .capsule)
+                    .shadow(color: Color.live.opacity(0.35), radius: 8, y: 3)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
             LiveWaveform(levels: service.levels)
                 .frame(width: 180, height: 28)
                 .opacity(listening ? 1 : 0)
@@ -260,7 +278,10 @@ struct DictateView: View {
                     .accessibilityHint(translating ? "Translation sets the languages" : "")
 
                     ControlSlot(caption: hint, tint: listening ? .live : .secondary) {
-                        MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: service.level, pulse: true) {
+                        // tap: dictate; hold: a voice memo, only when Settings › Voice Memos allows it (and not while
+                        // translating: a conversation keeps no audio)
+                        MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: service.level,
+                               pulse: true, onHold: translating || !memosOn ? nil : { service.startMemo() }) {
                             service.toggleListening()
                         }
                         .glassID("mic", in: glassSpace)
@@ -273,6 +294,8 @@ struct DictateView: View {
             }
             .animation(.smooth, value: translating)
         }
+        .animation(.smooth, value: service.memoMode)
+        .onAppear { memosOn = Bridge.recordings != .off }
         .frame(maxWidth: .infinity)
         .padding(.top, Space.s)
         .padding(.bottom, Space.xl)  // a clear gap above the tab bar
@@ -344,6 +367,13 @@ struct DictateView: View {
             .accessibilityHint("Touch and hold to choose the languages")
             .accessibilityAction { toggleTranslation() }
             .accessibilityAction(named: Text("Languages")) { showPairs = true }
+            // the app icon's menu › Translate
+            .onReceive(NotificationCenter.default.publisher(for: .hovirShowPairs)) { _ in showPairs = true }
+            // Settings › Dictation › Copy When Finished: the text on screen copied once it's final (the Copy
+            // button shows its tick, as when tapped)
+            .onReceive(NotificationCenter.default.publisher(for: .hovirDictationFinished)) { _ in
+                if UserDefaults.standard.bool(forKey: "copyWhenFinished") && !outputText.isEmpty { copyText() }
+            }
             .sheet(isPresented: $showPairs) {
                 TranslationPairSheet(speakTranslation: $speakTranslation)
                     // most of the screen, the app still showing above it; pulled up: all of it
@@ -371,6 +401,7 @@ struct DictateView: View {
         case .finishing: "Finishing…"
         }
     }
+
 
     /// DEBUG HOVIR_SHOTS: App Store screenshots: no setup card or keyboard check on the main screen
     static var screenshots: Bool {
@@ -580,6 +611,8 @@ struct ButtonLight: View {
     var ambient = false
     /// 0 blue, 1 orange: the welcome tour's last page, and the home screen fading back to blue after it
     var warm: Double = 0
+    /// 0…1 violet in place of blue: the welcome tour's sharing page (warm + violet ≤ 1)
+    var violet: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -610,7 +643,10 @@ struct ButtonLight: View {
                 let t = context.date.timeIntervalSinceReferenceDate
                 ZStack {
                     // blue at rest and red while recording, cross-faded (colours themselves don't animate smoothly)
-                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : 1 - warm)
+                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
+                    if violet > 0 {
+                        light(deep: .violetDeep, core: .violetCore, w: w, t: t).opacity(on ? 0 : violet)
+                    }
                     light(deep: .warmDeep, core: .warmCore, w: w, t: t).opacity(on ? 0 : warm)
                     light(deep: .liveDeep, core: .liveCore, w: w, t: t).opacity(on ? 1 : 0)
                 }
@@ -713,6 +749,9 @@ private extension Color {
     static let warmDeep = Color(red: 0.90, green: 0.38, blue: 0.02)
     static let warmCore = Color(red: 1.0, green: 0.70, blue: 0.28)
     static let restCore = Color(red: 0.35, green: 0.68, blue: 1.0)
+    /// violet: the welcome tour's sharing page (History's article colour)
+    static let violetDeep = Color(red: 0.42, green: 0.16, blue: 0.85)
+    static let violetCore = Color(red: 0.72, green: 0.55, blue: 1.0)
     static let liveDeep = Color(red: 0.75, green: 0.08, blue: 0.10)
     static let liveCore = Color(red: 1.0, green: 0.38, blue: 0.32)
 }

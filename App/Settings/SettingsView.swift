@@ -7,53 +7,39 @@ var languageOptions: [(code: String, short: String, name: String)] { Bridge.offe
 /// value and opening its own page), support, and about.
 struct SettingsView: View {
     @EnvironmentObject private var service: DictationService
-    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("saveHistory") private var saveHistory = true
     @AppStorage("onboarded") private var onboarded = true
-    @State private var keyboardReady = Bridge.keyboardReady
     @ObservedObject private var natural = NaturalVoice.shared
     #if DEBUG
     @State private var debugTranslation = false
     @State private var debugKeyboard = false
+    @State private var debugVoice = false
+    @State private var debugDictation = false
+    @State private var keyboardReady = Bridge.keyboardReady
+    @Environment(\.scenePhase) private var scenePhase
+    /// Keep Recordings is on (read again each time Settings shows: it's changed a page deeper)
+    @State private var recordingsOn = Bridge.recordings != .off
+    @State private var debugHistory = false
+    @State private var debugMemos = false
     #endif
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    if keyboardReady {
-                        LabeledContent {
-                            Label("Ready", systemImage: "checkmark.circle.fill")
-                                .labelStyle(.titleAndIcon)
-                                .foregroundStyle(Color.brand)
-                        } label: {
-                            SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
-                        }
-                    } else {
-                        // straight to Hovir's page in iOS Settings, where its Keyboards switches are
-                        Button {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        } label: {
-                            LabeledContent {
-                                Text("Set Up").foregroundStyle(Color.brand)
-                            } label: {
-                                SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
-                            }
-                        }
-                        .tint(.primary)
-                    }
-                } footer: {
-                    if !keyboardReady {
-                        Text("Add the keyboard to dictate in any app: in Settings, tap Keyboards, then turn on Hovir and Allow Full Access.")
-                    }
-                }
-
-                Section {
                     NavigationLink { DictationSettings() } label: {
                         LabeledContent {
                             Text((languageOptions.first { $0.code == service.langs }?.name ?? "Automatic").localized)
                         } label: {
                             SettingsLabel("Dictation", symbol: "mic.fill", color: .blue)
+                        }
+                    }
+                    // voice memos: recording one, and keeping dictations' recordings (from where)
+                    NavigationLink { VoiceMemoSettings() } label: {
+                        LabeledContent {
+                            Text(recordingsOn ? "On".localized : "Off".localized)
+                        } label: {
+                            SettingsLabel("Recordings", symbol: "waveform", color: .red)
                         }
                     }
                     NavigationLink { TranslationSettings() } label: {
@@ -92,6 +78,28 @@ struct SettingsView: View {
                 TipJarSection()
 
                 Section {
+                    // the keyboard's status, here with the app's other facts: Ready, or Set Up (straight to Hovir's
+                    // page in iOS Settings, where its Keyboards switches are)
+                    if keyboardReady {
+                        LabeledContent {
+                            Label("Ready", systemImage: "checkmark.circle.fill")
+                                .labelStyle(.titleAndIcon)
+                                .foregroundStyle(.secondary)
+                        } label: {
+                            SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
+                        }
+                    } else {
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        } label: {
+                            LabeledContent {
+                                Text("Set Up").foregroundStyle(Color.brand)
+                            } label: {
+                                SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
+                            }
+                        }
+                        .tint(.primary)
+                    }
                     // the welcome tour again, from its first page
                     Button {
                         UserDefaults.standard.set(0, forKey: "onboardingStep")
@@ -124,19 +132,28 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             #if DEBUG
-            // HOVIR_SETTINGS=translation|keyboard: open that page (simulator screenshots; with HOVIR_TAB=settings)
+            // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
             .navigationDestination(isPresented: $debugKeyboard) { KeyboardSettings() }
+            .navigationDestination(isPresented: $debugVoice) { VoiceSettings() }
+            .navigationDestination(isPresented: $debugDictation) { DictationSettings() }
+            .navigationDestination(isPresented: $debugHistory) { HistorySettings() }
+            .navigationDestination(isPresented: $debugMemos) { VoiceMemoSettings() }
             .onAppear {
+                recordingsOn = Bridge.recordings != .off
                 switch ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] {
                 case "translation": debugTranslation = true
                 case "keyboard": debugKeyboard = true
+                case "voice": debugVoice = true
+                case "dictation": debugDictation = true
+                case "history": debugHistory = true
+                case "memos": debugMemos = true
                 default: break
                 }
             }
             #endif
-            .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
             .onAppear { keyboardReady = Bridge.keyboardReady; natural.preload() }
+            .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
         }
     }
 }
@@ -147,9 +164,12 @@ struct SettingsView: View {
 private struct DictationSettings: View {
     @EnvironmentObject private var service: DictationService
     @ObservedObject private var proofreader = Proofreader.shared
-
+    @AppStorage("stopAfterSilence") private var stopAfterSilence = 0.0
+    @AppStorage("copyWhenFinished") private var copyWhenFinished = false
+    @State private var replacementCount = Bridge.replacements.count
     var body: some View {
         Form {
+            // what's heard: the language
             Section {
                 Picker(selection: $service.langs) {
                     ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
@@ -159,18 +179,21 @@ private struct DictationSettings: View {
             } footer: {
                 Text("Automatic recognizes Ukrainian and English. Choosing one is a little more accurate.")
             }
-            SpeechLanguagesSection()
+            // more languages to download, right here (each group its own card)
+            SpeechLanguagesSection(showsHeader: true)
+
+            // what's done with it: fixed by Apple Intelligence
             Section {
                 Toggle(isOn: $proofreader.enabled) {
                     HStack(spacing: 8) {
-                        SettingsLabel("Fix Mistakes", symbol: "wand.and.sparkles", color: .purple)
-                        Text("Experimental")
-                            .font(.caption2.weight(.semibold))
-                            .textCase(.uppercase)
-                            .foregroundStyle(.secondary)
+                        SettingsLabel("Fix Mistakes", symbol: "text.badge.checkmark", color: .purple)
+                        // the same small yellow badge as the Enhanced Ukrainian Voice's
+                        Text("Beta")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.black)
                             .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.secondary.opacity(0.15), in: .capsule)
+                            .padding(.vertical, 1.5)
+                            .background(Color.yellow, in: .capsule)
                     }
                 }
             } footer: {
@@ -180,8 +203,176 @@ private struct DictationSettings: View {
                     Text("Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.")
                 }
             }
+
+            // when it stops, and what happens to the text then: each with its own line under it
+            Section {
+                Picker(selection: $stopAfterSilence) {
+                    Text("Off").tag(0.0)
+                    ForEach([3.0, 5.0, 10.0], id: \.self) { t in
+                        Text(Duration.seconds(t).formatted(.units(allowed: [.seconds], width: .abbreviated))).tag(t)
+                    }
+                } label: {
+                    SettingsLabel("Stop After Silence", symbol: "timer", color: .orange)
+                }
+            } footer: {
+                Text("Ends recording by itself after that long without speech.")
+            }
+            Section {
+                Toggle(isOn: $copyWhenFinished) {
+                    SettingsLabel("Copy When Finished", symbol: "doc.on.doc.fill", color: .blue)
+                }
+            } footer: {
+                Text("Puts the text on the clipboard when you stop, ready to paste.")
+            }
+            Section {
+                NavigationLink { WordReplacementsView() } label: {
+                    LabeledContent {
+                        Text(replacementCount == 0 ? "" : "\(replacementCount)")
+                    } label: {
+                        SettingsLabel("Word Replacements", symbol: "arrow.left.arrow.right", color: .green)
+                    }
+                }
+            } footer: {
+                Text("Fixes words it often gets wrong, in the app and the keyboard.")
+            }
         }
         .navigationTitle("Dictation")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { replacementCount = Bridge.replacements.count }
+    }
+}
+
+/// Settings › Dictation › Word Replacements: a word as it's heard and what to write instead, added at the top,
+/// listed under it (swipe to delete). Whole words, any capitals; in the app and the keyboard.
+private struct WordReplacementsView: View {
+    @State private var list = Bridge.replacements
+    @State private var heard = ""
+    @State private var write = ""
+    @FocusState private var focus: Field?
+    private enum Field { case heard, write }
+
+    private var canAdd: Bool {
+        !heard.trimmingCharacters(in: .whitespaces).isEmpty && !write.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Heard", text: $heard)
+                    .focused($focus, equals: .heard)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .onSubmit { focus = .write }
+                TextField("Write Instead", text: $write)
+                    .focused($focus, equals: .write)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                Button("Add", systemImage: "plus.circle.fill", action: add)
+                    .disabled(!canAdd)
+            } footer: {
+                Text("Whole words, any capitals. For example: heard \u{201C}hover\u{201D}, write \u{201C}Hovir\u{201D}.")
+            }
+            if !list.isEmpty {
+                Section {
+                    ForEach(list) { r in
+                        HStack(spacing: 8) {
+                            Text(r.from).foregroundStyle(.secondary)
+                            Image(systemName: "arrow.right").font(.caption).foregroundStyle(.tertiary)
+                            Text(r.to)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    .onDelete { list.remove(atOffsets: $0); Bridge.replacements = list }
+                }
+            }
+        }
+        .navigationTitle("Word Replacements")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if !list.isEmpty { EditButton() } }
+    }
+
+    private func add() {
+        guard canAdd else { return }
+        let r = WordReplacement(from: heard.trimmingCharacters(in: .whitespaces), to: write.trimmingCharacters(in: .whitespaces))
+        // the same word heard again: the new one replaces it
+        list.removeAll { $0.from.caseInsensitiveCompare(r.from) == .orderedSame }
+        withAnimation { list.insert(r, at: 0) }
+        Bridge.replacements = list
+        heard = ""; write = ""
+        focus = .heard
+    }
+}
+
+/// Voice Memos: how to record one (hold the main button), and whether dictations keep their recordings too (from the main screen, or
+/// the keyboard as well), each a memo in History.
+private struct VoiceMemoSettings: View {
+    @State private var recordings = Bridge.recordings
+    /// where recordings came from last time they were on (turned on again: the same)
+    @AppStorage("lastRecordingScope") private var lastScope = RecordingScope.app.rawValue
+
+    private func set(_ scope: RecordingScope) {
+        withAnimation(.smooth) { recordings = scope }
+        Bridge.recordings = scope
+        if scope != .off { lastScope = scope.rawValue }
+    }
+
+    var body: some View {
+        Form {
+            // the one switch: everything else only matters when it's on
+            Section {
+                Toggle(isOn: Binding(get: { recordings != .off },
+                                     set: { set($0 ? RecordingScope(rawValue: lastScope) ?? .app : .off) })) {
+                    SettingsLabel("Keep Recordings", symbol: "waveform", color: .red)
+                }
+            } footer: {
+                Text("Your voice is kept with the text in History, as a voice memo. Listen plays it. It stays on this iPhone.")
+            }
+
+            if recordings != .off {
+                // where from
+                Section {
+                    Picker(selection: Binding(get: { recordings }, set: { set($0) })) {
+                        Text("Main Screen").tag(RecordingScope.app)
+                        Text("Main Screen and Keyboard").tag(RecordingScope.everywhere)
+                    } label: {
+                        EmptyView()
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Record From")
+                } footer: {
+                    if recordings == .everywhere && !Bridge.keyboardHistory {
+                        Text("Turn on Input History in Settings › History to keep the keyboard's recordings.")
+                    }
+                }
+
+                // how: there's no button here, it's the main screen's, held
+                Section {
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: "hand.tap.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Color.red.gradient, in: .rect(cornerRadius: Radius.chip - 2, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Hold the Record Button").font(.headline)
+                            Text("On the main screen, touch and hold the record button to record a voice memo. Tap it to stop. It's saved in History with its text.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                } header: {
+                    Text("How to Record")
+                }
+            }
+        }
+        .navigationTitle("Recordings")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -247,16 +438,13 @@ private struct VoiceSettings: View {
             Section {
                 switch natural.status {
                 case .notInstalled, .failed:
-                    // the size up front
-                    Label("Needs about \(NaturalVoice.downloadMB) MB of storage. Runs on this iPhone's CPU.",
-                          systemImage: "externaldrive.badge.exclamationmark")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                    // as the Ukrainian voice's row: Download Voice, its size on the button
                     Button { natural.download() } label: {
                         LabeledContent {
-                            Text("Download · \(NaturalVoice.downloadMB) MB").foregroundStyle(Color.brand)
+                            Text(natural.status == .notInstalled ? "Get · \(NaturalVoice.downloadMB) MB" : "Try Again")
+                                .foregroundStyle(Color.brand)
                         } label: {
-                            SettingsLabel("Natural Voice", symbol: "waveform.and.person.filled", color: .orange)
+                            SettingsLabel("Download Voice", symbol: "waveform.and.person.filled", color: .orange)
                         }
                     }
                     .tint(.primary)
@@ -268,7 +456,7 @@ private struct VoiceSettings: View {
                     Label {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Downloading Natural Voice…")
-                            ProgressView(value: p)
+                            ProgressView(value: p).tint(Color.primary)
                             Text("\(Int(p * 100))% of \(NaturalVoice.downloadMB) MB · keep Hovir open")
                                 .font(.caption).foregroundStyle(.secondary)
                                 .monospacedDigit()
@@ -323,18 +511,20 @@ private struct VoiceSettings: View {
                         SettingsLabel("Storage Used", symbol: "internaldrive", color: .gray)
                     }
                     .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
-                    // as the Ukrainian voice's: asked first (a large download to get back)
-                    Button("Delete Natural Voice", role: .destructive) { confirmDelete = true }
+                    // as the Ukrainian voice's: asked first, on the button (a large download to get back)
+                    Button("Delete", role: .destructive) { confirmDelete = true }
                         .confirmationDialog("Delete Natural Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) { natural.delete() }
                         } message: {
                             Text("You can download it again at any time.")
                         }
                 }
+            } header: {
+                Text("Natural Voice")
             } footer: {
                 Text(natural.status == .installed
                      ? "Supertonic 3 by Supertone, running on this iPhone's CPU. The keyboard uses Apple's voices."
-                     : "A more natural voice, downloaded once (Supertonic 3 by Supertone, OpenRAIL-M). Without it, Apple's voices are used; better ones are in iOS Settings › Accessibility › Spoken Content › Voices.")
+                     : "A more natural voice for English and other languages, downloaded once. Runs offline on this iPhone's CPU. Without it, Apple's voices are used. Supertonic 3 by Supertone (OpenRAIL-M).")
             }
 
             if natural.status == .installed { CustomVoicesSection() }
@@ -436,7 +626,7 @@ private struct UkrainianVoiceSection: View {
                 Label {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Downloading Enhanced Ukrainian Voice…")
-                        ProgressView(value: p)
+                        ProgressView(value: p).tint(Color.primary)
                         Text("\(Int(p * 100))% of \(HolosVoice.downloadMB) MB · keep Hovir open")
                             .font(.caption).foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -445,7 +635,7 @@ private struct UkrainianVoiceSection: View {
                 } icon: { SettingsIcon("arrow.down.circle", color: .yellow) }
             case .installed:
                 Toggle(isOn: $holos.enabled) {
-                    SettingsLabel("Holos Voice", symbol: Self.icon, color: .yellow)
+                    SettingsLabel("Ukrainian Voice", symbol: Self.icon, color: .yellow)
                 }
                 .onChange(of: holos.enabled) { _, on in if !on { NaturalVoice.shared.dropHolos() } }
                 if holos.enabled {
@@ -477,7 +667,7 @@ private struct UkrainianVoiceSection: View {
                     SettingsLabel("Storage Used", symbol: "internaldrive", color: .gray)
                 }
                 .task { usage = await Task.detached { HolosVoice.diskUsage() }.value }
-                Button("Delete Enhanced Ukrainian Voice", role: .destructive) { confirmDelete = true }
+                Button("Delete", role: .destructive) { confirmDelete = true }
                     .confirmationDialog("Delete Enhanced Ukrainian Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { holos.delete() }
                     } message: {
@@ -580,16 +770,22 @@ private struct KeyboardSettings: View {
 private struct KeyboardLanguagesSection: View {
     @ObservedObject private var store = SpeechModelStore.shared
     @State private var chosen: Set<String> = Bridge.keyboardLanguages ?? Set(Bridge.typingLanguages)
+    @State private var showAll = false
+    /// the languages on when the page opened: listed first (so they're among the three shown), and kept in that
+    /// order while ticking, so rows don't jump
+    @State private var onAtOpen: Set<String> = Bridge.keyboardLanguages ?? Set(Bridge.typingLanguages)
 
     private var available: [String] {
         _ = store.status  // downloaded or deleted meanwhile: the list follows
-        return Bridge.offeredLanguages.map(\.code).filter { !$0.isEmpty }
+        let all = Bridge.offeredLanguages.map(\.code).filter { !$0.isEmpty }
+        return all.filter(onAtOpen.contains) + all.filter { !onAtOpen.contains($0) }
     }
 
     var body: some View {
         let on = available.filter(chosen.contains)
         Section {
-            ForEach(available, id: \.self) { code in
+            // three (the ones on first), the rest behind Show More
+            ForEach(showAll ? available : Array(available.prefix(3)), id: \.self) { code in
                 Toggle(isOn: Binding(get: { chosen.contains(code) }, set: { set(code, $0) })) {
                     HStack(spacing: 12) {
                         Text(verbatim: Bridge.shortName(code))
@@ -603,6 +799,20 @@ private struct KeyboardLanguagesSection: View {
                 // the last one left can't go: the keyboard needs a language
                 .disabled(on == [code])
             }
+            if available.count > 3 {
+                Button {
+                    withAnimation(.smooth(duration: 0.3)) { showAll.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(showAll ? "Show Less" : "Show More")
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .rotationEffect(.degrees(showAll ? 180 : 0))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.brand)
+                }
+            }
         } header: {
             Text("Languages")
         } footer: {
@@ -615,7 +825,8 @@ private struct KeyboardLanguagesSection: View {
 
     private func set(_ code: String, _ on: Bool) {
         // never chosen yet: start from all of them
-        if Bridge.keyboardLanguages == nil { chosen = Set(available) }
+        // never chosen yet: start from the default (English and the iPhone's language)
+        if Bridge.keyboardLanguages == nil { chosen = Set(Bridge.typingLanguages) }
         if on { chosen.insert(code) } else { chosen.remove(code) }
         Bridge.keyboardLanguages = chosen
     }
@@ -627,6 +838,7 @@ private struct HistorySettings: View {
     @AppStorage("saveHistory") private var saveHistory = true
     @State private var keyboardHistory = Bridge.keyboardHistory
     @State private var confirmClear = false
+    @State private var confirmFirst = false
 
     var body: some View {
         Form {
@@ -643,19 +855,25 @@ private struct HistorySettings: View {
                 Text(saveHistory ? "Input History keeps what you dictate with the keyboard in other apps. History stays on this iPhone."
                                  : "Nothing you dictate is saved.")
             }
+
             if !history.items.isEmpty {
                 Section {
-                    Button("Clear History", role: .destructive) { confirmClear = true }
+                    // asked twice: a question on the button, then a warning that nothing comes back
+                    Button("Clear History", role: .destructive) { confirmFirst = true }
+                        .confirmationDialog("Delete all dictations?", isPresented: $confirmFirst, titleVisibility: .visible) {
+                            Button("Delete All", role: .destructive) { confirmClear = true }
+                        }
+                        .alert("Clear History", isPresented: $confirmClear) {
+                            Button("Clear History", role: .destructive) { history.clear() }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Every dictation, conversation, article and recording is deleted from this iPhone. This can't be undone: they can't be restored.")
+                        }
                 }
             }
         }
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("Delete All", role: .destructive) { history.clear() }
-        } message: {
-            Text("This can't be undone.")
-        }
     }
 }
 

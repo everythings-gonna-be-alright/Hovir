@@ -101,7 +101,9 @@ private struct LanguagePacksList: View {
                 } else {
                     Button("Download") { downloading = pair; next(pair) }
                         .font(.footnote.weight(.semibold))
-                        .glassButtonStyle()
+                        // a plain capsule: glass is for the controls floating above content, not a list's rows
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                         .controlSize(.small)
                         .disabled(downloading != nil)
                 }

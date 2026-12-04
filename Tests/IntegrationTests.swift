@@ -132,6 +132,33 @@ struct IntegrationTests {
         found.forEach(history.delete)
     }
 
+    // MARK: voice memos
+
+    /// A memo: its recording kept in Documents/Memos, listed in History as a memo, transcribed on device into the
+    /// same entry; deleting it deletes the recording too.
+    @Test func voiceMemoKeepsAudioAndText() async throws {
+        try FileManager.default.createDirectory(at: VoiceMemos.dir, withIntermediateDirectories: true)
+        let name = "memo-test-\(UUID().uuidString.prefix(6)).ogg"
+        try FileManager.default.copyItem(at: Fixture.url("voice-en.ogg"), to: VoiceMemos.url(name))
+        let history = HistoryStore.shared
+
+        let saved = Bridge.langs
+        Bridge.langs = ""
+        defer { Bridge.langs = saved }
+        let id = try #require(await MemoRecorder.keep(name, duration: 4))
+
+        let memo = try #require(history.items.first { $0.id == id })
+        #expect(memo.kind == .voiceNote && memo.recording != nil)
+        #expect(memo.audio == name)
+        #expect(memo.text.lowercased().contains("weather"), "\(memo.text)")
+        #expect(memo.lang == "en")
+        #expect(FileManager.default.fileExists(atPath: VoiceMemos.url(name).path))
+
+        history.delete(memo)
+        #expect(!FileManager.default.fileExists(atPath: VoiceMemos.url(name).path), "the recording goes with it")
+        #expect(!history.items.contains { $0.id == id })
+    }
+
     // MARK: Siri and Shortcuts
 
     /// "Read the clipboard with Hovir": the copied text plays in the player.

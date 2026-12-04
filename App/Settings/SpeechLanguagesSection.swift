@@ -6,6 +6,8 @@ import SwiftUI
 struct SpeechLanguagesSection: View {
     @ObservedObject private var store = SpeechModelStore.shared
     @State private var confirmDelete: SpeechModel?
+    /// "More Languages" over the first group (in Settings › Dictation; not on a page already titled so)
+    var showsHeader = false
 
     var body: some View {
         // each group its own island: its row, and its Delete under it, apart from the other group's
@@ -14,7 +16,7 @@ struct SpeechLanguagesSection: View {
             Section {
                 row(m)
             } header: {
-                if m == groups.first { Text("More Languages") }
+                if showsHeader && m == groups.first { Text("More Languages") }
             } footer: {
                 if m == groups.last { Text("Each group is downloaded once and then works offline, in the app and the keyboard.") }
             }
@@ -53,7 +55,7 @@ struct SpeechLanguagesSection: View {
         case .downloading(let p):
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: Self.title(m))
-                ProgressView(value: p).tint(Color.brand)
+                ProgressView(value: p).tint(Color.primary)
                 Text(String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), m.downloadMB))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }

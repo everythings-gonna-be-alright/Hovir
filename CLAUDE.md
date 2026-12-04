@@ -43,12 +43,14 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_LISTEN=https://…` | opens the player on that page |
 | `HOVIR_LISTEN_TEXT="a|||b"` | plays text as if shared; several texts split by `|||` go to the queue |
 | `HOVIR_MINI=1` | then minimises the player (mini player above the tab bar) |
+| `HOVIR_LISTEN_MEMO=/path` (+ `HOVIR_MEMO_TEXT="…"`) | opens the player on that audio as a recording kept with its text |
 | `HOVIR_TOUR=1` | shows the welcome tour from its first page (and resets it) |
 | `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not, voice not yet downloaded |
 | `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
-| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` | opens Settings › Translation / Keyboard |
+| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page |
 | `HOVIR_TEST_WAV=/path` + `HOVIR_AUTOSTART=1` | presses the mic by itself; the file plays in as the mic, in real time |
+| `HOVIR_AUTOSTART=memo` | holds the mic by itself: a voice memo (the Voice Memo badge) |
 | `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
 | `HOVIR_REWRITE="text"` | the Rewrite screen on that text |
 | `HOVIR_TAB=settings HOVIR_TIPS_DEMO=1` | Support Hovir drawn with its prices without a store (the App Review screenshot) |

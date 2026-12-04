@@ -50,15 +50,25 @@ final class ListenModel: ObservableObject {
     let url: URL?
     /// false: it came from History, it's saved already
     let canSave: Bool
+    /// a History entry kept with its audio (a voice memo): the recording plays, its text shown, no voice or
+    /// translation to choose
+    let recording: URL?
+    /// when it was recorded (the player's title)
+    private(set) var recordedAt: Date?
+    /// the recording's length in seconds (0 until it's open)
+    var recordingDuration: TimeInterval { recordingVoice?.duration ?? 0 }
+    private(set) var recordingVoice: RecordingVoice?
     private var article: Article?
     private var forward: AnyCancellable?
 
     /// Reads a saved History entry: no page to load, ready at once.
-    init(saved article: Article) {
+    init(saved article: Article, recording: URL? = nil, recordedAt: Date? = nil) {
         url = article.url
         canSave = false
+        self.recording = recording
+        self.recordedAt = recordedAt
         self.article = article
-        start(article, target: ReadingSession.defaultTarget(forPageIn: article.lang), at: 0, play: true)
+        start(article, target: recording == nil ? ReadingSession.defaultTarget(forPageIn: article.lang) : nil, at: 0, play: true)
         phase = .ready
     }
 
@@ -66,6 +76,7 @@ final class ListenModel: ObservableObject {
     init(shared article: Article) {
         url = nil
         canSave = true
+        recording = nil
         self.article = article
         start(article, target: ReadingSession.defaultTarget(forPageIn: article.lang), at: 0, play: true)
         phase = .ready
@@ -76,13 +87,14 @@ final class ListenModel: ObservableObject {
         switch item.source {
         case .page(let url): ListenModel(url: url)
         case .text(let text): ListenModel(shared: Article(shared: text))
-        case .saved(let entry): ListenModel(saved: Article(saved: entry))
+        case .saved(let entry): ListenModel(saved: Article(saved: entry), recording: entry.recording, recordedAt: entry.date)
         }
     }
 
     init(url: URL) {
         self.url = url
         canSave = true
+        recording = nil
         #if DEBUG
         NSLog("Hovir diag: ListenModel init")
         #endif
@@ -160,7 +172,9 @@ final class ListenModel: ObservableObject {
 
     private func start(_ article: Article, target: String?, at line: Int, play: Bool) {
         self.target = target
-        let s = ReadingSession(article: article, target: target, voice: SpeakerVoice(), translator: Translator.shared)
+        recordingVoice = recording.map { RecordingVoice(url: $0) }
+        let voice: ReadingVoice = recordingVoice ?? SpeakerVoice()
+        let s = ReadingSession(article: article, target: target, voice: voice, translator: Translator.shared)
         // the view watches the session through this model; the Lock Screen card follows it too
         forward = s.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
@@ -197,6 +211,13 @@ struct ListenView: View {
     @State private var scrubbing: Double?
     /// "Added to Up Next", shown for a moment when something is shared while this reads
     @State private var addedNote: String?
+    /// a recording moved by hand (dragged, wound): its tape, whether it was playing, the timers
+    @State private var tape: TapeDeck?
+    @State private var tapeWasPlaying = false
+    @State private var tapeIdle: Task<Void, Never>?
+    @State private var winding: Task<Void, Never>?
+    @State private var windTimer: Task<Void, Never>?
+    @State private var heldWind = false
 
     init(model: ListenModel) { self.model = model }
 
@@ -225,7 +246,7 @@ struct ListenView: View {
                     if let session = model.session { reader(session) }
                 }
             }
-            .navigationTitle(model.url.flatMap(HistoryView.site) ?? "Listen".localized)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Up Next: what follows, with how many
@@ -277,6 +298,186 @@ struct ListenView: View {
     }
 
     private func playNext() { NowPlaying.shared.playNext() }
+
+    /// A page's site, a recording's date, or Listen.
+    private var title: String {
+        if let site = model.url.flatMap(HistoryView.site) { return site }
+        if let date = model.recordedAt { return date.formatted(date: .abbreviated, time: .shortened) }
+        return (model.recording == nil ? "Listen" : "Recording").localized
+    }
+
+    // MARK: a recording (a voice memo): played as it was said
+
+    /// Where a recording is, 0...1: the finger's place while it's moved by hand; back at the start once it has
+    /// played to the end (as Voice Memos); else where its player is (or will start from).
+    private func recordingPlace(_ session: ReadingSession, at date: Date) -> Double {
+        if let scrubbing { return scrubbing }
+        if session.state == .finished { return 0 }
+        guard let voice = model.recordingVoice, voice.duration > 0 else { return session.position(at: date) }
+        return min(max(voice.place / voice.duration, 0), 1)
+    }
+
+    /// Moves a recording to an exact place (0...1), not a sentence's start; still playing if it was.
+    private func seekRecording(_ session: ReadingSession, to fraction: Double) {
+        guard let voice = model.recordingVoice, voice.duration > 0 else { session.seek(to: fraction); return }
+        let f = min(max(fraction, 0), 0.999)
+        voice.startAt = f * voice.duration
+        session.seek(to: f)
+    }
+
+    // moving it by hand, like tape: the waveform dragged, ⏪ ⏩ held
+
+    private func tapeBegin(_ session: ReadingSession) {
+        guard let url = model.recording else { return }
+        if tape == nil { tape = TapeDeck(url: url) }
+        let at = recordingPlace(session, at: .now)
+        tapeWasPlaying = session.state == .playing
+        session.pause()
+        scrubbing = at
+    }
+
+    /// The finger has taken it to `fraction`, moving at `velocity` (of the whole, a second): heard at that speed,
+    /// backwards when going back; held still, silent.
+    private func tapeMove(to fraction: Double, velocity: Double) {
+        scrubbing = fraction
+        guard let tape, tape.duration > 0 else { return }
+        let speed = velocity * tape.duration   // seconds of recording a second
+        tapeIdle?.cancel()
+        guard abs(speed) > 0.08 else { tape.pause(); return }
+        tape.run(at: fraction * tape.duration, direction: speed > 0 ? 1 : -1, speed: Float(abs(speed)))
+        // the finger stopped (no more moves): the tape stops too
+        tapeIdle = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            if !Task.isCancelled { tape.pause() }
+        }
+    }
+
+    private func tapeEnd(_ session: ReadingSession) {
+        tapeIdle?.cancel()
+        winding?.cancel()
+        tape?.stop()
+        if let at = scrubbing { seekRecording(session, to: at) }
+        scrubbing = nil
+        if tapeWasPlaying { session.play() }
+    }
+
+    /// ⏪ ⏩ held: wound fast (three times, higher, backwards for ⏪) until let go.
+    private func windStart(_ session: ReadingSession, direction: Double) {
+        tapeBegin(session)
+        guard let tape, tape.duration > 0, let at = scrubbing else { return }
+        tape.run(at: at * tape.duration, direction: direction, speed: 3)
+        winding = Task { @MainActor in
+            while !Task.isCancelled {
+                let p = tape.position / tape.duration
+                scrubbing = p
+                if (direction < 0 && p <= 0) || (direction > 0 && p >= 1) { tape.pause(); break }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+
+    /// ⏪ or ⏩: a tap skips 15 seconds; held, it winds (like a tape deck's keys).
+    private func windButton(_ session: ReadingSession, direction: Double) -> some View {
+        Button {
+            if heldWind { heldWind = false; return }
+            skip(session, by: direction * 15)
+        } label: {
+            Image(systemName: direction < 0 ? "gobackward.15" : "goforward.15").font(.title2)
+                .frame(width: 54, height: 54)
+                .glass(in: Circle(), interactive: true)
+                .contentShape(Circle())   // the whole circle takes the tap
+        }
+        .buttonStyle(HoldButtonStyle { down in
+            windTimer?.cancel()
+            if down {
+                heldWind = false
+                windTimer = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.3))
+                    guard !Task.isCancelled else { return }
+                    heldWind = true
+                    windStart(session, direction: direction)
+                }
+            } else if heldWind {
+                tapeEnd(session)
+            }
+        })
+        .sensoryFeedback(.impact(weight: .light), trigger: heldWind) { _, now in now }
+        .accessibilityLabel(direction < 0 ? "Back 15 Seconds" : "Ahead 15 Seconds")
+        .accessibilityHint("Touch and hold to wind")
+    }
+
+    private static func clock(_ t: TimeInterval) -> String {
+        Duration.seconds(max(0, t).rounded()).formatted(.time(pattern: .minuteSecond))
+    }
+
+    /// The controls for a recording, floating in glass over its text: its waveform (the scrubber), the time
+    /// gone and left, back and ahead 15 seconds around play, and the speed.
+    private func recordingPlayer(_ session: ReadingSession, _ url: URL) -> some View {
+        let length = model.recordingDuration
+        return VStack(spacing: 16) {
+            // every frame the display draws while it plays: the strip glides (it moved in 0.1 s steps before)
+            TimelineView(.animation(paused: session.state != .playing || scrubbing != nil)) { context in
+                let at = recordingPlace(session, at: context.date)
+                VStack(spacing: 6) {
+                    RecordingWaveform(url: url, progress: at, duration: length,
+                                      began: { tapeBegin(session) },
+                                      moved: { tapeMove(to: $0, velocity: $1) },
+                                      ended: { tapeEnd(session) })
+                    HStack {
+                        Text(verbatim: Self.clock(at * length))
+                        Spacer()
+                        Text(verbatim: "−" + Self.clock((1 - at) * length))
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            GlassGroup(spacing: 24) {
+                HStack(spacing: 28) {
+                    windButton(session, direction: -1)
+                    Button {
+                        session.state == .playing ? session.pause() : session.play()
+                    } label: {
+                        Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 30, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
+                            .foregroundStyle(.white)
+                            .frame(width: 76, height: 76)
+                            .glass(in: Circle(), tint: Color.brand, interactive: true)
+                            .contentShape(Circle())   // the whole circle takes the tap
+                    }
+                    .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
+                    .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
+                    windButton(session, direction: 1)
+                }
+            }
+
+            GlassGroup(spacing: 8) {
+                Button {
+                    session.speed = session.speed >= 2 ? 1 : session.speed + 0.5
+                } label: {
+                    PlayerChip(symbol: "gauge.with.dots.needle.67percent",
+                               text: session.speed == 1.5 ? "1.5×" : "\(Int(session.speed))×", on: session.speed != 1)
+                }
+                .accessibilityLabel("Speed")
+                .accessibilityValue(String(format: "%.1f×", session.speed))
+                .sensoryFeedback(.selection, trigger: session.speed)
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+    }
+
+    /// 15 seconds back or ahead in a recording (still playing if it was).
+    private func skip(_ session: ReadingSession, by seconds: Double) {
+        let length = model.recordingDuration
+        guard length > 0 else { return }
+        let now = recordingPlace(session, at: .now) * length
+        seekRecording(session, to: min(max(now + seconds, 0), length - 0.1) / length)
+    }
 
     /// Read as written, or translated into the other language (a chip in the player).
     private func languageMenu(_ article: Article) -> some View {
@@ -410,7 +611,9 @@ struct ListenView: View {
                 }
                 // Liquid Glass: the text runs on under the floating controls, softly faded at the edge;
                 // the controls are glass, the content never is
-                .bottomBar { player(session) }
+                .bottomBar {
+                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                }
                 .softScrollEdge(.bottom)
                 .onChange(of: session.index) { _, i in withAnimation(.smooth) { proxy.scrollTo(i, anchor: .center) } }
                 // dragging the slider: the text follows the finger, paragraph by paragraph
@@ -424,12 +627,16 @@ struct ListenView: View {
     /// A line: the translation when reading translated (the original small under it), else the original.
     private func line(_ session: ReadingSession, _ i: Int, _ original: String, mark: Int? = nil) -> some View {
         let current = i == session.index && session.state != .finished
+        // a recording's text always reads clearly (it's what was said, not a script being read); the line playing
+        // is marked only when there are several
+        let recording = model.recording != nil
+        let marked = current && (!recording || (session.lines.count > 1 && session.state == .playing))
         let translated = model.target == nil ? nil : session.translations[i]
         let shown = translated ?? original
         return VStack(alignment: .leading, spacing: 6) {
             Text(Self.marked(shown, range: mark.flatMap { session.sentenceRange($0, inLine: i, shown: shown) }))
                 .font(i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body)
-                .foregroundStyle(current ? Color.primary : Color.secondary)
+                .foregroundStyle(current || recording ? Color.primary : Color.secondary)
             if translated != nil {
                 Text(original).font(.footnote).foregroundStyle(.tertiary)
             }
@@ -438,10 +645,11 @@ struct ListenView: View {
         // the paragraph being read sits on a soft brand-tinted card, easy to follow at a glance
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color.brand.opacity(current ? 0.12 : 0), in: .rect(cornerRadius: 16, style: .continuous))
+        .background((recording ? Color.primary.opacity(0.07) : Color.brand.opacity(0.12)).opacity(marked ? 1 : 0),
+                    in: .rect(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, -12)
         .contentShape(.rect)
-        .animation(.smooth, value: current)
+        .animation(.smooth, value: marked)
     }
 
     /// The text with one sentence marked (where the slider will start reading): brand-tinted, full colour.
@@ -500,6 +708,7 @@ struct ListenView: View {
                         Image(systemName: "backward.fill").font(.title3)
                             .frame(width: 54, height: 54)
                             .glass(in: Circle(), interactive: true)
+                            .contentShape(Circle())   // the whole circle takes the tap
                     }
                     .accessibilityLabel("Previous paragraph")
                     Button {
@@ -511,6 +720,7 @@ struct ListenView: View {
                             .foregroundStyle(.white)
                             .frame(width: 76, height: 76)
                             .glass(in: Circle(), tint: Color.brand, interactive: true)
+                            .contentShape(Circle())   // the whole circle takes the tap
                     }
                     .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
                     .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
@@ -518,6 +728,7 @@ struct ListenView: View {
                         Image(systemName: "forward.fill").font(.title3)
                             .frame(width: 54, height: 54)
                             .glass(in: Circle(), interactive: true)
+                            .contentShape(Circle())   // the whole circle takes the tap
                     }
                     .accessibilityLabel("Next paragraph")
                 }
@@ -538,8 +749,11 @@ struct ListenView: View {
                 .accessibilityLabel("Speed")
                 .accessibilityValue(String(format: "%.1f×", session.speed))
                 .sensoryFeedback(.selection, trigger: session.speed)
-                voiceMenu(session)
-                languageMenu(session.article)
+                // a recording is heard as it was said: no voice to pick, nothing to translate
+                if model.recording == nil {
+                    voiceMenu(session)
+                    languageMenu(session.article)
+                }
                 if model.canSave {
                     Button {
                         Task { await model.save() }

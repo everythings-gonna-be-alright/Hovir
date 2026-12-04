@@ -16,12 +16,14 @@ struct Dictation: Identifiable, Codable, Hashable {
     var source: Source? = nil
     /// a web page saved from Listen & Translate: where it came from (to listen again)
     var url: URL? = nil
+    /// a voice memo's recording: its file name in Documents/Memos (VoiceMemos)
+    var audio: String? = nil
 
     /// file: an audio file or voice message transcribed in the app (shown with the voice notes);
-    /// web: an article saved from Listen & Translate
-    enum Source: String, Codable { case app, keyboard, file, web }
+    /// web: an article saved from Listen & Translate; memo: a voice memo recorded in the app (audio and its text)
+    enum Source: String, Codable { case app, keyboard, file, web, memo }
 
-    /// What History shows it as.
+    /// What History shows it as (a voice memo is a voice note with its recording).
     enum Kind: CaseIterable { case voiceNote, keyboard, conversation, article }
     var kind: Kind {
         if session != nil { return .conversation }
@@ -30,6 +32,13 @@ struct Dictation: Identifiable, Codable, Hashable {
         case .web: return .article
         default: return .voiceNote
         }
+    }
+
+    /// its recording, when it was kept and is still there
+    var recording: URL? {
+        guard let audio else { return nil }
+        let url = VoiceMemos.url(audio)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 }
 
@@ -69,9 +78,10 @@ final class HistoryStore: ObservableObject {
     }
 
     func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
-             session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil, url: URL? = nil) {
+             session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil, url: URL? = nil,
+             audio: String? = nil) {
         items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation,
-                               session: session, phrases: phrases, source: source, url: url))
+                               session: session, phrases: phrases, source: source, url: url, audio: audio))
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
         save()
@@ -80,11 +90,20 @@ final class HistoryStore: ObservableObject {
     /// Phrases the keyboard dictated on its own (see Bridge.queueHistory). Dropped when history is off.
     func importFromKeyboard() {
         let queued = Bridge.takeQueuedHistory()
+        let wav = { (name: String) in Bridge.keyboardAudioDir.appendingPathComponent(name) }
         guard !queued.isEmpty, UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true,
-              Bridge.keyboardHistory else { return }
+              Bridge.keyboardHistory else {
+            for q in queued { if let a = q.audio { try? FileManager.default.removeItem(at: wav(a)) } }
+            return
+        }
         for q in queued {
-            items.append(Dictation(text: q.text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation,
-                                   source: .keyboard))
+            // its recording (Keep Recordings › Main Screen and Keyboard), from the App Group into Memos as AAC
+            let audio = q.audio.flatMap { VoiceMemos.importWAV(wav($0)) }
+            // a recording with no words heard: called a voice memo (nothing at all: skipped)
+            if q.text.isEmpty && audio == nil { continue }
+            let text = q.text.isEmpty ? "Voice Memo".localized : q.text
+            items.append(Dictation(text: text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation,
+                                   source: .keyboard, audio: audio))
         }
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
@@ -100,6 +119,15 @@ final class HistoryStore: ObservableObject {
 
     func delete(_ item: Dictation) {
         items.removeAll { $0.id == item.id }
+        if let audio = item.audio { VoiceMemos.delete(audio) }  // a memo's recording goes with it
+        save()
+    }
+
+    /// A voice memo's text and language once it's transcribed.
+    func setTranscript(_ id: UUID, text: String, lang: String) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].text = text
+        items[i].lang = lang
         save()
     }
 
@@ -128,6 +156,7 @@ final class HistoryStore: ObservableObject {
 
     func clear() {
         items = []
+        VoiceMemos.deleteAll()
         save()
     }
 

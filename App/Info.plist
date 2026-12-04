@@ -74,6 +74,43 @@
 	<string>Hovir turns your speech into text on this iPhone. Audio never leaves the device.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>SKIncludeConsumableInAppPurchaseHistory</key>
+	<true/>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>mic.fill</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Dictate</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.mju5bgnrys.hovir.dictate</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>record.circle</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>New Voice Memo</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.mju5bgnrys.hovir.memo</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>translate</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Translate</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.mju5bgnrys.hovir.translate</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>doc.on.clipboard</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Read Clipboard</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.mju5bgnrys.hovir.read</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

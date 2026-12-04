@@ -47,9 +47,9 @@ struct DownloadIsland: View {
                 ZStack {
                     Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
                     Circle().trim(from: 0, to: p)
-                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))  // black / white, not blue
                         .rotationEffect(.degrees(-90))
-                    Image(systemName: "arrow.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.brand)
+                    Image(systemName: "arrow.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.primary)
                 }
                 .frame(width: 18, height: 18)
                 Text("Voices")

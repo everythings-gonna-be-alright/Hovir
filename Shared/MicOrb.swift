@@ -9,23 +9,58 @@ struct MicOrb: View {
     var size: CGFloat = OrbSize.app
     /// breathe (grow and shrink slowly) while waiting to be tapped: the app's main button, not the keyboard's
     var pulse = false
+    /// touch and hold (while not listening): something else than a tap (the app: a voice memo); nil: none
+    var onHold: (() -> Void)? = nil
     var action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var breathing: Bool { pulse && !listening && !busy && !reduceMotion }
+    /// the hold's bookkeeping, in a plain object: changing it on every press must not redraw the orb mid-press
+    @State private var hold = HoldTracker()
+    /// a hold fired (its haptic)
+    @State private var holds = 0
 
     var body: some View {
-        Button(action: action) { EmptyView() }
-            .buttonStyle(OrbStyle(listening: listening, busy: busy, level: level, size: size, breathing: breathing))
+        Button {
+            if hold.held { hold.held = false; return }
+            action()
+        } label: { EmptyView() }
+            // the hold is timed from the button's own press (no second gesture on it: one slowed the tap); with
+            // nothing to hold for, the style has no press callback at all
+            .buttonStyle(OrbStyle(listening: listening, busy: busy, level: level, size: size, breathing: breathing,
+                                  pressed: onHold == nil || listening ? nil : { down in pressChanged(down) }))
             .disabled(busy)
             .sensoryFeedback(.impact(weight: .medium), trigger: listening)
+            .sensoryFeedback(.impact(weight: .heavy), trigger: holds)
             .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
+            .accessibilityHint(onHold != nil && !listening ? "Touch and hold to record a voice memo".localized : "")
+            .accessibilityAction(named: Text("Record Voice Memo")) { if !listening { onHold?() } }
+    }
+
+    private func pressChanged(_ down: Bool) {
+        hold.timer?.cancel()
+        guard down, let onHold else { return }
+        hold.held = false
+        let tracker = hold
+        tracker.timer = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.45))
+            guard !Task.isCancelled else { return }
+            tracker.held = true
+            holds += 1
+            onHold()
+        }
     }
 }
 
-/// Draws the orb. Breathing changes its real size (circle and icon together), not a scale transform:
-/// Liquid Glass renders its content in a layer of its own, and a scaled orb slid its icon sideways.
-/// Holds still while pressed.
+/// MicOrb's hold, not observed: the timer and whether the press became a hold.
+@MainActor
+private final class HoldTracker {
+    var held = false
+    var timer: Task<Void, Never>?
+}
+
+/// Draws the orb: a white disc and its icon as one flat layer, scaled as a whole while it breathes (smooth: no
+/// glass to re-render). Holds still while pressed.
 private struct OrbStyle: ButtonStyle {
     let listening: Bool
     let busy: Bool
@@ -33,8 +68,12 @@ private struct OrbStyle: ButtonStyle {
     let size: CGFloat
     let breathing: Bool
 
+    /// the finger down / up (MicOrb times a hold from it)
+    var pressed: ((Bool) -> Void)? = nil
+
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
+        let report = self.pressed
         ZStack {
             Circle()
                 .fill(Color.live.opacity(0.22))
@@ -45,13 +84,13 @@ private struct OrbStyle: ButtonStyle {
                 .animation(.smooth, value: listening)
 
             // The pulse runs on its own clock (not a phase animator, whose slow animation also smeared the
-            // mic -> stop swap over a second); the icon swap has its own short animation.
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !breathing || pressed)) { context in
+            // mic -> stop swap over a second), at the display's rate; the icon swap has its own short animation.
+            // The face is a white disc and its icon flattened into one layer (no Liquid Glass on it: glass draws
+            // its content in a layer of its own, so a scaled orb slid its icon, and resizing the glass every frame
+            // re-rendered its blur and stuttered). One flat layer scales smoothly as a whole.
+            TimelineView(.animation(paused: !breathing || pressed)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let grow = breathing && !pressed ? 0.035 * (1 - cos(t * 2 * .pi / 2.6)) : 0
-                let d = size * (1 + grow)
-                // the icon scaled inside the glass, the glass itself resized: they grow together
-                // (a font-size change would cross-fade; a scale outside the glass slid the icon)
                 Image(systemName: listening ? "stop.fill" : "mic.fill")
                     .font(.system(size: size * 0.32, weight: .semibold))
                     // blue mic, red stop: on a solid white face it stands out from the light behind
@@ -59,16 +98,23 @@ private struct OrbStyle: ButtonStyle {
                     // the old icon fades out in place, the new one rises in: no downward slide
                     .contentTransition(.symbolEffect(.replace.offUp))
                     .animation(.snappy(duration: 0.25), value: listening)
-                    .scaleEffect(d / size)
-                    .frame(width: d, height: d)
-                    // a solid white face under interactive glass: high contrast on the coloured light
-                    .background(Circle().fill(Color.white))
-                    .glass(in: Circle(), tint: nil, interactive: true)
+                    .frame(width: size, height: size)
+                    .background {
+                        Circle().fill(Color.white)
+                            // a glass-like rim: a fine light edge over a soft shadow
+                            .overlay(Circle().strokeBorder(
+                                LinearGradient(colors: [.white, .black.opacity(0.08)], startPoint: .top, endPoint: .bottom),
+                                lineWidth: 1))
+                            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                    }
+                    .compositingGroup()
+                    .scaleEffect(1 + grow)
             }
             .frame(width: size * 1.07, height: size * 1.07)
             .animation(.smooth(duration: 0.25), value: breathing)
             .animation(.smooth(duration: 0.2), value: pressed)
         }
         .contentShape(Circle())
+        .onChange(of: pressed) { _, down in report?(down) }
     }
 }

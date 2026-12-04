@@ -15,6 +15,11 @@ final class TipJar: ObservableObject {
 
     @Published private(set) var products: [Product] = []
     @Published private(set) var state: State = .loading
+    /// this person has tipped (here, or ever on this Apple Account: the purchase history includes consumables,
+    /// SKIncludeConsumableInAppPurchaseHistory): Settings thanks them with the heart badge
+    @Published private(set) var tipped = UserDefaults.standard.bool(forKey: "tipped") {
+        didSet { UserDefaults.standard.set(tipped, forKey: "tipped") }
+    }
     private var updates: Task<Void, Never>?
 
     private init() {
@@ -24,6 +29,7 @@ final class TipJar: ObservableObject {
                 if case .verified(let t) = result {
                     await t.finish()
                     self?.state = .thanked
+                    self?.tipped = true
                 }
             }
         }
@@ -31,6 +37,7 @@ final class TipJar: ObservableObject {
 
     /// Tries again each time Settings opens while nothing has loaded (the App Store may have been unreachable).
     func load() async {
+        await checkHistory()
         guard products.isEmpty else { return }
         state = .loading
         do {
@@ -49,6 +56,7 @@ final class TipJar: ObservableObject {
             case .success(.verified(let transaction)):
                 await transaction.finish()
                 state = .thanked
+                tipped = true
             case .success(.unverified), .pending, .userCancelled:
                 state = .ready
             @unknown default:
@@ -56,6 +64,17 @@ final class TipJar: ObservableObject {
             }
         } catch {
             state = .ready
+        }
+    }
+
+    /// A tip in the purchase history (an earlier install, another device): thanked here too.
+    private func checkHistory() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HOVIR_TIPPED"] != nil { tipped = true; return }
+        #endif
+        guard !tipped else { return }
+        for await result in Transaction.all {
+            if case .verified(let t) = result, Self.productIDs.contains(t.productID) { tipped = true; return }
         }
     }
 
@@ -90,59 +109,148 @@ struct TipJarSection: View {
         #endif
     }
 
-    private var section: some View {
-        Section {
-            if Self.demo {
-                HStack(spacing: Space.s) {
-                    ForEach([("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")], id: \.0) { emoji, price in
-                        Button {} label: {
-                            VStack(spacing: 2) {
-                                Text(emoji).font(.system(size: 24))
-                                Text(verbatim: price).font(.footnote.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 60)
-                        }
-                        .glassButtonStyle()
-                    }
-                }
-                .padding(.vertical, Space.xs)
-            } else {
-            switch jar.state {
-            case .loading:
-                HStack { ProgressView(); Text("Loading…").foregroundStyle(.secondary) }
-            case .unavailable:
-                EmptyView()
-            case .thanked:
-                Label("Thank you for supporting Hovir!", systemImage: "heart.fill")
-                    .foregroundStyle(Color.live)
-            case .ready, .purchasing:
-                HStack(spacing: Space.s) {
-                    ForEach(jar.products, id: \.id) { product in
-                        Button {
-                            Task { await jar.buy(product) }
-                        } label: {
-                            VStack(spacing: 2) {
-                                if jar.state == .purchasing(product.id) {
-                                    ProgressView().frame(height: 28)
-                                } else {
-                                    Text(TipJar.emoji(for: product)).font(.system(size: 24))
-                                }
-                                Text(product.displayPrice).font(.footnote.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 60)
-                        }
-                        .glassButtonStyle()  // Liquid Glass buttons
-                        .disabled(jar.state != .ready)
-                        .accessibilityLabel("\(product.displayName), \(product.displayPrice)")
-                    }
-                }
-                .padding(.vertical, Space.xs)
-            }
-            }
-        } header: {
-            Text("Support Hovir")
-        } footer: {
-            Text("Hovir is free, with no ads and no account. If it helps you, a tip keeps it going. Tips are optional and don't unlock anything.")
+    /// The tips as drawn: the store's products, or the demo's prices.
+    private var tips: [(id: String, emoji: String, price: String, label: String, product: Product?)] {
+        if Self.demo {
+            return [("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")].map { ($0.0, $0.0, $0.1, $0.1, nil) }
         }
+        return jar.products.map { ($0.id, TipJar.emoji(for: $0), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
+    }
+
+    /// A plain row like the rest of Settings, set apart by its heart and a few sparkles: the pitch and the
+    /// three tips. Once this person has tipped: thanks, the heart badge, and the tips to give again.
+    private var section: some View {
+        let sparkles = !jar.tipped
+        let ink: Color = .primary
+        let soft: Color = .secondary
+        return Section {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    // a supporter gets Hovir's heart badge, and thanks in place of the pitch
+                    if jar.tipped {
+                        HeartBadge(size: 42)
+                    } else {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 42, height: 42)
+                            .background(Color.pink.gradient, in: .rect(cornerRadius: 12, style: .continuous))
+                            .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
+                    }
+                    Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")
+                        .font(jar.tipped ? .headline : .title3.weight(.bold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.trailing, sparkles ? 44 : 0)   // the sparkles' corner
+                Text(jar.tipped ? "Your tip keeps it free, private and growing."
+                                : "Hovir is free, with no ads and no account. If it helps you, a tip keeps it going. Tips are optional and don't unlock anything.")
+                    .font(.footnote)
+                    .foregroundStyle(soft)
+                    .fixedSize(horizontal: false, vertical: true)
+                if jar.state == .loading && !Self.demo {
+                    HStack { ProgressView().tint(ink); Text("Loading…").foregroundStyle(soft) }
+                } else {
+                    HStack(spacing: Space.s) {
+                        ForEach(tips, id: \.id) { tip in
+                            Button {
+                                if let product = tip.product { Task { await jar.buy(product) } }
+                            } label: {
+                                VStack(spacing: 2) {
+                                    if jar.state == .purchasing(tip.id) {
+                                        ProgressView().tint(ink).frame(height: 28)
+                                    } else {
+                                        Text(tip.emoji).font(.system(size: 24))
+                                    }
+                                    Text(tip.price).font(.footnote.weight(.semibold))
+                                }
+                                .foregroundStyle(ink)
+                                .frame(maxWidth: .infinity, minHeight: 64)
+                                .tipTile()
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .disabled(!Self.demo && jar.state != .ready)
+                            .accessibilityLabel(tip.label)
+                        }
+                    }
+                }
+            }
+            .padding(TipCard.padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .topTrailing) { if sparkles { Sparkles() } }
+            .listRowInsets(EdgeInsets())
+        }
+    }
+}
+
+/// The tip card's measures: its corner (iOS 26's grouped list rows) and the padding inside it.
+private enum TipCard {
+    static let corner: CGFloat = 26
+    static let padding: CGFloat = 18
+}
+
+private extension View {
+    /// a tip's tile: a plain grey fill, the same radius at every corner (the card's less its padding, so they
+    /// sit evenly inside it)
+    func tipTile() -> some View {
+        background(Color.primary.opacity(0.06),
+                   in: .rect(cornerRadius: TipCard.corner - TipCard.padding + 4, style: .continuous))
+    }
+}
+
+/// A few sparkles in the card's top corner, twinkling slowly (still with Reduce Motion).
+private struct Sparkles: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            star(size: 22, x: -24, y: 18, delay: 0)
+            star(size: 12, x: -62, y: 12, delay: 0.8)
+            star(size: 9, x: -16, y: 52, delay: 1.6)
+            star(size: 14, x: -96, y: 30, delay: 2.2)
+        }
+        .frame(width: 120, height: 70, alignment: .topTrailing)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func star(size: CGFloat, x: CGFloat, y: CGFloat, delay: Double) -> some View {
+        Image(systemName: "sparkle")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(Color.accent)
+            .phaseAnimator(reduceMotion ? [0.7] : [0.35, 0.95]) { view, o in
+                view.opacity(o).scaleEffect(0.85 + 0.15 * o)
+            } animation: { _ in .easeInOut(duration: 1.4).delay(delay * 0.3) }
+            .offset(x: x + size / 2, y: y)
+    }
+}
+
+/// Hovir's supporter badge: the icon's blue gradient, its yellow wave, a white heart under it.
+struct HeartBadge: View {
+    let size: CGFloat
+
+    var body: some View {
+        let u = size / 100
+        ZStack {
+            RoundedRectangle(cornerRadius: 23 * u, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.20, green: 0.52, blue: 0.98), Color(red: 0.05, green: 0.30, blue: 0.85)],
+                                     startPoint: .top, endPoint: .bottom))
+            // the wave's four bars (wave.svg), small, above the heart
+            HStack(alignment: .center, spacing: 5 * u) {
+                ForEach([0.27, 0.55, 0.38, 0.19], id: \.self) { h in
+                    Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.89, blue: 0.36), Color(red: 1, green: 0.78, blue: 0)],
+                                                  startPoint: .top, endPoint: .bottom))
+                        .frame(width: 9 * u, height: 100 * u * h * 0.62)
+                }
+            }
+            .offset(y: -15 * u)
+            Image(systemName: "heart.fill")
+                .font(.system(size: 26 * u, weight: .bold))
+                .foregroundStyle(.white)
+                .offset(y: 26 * u)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

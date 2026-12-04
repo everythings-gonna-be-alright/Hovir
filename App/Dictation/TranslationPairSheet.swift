@@ -121,14 +121,32 @@ struct TranslationLanguages: View {
                         }
                     }
 
+                    // more languages: one link to their downloads (the same page as Settings › Dictation), not
+                    // every group's row here
                     if !groups.isEmpty {
-                        zone("More Languages", symbol: "arrow.down.circle.fill",
-                             note: "Speech recognition for these languages, downloaded once. Then they work offline.") {
-                            ForEach(Array(groups.enumerated()), id: \.element) { i, m in
-                                if i > 0 { Divider() }
-                                download(m, for: all.filter { $0.needs == m }.map(\.lang))
+                        NavigationLink {
+                            Form { SpeechLanguagesSection() }
+                                .navigationTitle("More Languages")
+                                .navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.brand)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("More Languages").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                    Text(verbatim: groups.flatMap { $0.languages.filter { $0 != "en" && $0 != "uk" } }
+                                        .map(Bridge.languageName).joined(separator: ", "))
+                                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(.systemBackground).opacity(0.55)))
+                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.primary.opacity(0.06)))
+                            .contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                     }
 
                     if let speakTranslation { zone(nil, symbol: nil) {
@@ -253,37 +271,4 @@ struct TranslationLanguages: View {
         .id(lang)
     }
 
-    /// A language group to download: its languages (those that pair with yours), its size and Get, its progress,
-    /// or Try Again after a failure.
-    private func download(_ m: SpeechModel, for langs: [String]) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: langs.map(Bridge.languageName).joined(separator: ", "))
-                    .foregroundStyle(.primary)
-                switch store.status(of: m) {
-                case .downloading(let p):
-                    ProgressView(value: p).tint(Color.brand).padding(.top, 4)
-                case .failed:
-                    Text("Download failed").font(.footnote).foregroundStyle(.secondary)
-                default:
-                    Text(verbatim: String(format: "%lld MB".localized, m.downloadMB))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            switch store.status(of: m) {
-            case .downloading:
-                EmptyView()
-            case .failed:
-                Button("Try Again") { store.download(m) }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.borderless)
-            default:
-                Button("Get") { store.download(m) }
-                    .font(.subheadline.weight(.semibold))
-                    .glassButtonStyle(prominent: true)
-                    .tint(Color.brand)
-            }
-        }
-    }
 }
