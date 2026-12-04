@@ -34,7 +34,10 @@ struct MicOrb: View {
             .sensoryFeedback(.impact(weight: .heavy), trigger: holds)
             .accessibilityLabel((listening ? "Stop dictation" : "Start dictation").localized)
             .accessibilityHint(onHold != nil && !listening ? "Touch and hold to record a voice memo".localized : "")
-            .accessibilityAction(named: Text("Record Voice Memo")) { if !listening { onHold?() } }
+            // only where a hold does something (the app's main button with Recordings on), not on the keyboard
+            .accessibilityActions {
+                if let onHold, !listening { Button("Record Voice Memo", action: onHold) }
+            }
     }
 
     private func pressChanged(_ down: Bool) {

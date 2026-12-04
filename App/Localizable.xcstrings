@@ -25533,6 +25533,282 @@
           }
         }
       }
+    },
+    "OK": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Opens the player": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриває плеєр"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el reproductor"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre il player"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o player"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o leitor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le lecteur"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet den Player"
+          }
+        }
+      }
+    },
+    "Ukrainian voice (beta), by patriotyk. Downloaded on request.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Український голос (бета), автор patriotyk. Завантажується на запит."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz ucraniana (beta), de patriotyk. Se descarga a petición."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce ucraina (beta), di patriotyk. Scaricata su richiesta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz ucraniana (beta), de patriotyk. Baixada quando você pede."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz ucraniana (beta), de patriotyk. Descarregada a pedido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix ukrainienne (bêta), par patriotyk. Téléchargée à la demande."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukrainische Stimme (Beta), von patriotyk. Wird auf Wunsch geladen."
+          }
+        }
+      }
+    },
+    "Ukrainian stress dictionary, by patriotyk / lang-uk; words from «Словники України» (УМІФ НАН України).": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Словник наголосів української мови, автори patriotyk / lang-uk; слова зі «Словників України» (УМІФ НАН України)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diccionario de acentuación ucraniano, de patriotyk / lang-uk; palabras de «Словники України» (УМІФ НАН України)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dizionario degli accenti ucraini, di patriotyk / lang-uk; parole da «Словники України» (УМІФ НАН України)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicionário de acentuação ucraniano, de patriotyk / lang-uk; palavras de «Словники України» (УМІФ НАН України)."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicionário de acentuação ucraniano, de patriotyk / lang-uk; palavras de «Словники України» (УМІФ НАН України)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionnaire des accents ukrainiens, par patriotyk / lang-uk ; mots de « Словники України » (УМІФ НАН України)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukrainisches Betonungswörterbuch, von patriotyk / lang-uk; Wörter aus „Словники України“ (УМІФ НАН України)."
+          }
+        }
+      }
+    },
+    "Ukrainian pronunciation rules (after Wiktionary's Module:uk-pronunciation).": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила української вимови (за модулем Вікісловника Module:uk-pronunciation)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reglas de pronunciación ucraniana (según Module:uk-pronunciation de Wiktionary)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regole di pronuncia ucraina (dal Module:uk-pronunciation di Wiktionary)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regras de pronúncia ucraniana (com base no Module:uk-pronunciation do Wiktionary)."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regras de pronúncia ucraniana (com base no Module:uk-pronunciation do Wiktionary)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règles de prononciation ukrainienne (d'après le Module:uk-pronunciation du Wiktionnaire)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukrainische Ausspracheregeln (nach Wiktionarys Module:uk-pronunciation)."
+          }
+        }
+      }
+    },
+    "Reads the stress dictionary, by Susumu Yata.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читає словник наголосів, автор Susumu Yata."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee el diccionario de acentuación, de Susumu Yata."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legge il dizionario degli accenti, di Susumu Yata."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lê o dicionário de acentuação, de Susumu Yata."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lê o dicionário de acentuação, de Susumu Yata."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit le dictionnaire des accents, par Susumu Yata."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liest das Betonungswörterbuch, von Susumu Yata."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
