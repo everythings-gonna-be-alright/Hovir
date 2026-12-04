@@ -1,5 +1,7 @@
 # Hovir
 
+![Hovir: private AI dictation keyboard for iPhone](docs/promo.png)
+
 On-device dictation and translation for iPhone, with a custom keyboard. Speech is recognized on the
 phone; nothing is sent anywhere.
 

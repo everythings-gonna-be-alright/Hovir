@@ -35,7 +35,8 @@ def upload(set_id, path):
 
 def main():
     print(("Applying" if APPLY else "Dry run (nothing changes; --apply to do it)") + f" for {VERSION}\n")
-    vid = call("GET", f"/v1/apps/{APP}/appStoreVersions?filter[versionString]={VERSION}")["data"][0]["id"]
+    vid = next(v["id"] for v in call("GET", f"/v1/apps/{APP}/appStoreVersions?limit=50")["data"]
+               if v["attributes"]["versionString"] == VERSION)
     locs = {l["attributes"]["locale"]: l["id"] for l in
             call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations?limit=50")["data"]}
     for locale, lang in LOCALES.items():

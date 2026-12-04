@@ -79,12 +79,13 @@ LOGO = """<svg width="78" height="78" viewBox="0 0 1024 1024"><g fill="#0b0b0d">
 <rect x="564.5" y="319.8" width="99.2" height="384.4" rx="49.6"/><rect x="731.9" y="412.8" width="99.2" height="198.4" rx="49.6"/></g></svg>"""
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face {{ font-family: "HovirRounded"; src: url("file:///System/Library/Fonts/SFNSRounded.ttf"); font-weight: 100 900; }}
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
 html, body {{ width: 1206px; height: 2622px; overflow: hidden; }}
 body {{ font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; text-align: center; color: #0b0b0d;
   background: linear-gradient(180deg, #f7f9fd 0%, #f2f5fb 38%, #dfe8f8 72%, #b9cdf2 100%); position: relative; }}
 .logo {{ position: absolute; top: 128px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; }}
-.logo span {{ font-family: ui-rounded, "SF Pro Rounded", -apple-system; font-weight: 800; font-size: 72px; letter-spacing: -1px; }}
+.logo span {{ font-family: "HovirRounded", -apple-system; font-weight: 800; font-size: 72px; letter-spacing: -1px; }}
 .label {{ position: absolute; top: 228px; left: 0; right: 0; color: #0057B7; font-weight: 700; font-size: 30px; letter-spacing: 0.22em; text-transform: uppercase; }}
 .head {{ position: absolute; top: 290px; left: 40px; right: 40px; font-weight: 800; font-size: {size}px; line-height: 1.05; letter-spacing: -0.035em; }}
 .head .blue {{ color: #0057B7; display: block; }}
