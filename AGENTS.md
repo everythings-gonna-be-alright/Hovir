@@ -88,3 +88,39 @@ The API can't: the Paid Apps agreement (bank, tax); a first in-app purchase's su
 version, ticked on the version's page in the website); emoji in a tip's display name. Building and uploading:
 `scripts/release.sh` (bump `CURRENT_PROJECT_VERSION` first); if Xcode's account is signed out, sign in again in
 Xcode › Settings › Accounts (an App Manager API key can't sign for the store).
+
+## Writing store text, What's New and release notes
+
+Every upload's text (App Store description, What's New, promotional text, tips, the GitHub release and
+CHANGELOG) reads as if a person wrote it, in each language. Before applying (`asc_listing.py … --apply`), go
+through every language against this list and fix what doesn't pass.
+
+Plain, human writing:
+- Say what it does in ordinary sentences: "Hovir is a keyboard you talk to. Tap the mic in any app, speak, and the
+  text appears." Facts over adjectives.
+- Short paragraphs under plain headings (Dictation, Voice memos, Translation). Not a wall of bullets.
+- What's New: a few short paragraphs, the biggest change first, a simple thank-you at the end.
+
+Remove the typical AI patterns:
+- No long dashes (— –) between parts of a sentence, and no spaced hyphen ( - ) standing in for one. Rewrite the
+  sentence with a comma, a full stop or "and" instead.
+- No "Label: text" at the start of every bullet or line ("Local AI: …", "Private by design: …").
+- No slogans or hype: "Why Hovir", "Make it yours", "biggest update yet", "seamless", "effortless", "unlock",
+  "supercharge", "elevate", "game-changer", "As always".
+- No lists of three in every sentence ("no X, no Y, no Z"); one is fine, not one per paragraph.
+- No rhetorical questions, no exclamation marks except a thank-you.
+
+Each language is written, not translated word for word:
+- Read every language as a native speaker would, and rewrite calques of the English (Ukrainian «Приватність за
+  задумом» for "private by design", «Під себе:», «черга грає далі сама» all sounded translated). German and French
+  need the same check.
+- Punctuation follows the language: Ukrainian uses «» quotes and a real тире (—) only where Ukrainian grammar needs
+  one, never a hyphen in its place (better still, a sentence that needs neither); German „…“; French « … » with
+  spaces before : ; ! ?; Spanish «» or "".
+- European Portuguese (pt-PT) is written on its own, not made from the Brazilian text by replacing words (ecrã,
+  transferir, partilhar, «está a falar», «mantenha premido»).
+- Use Apple's own names for things in that language (Settings › Ajustes / Réglages / Einstellungen / Параметри;
+  Shortcuts › Atajos / Raccourcis / Kurzbefehle / Команди).
+
+Then check: Apple's limits (`asc_listing.py` asserts them on a dry run), and read the applied text back from App
+Store Connect. Names, subtitles and keywords are tuned for search: change them only on purpose.
