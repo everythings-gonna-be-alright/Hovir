@@ -160,6 +160,11 @@ struct DictateView: View {
                      : "Speech becomes text right on your iPhone. Nothing is sent anywhere.")
                     .font(.body)
                     .foregroundStyle(.tertiary)
+                // what's left to set up (until done), or a check after an update (the keyboard's Full Access)
+                if !listening && !Self.screenshots {
+                    SetupCard().padding(.top, Space.l)
+                    if !SetupCard.needed { KeyboardCheckBanner().padding(.top, Space.l) }
+                }
             }
             .padding(.top, Space.xl)
             .animation(.smooth, value: listening)
@@ -365,6 +370,15 @@ struct DictateView: View {
         case .listening: "Tap to stop"
         case .finishing: "Finishing…"
         }
+    }
+
+    /// DEBUG HOVIR_SHOTS: App Store screenshots: no setup card or keyboard check on the main screen
+    static var screenshots: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["HOVIR_SHOTS"] != nil
+        #else
+        false
+        #endif
     }
 
     // MARK: toolbar

@@ -77,7 +77,8 @@ onmessage = ev => {
 const native = msg => { try { webkit.messageHandlers.hovir.postMessage(msg); } catch (_) {} };
 const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); });
 let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;  // audio: the kept AudioContext + worklet
-let modelFile = "en-ru-uk.tzf";  // the speech model in the worker (another language group: another file)
+let modelFile = "en-ru-uk.tzf";
+let lastStop = 0;  // when the last dictation ended (the timing log: is a slow start the first after a pause?)  // the speech model in the worker (another language group: another file)
 
 // raw mic at the device rate, resampled to 16 kHz in a worklet, 40 ms pieces (from tinyasr/web/index.html)
 const PROC = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
@@ -152,9 +153,12 @@ const engine = {
     };
     audio = { ctx, node };
   },
-  openMic() {
-    // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it)
+  // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it)
+  recordingSession() {
     if (navigator.audioSession && navigator.audioSession.type !== "auto") navigator.audioSession.type = "auto";
+  },
+  openMic() {
+    engine.recordingSession();
     if (held) { clearTimeout(held.timer); const s = held.stream; held = null; opening = Promise.resolve(s); }
     if (!opening) {
       const p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
@@ -230,17 +234,18 @@ const engine = {
     source.connect(audio.node);
     const tResume = performance.now();
     mic = { stream, source };
-    timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic };
+    timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic,
+               sinceLast: lastStop ? (t0 - lastStop) : -1 };
     worker.postMessage({ type: "start", langs });
     native({ type: "listening" });
   },
   // the mic kept open a few seconds after a stop (or a touch without a press), then closed
-  hold(stream) {
+  hold(stream, ms = 2000) {
     if (held) { clearTimeout(held.timer); if (held.stream !== stream) held.stream.getTracks().forEach(t => t.stop()); }
     held = { stream, timer: setTimeout(() => {
       if (held) { held.stream.getTracks().forEach(t => t.stop()); held = null; }
       engine.rest();
-    }, 2000) };
+    }, ms) };
   },
   // debug: a 16 kHz float WAV (test.wav, debug builds only) through the same worker path as the mic
   async test(langs) {
@@ -255,10 +260,14 @@ const engine = {
   },
   stop() {
     if (!mic) return;
+    lastStop = performance.now();
     mic.source.disconnect();
-    mic.stream.getTracks().forEach(t => t.stop());  // closed at once: the mic indicator goes off with the dictation
+    // kept open a few seconds, not closed at once: a fresh getUserMedia right after closing one took iOS ~0.7 s
+    // (the log: the first dictation of a keyboard appearance ~0.13 s, every later one ~0.82 s). Pressed again
+    // within that time, the same stream goes on at once; otherwise it closes (and the context rests) as before.
+    const stream = mic.stream;
     mic = null;
-    engine.rest();  // no audio activity shown between dictations
+    engine.hold(stream, 6000);
     worker.postMessage({ type: "stop" });
   },
 };

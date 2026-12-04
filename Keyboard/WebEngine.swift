@@ -45,7 +45,12 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     deinit { webView.configuration.userContentController.removeScriptMessageHandler(forName: "hovir") }
 
     /// langs: the stored choice ("" = Auto)
+    /// DEBUG timing: when start was asked for (the press), to log how long until listening and the first sound
+    private var askedAt: CFTimeInterval = 0
+    private var levelSeen = true
+
     func start(langs: String) {
+        askedAt = CACurrentMediaTime(); levelSeen = false
         let langs = Bridge.recognizerLangs(langs, translating: false)  // the keyboard never translates
         guard pageLoaded else { startWhenReady = langs; return }
         let model = Self.model(for: langs)
@@ -55,6 +60,7 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             return
         }
         state = .loading
+        debugLog(String(format: "native: start sent %.0f ms after asked", (CACurrentMediaTime() - askedAt) * 1000))
         webView.evaluateJavaScript("engine.start(\(Self.js(langs)), \(Self.js(model.fileName)))")
     }
 
@@ -136,10 +142,17 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                 try? (old + line).write(to: url, atomically: true, encoding: .utf8)
             }
             #endif
-        case "listening": state = .listening
+        case "listening":
+            state = .listening
+            debugLog(String(format: "native: start→listening %.0f ms", (CACurrentMediaTime() - askedAt) * 1000))
         case "partial": onPartial?(m["words"] as? [String] ?? [])
         case "commit": onCommit?(m["words"] as? [String] ?? [])
-        case "level": onLevel?(Float(m["v"] as? Double ?? 0))
+        case "level":
+            if !levelSeen {
+                levelSeen = true
+                debugLog(String(format: "native: start→first level %.0f ms", (CACurrentMediaTime() - askedAt) * 1000))
+            }
+            onLevel?(Float(m["v"] as? Double ?? 0))
         case "language": if let l = m["lang"] as? String { onLanguage?(l) }
         case "stopped":
             state = .ready

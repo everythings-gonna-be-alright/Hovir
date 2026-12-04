@@ -18,6 +18,7 @@ SwiftUI, iOS 18+ (Liquid Glass on iOS 26). Nothing leaves the phone: no analytic
 | `Share/`, `Widgets/`, `Intents/`, `LiveActivity/` | share extension, widgets, App Intents, Live Activity |
 | `Tests/` | Swift Testing, hosted in the app (`HovirTests`); fixtures in `Tests/Fixtures/` |
 | `Tools/asr-bench/` | tinyasr decoder benchmark (greedy vs beam, noise) — see its README |
+| `Tools/appstore/` | App Store Connect through its API (key in `~/.appstoreconnect/`): tips, store listing, screenshots (`capture-shots.sh` → `frame-shots.py` → `asc_screenshots.py`), tip images |
 | `project.yml` | XcodeGen spec: the source of truth for the Xcode project |
 
 ## Commands
@@ -49,6 +50,8 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
 | `HOVIR_REWRITE="text"` | the Rewrite screen on that text |
 | `HOVIR_TAB=settings HOVIR_TIPS_DEMO=1` | Support Hovir drawn with its prices without a store (the App Review screenshot) |
+| `HOVIR_SHOTS=1` (`=empty`), `HOVIR_DEMO_LANG=es` | App Store screenshots: no setup card or keyboard check (`empty`: a fresh main screen), the language button in that language |
+| `HOVIR_DEMO_FEED`, `HOVIR_DEMO_HISTORY`, `HOVIR_LISTEN_ARTICLE` = `en`/`uk`/`es`/`it`/`pt`/`fr`/`de` | the sample conversation, History and article in that language (`App/Debug/DemoContent.swift`) |
 | `HOVIR_TRANSCRIBE=/path` | transcribes that audio file |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B |

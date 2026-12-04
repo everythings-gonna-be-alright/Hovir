@@ -55,14 +55,16 @@ struct VoiceKeyboard: View {
     /// the hold opened the menu: the button's tap on lift is not a tap
     @State private var swallowTap = false
     private static let hold: TimeInterval = 0.3
+    /// each side's waveform: wide, most of the room beside the mic (two of them + the 84 pt mic fit a 375 pt screen)
+    static let waveWidth: CGFloat = 128
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 // recording is shown from the press (showsRecording), not when the engine confirms it ~0.5 s later:
                 // the button reacts at once, like the full layout's mic key
                 side(0) {
-                    LiveWaveform(levels: model.levels, bars: 14, tint: .mic)
+                    LiveWaveform(levels: model.levels, bars: 22, tint: .mic)
                         .scaleEffect(x: -1)
                 }
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
@@ -88,7 +90,7 @@ struct VoiceKeyboard: View {
                             .onEnded { _ in touchUp() }
                     )
                 side(1) {
-                    LiveWaveform(levels: model.levels, bars: 14, tint: .mic)
+                    LiveWaveform(levels: model.levels, bars: 22, tint: .mic)
                 }
             }
             .opacity(model.hasFullAccess ? 1 : 0.4)
@@ -136,8 +138,9 @@ extension VoiceKeyboard {
     @ViewBuilder private func side<W: View>(_ i: Int, @ViewBuilder waveform: () -> W) -> some View {
         ZStack {
             waveform()
-                .frame(width: 84, height: 26)
-                .opacity(model.showsRecording && !redoMenu ? 1 : 0)
+                .frame(width: Self.waveWidth, height: 26)
+                // pressed, the mic not live yet: faint (when they turn full, speak)
+                .opacity(model.showsRecording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
             if redoMenu, i == 0 || model.canRewrite {
                 HStack(spacing: 6) {
                     // the cursor inside the message: from there
@@ -162,7 +165,7 @@ extension VoiceKeyboard {
                 .transition(.scale(scale: 0.7).combined(with: .opacity))
             }
         }
-        .frame(width: 84, height: 56)
+        .frame(width: Self.waveWidth, height: 56)
     }
 
     private func touchDown() {

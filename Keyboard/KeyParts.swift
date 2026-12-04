@@ -3,6 +3,19 @@ import UIKit
 
 /// The space bar while dictating: live waveform and elapsed time, side by side (the words themselves go
 /// straight into the text, so they aren't repeated here).
+/// The space bar between the mic press and the mic delivering sound: "Starting…" with a small spinner; the
+/// recording bar (light, timer, waveform) takes its place the moment it's live, which is when to speak.
+struct StartingLabel: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.mini)
+            Text("Starting…").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct RecordingBar: View {
     @ObservedObject var model: KeyboardModel
     let startedAt: Date
@@ -47,6 +60,9 @@ struct MicKeyFace: View {
     let listening: Bool
     let finishing: Bool
     let pressed: Bool
+    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): a faint white ring pulses in the
+    /// key; it fills into the recording face, with a tap, the moment the mic delivers sound
+    var starting = false
     /// the latest input level, 0…1
     let level: CGFloat
     /// Settings › Mic Key Color: a plain key face (grey) instead of blue
@@ -86,6 +102,15 @@ struct MicKeyFace: View {
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
                 .symbolEffect(.bounce, value: stops)
+            // starting: a thin white ring breathing inside the key ("getting ready", don't speak yet)
+            if starting && !listening {
+                PhaseAnimator([0.25, 0.9]) { o in
+                    RoundedRectangle(cornerRadius: max(2, FullKeyboard.keyRadius - 3), style: .continuous)
+                        .strokeBorder(Color.white.opacity(o), lineWidth: 2)
+                        .padding(3)
+                } animation: { _ in .easeInOut(duration: reduceMotion ? 0 : 0.45) }
+                .transition(.opacity)
+            }
             // stopping: a soft flash, inside the key's shape
             shape.fill(Color.white.opacity(0.35 * flash))
         }
@@ -93,6 +118,7 @@ struct MicKeyFace: View {
         .scaleEffect(pressed ? 0.86 : 1)
         .animation(.spring(response: 0.16, dampingFraction: 0.55), value: pressed)
         .animation(.spring(response: 0.32, dampingFraction: 0.72), value: listening)
+        .animation(.easeOut(duration: 0.15), value: starting)
         .onChange(of: listening) { was, now in
             guard was && !now, !reduceMotion else { return }
             stops += 1

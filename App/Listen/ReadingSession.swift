@@ -58,9 +58,15 @@ final class ReadingSession: ObservableObject {
     /// The languages Hovir reads in (its voices and translation pairs).
     static let spokenLanguages: Set<String> = ["uk", "en"]
 
-    /// What a page starts in: its own language when we speak it (nil: no translation), else English.
-    nonisolated static func defaultTarget(forPageIn lang: String) -> String? {
-        ["uk", "en"].contains(lang) ? nil : "en"
+    /// What a page starts in: as written (nil) when it's in the app's language, Ukrainian or English; else
+    /// translated into the app's language when Hovir has it, otherwise into English.
+    nonisolated static func defaultTarget(forPageIn lang: String,
+                                         interface: String = Bundle.main.preferredLocalizations.first ?? "en") -> String? {
+        let ui = String(interface.prefix(2))
+        // read as written: the app's own language, or Ukrainian / English (Hovir's two from the start)
+        if lang == ui || ["uk", "en"].contains(lang) { return nil }
+        // translated into the app's language when Hovir speaks it, else into English
+        return ["uk", "en", "es", "it", "pt", "fr", "de"].contains(ui) ? ui : "en"
     }
 
     /// 0...1: the share of lines read

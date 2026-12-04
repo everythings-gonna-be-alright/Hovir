@@ -80,50 +80,58 @@ struct HovirApp: App {
                     guard ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"] != nil else { return }
                     history.clear()
                     let today = Calendar.current.startOfDay(for: Date())
-                    let uk = ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"] == "uk"
-                    history.add(uk ? "Нагадай надіслати договір Маркові до пʼятниці й забронювати столик на чотирьох на сьому."
-                                   : "Remind me to send the contract to Mark before Friday, and book a table for four at seven.",
-                                lang: uk ? "uk" : "en", duration: 6,
-                                translation: uk ? "Remind me to send the contract to Mark before Friday and book a table for four at seven."
-                                                : "Нагадай надіслати договір Маркові до пʼятниці й забронювати столик на чотирьох на сьому.",
+                    // =uk, es, it, pt, fr, de: the same History in that language (1 or en: English)
+                    let lang = ProcessInfo.processInfo.environment["HOVIR_DEMO_HISTORY"].flatMap { DemoContent.all[$0] != nil ? $0 : nil } ?? "en"
+                    let demo = DemoContent.of(lang)
+                    history.add(demo.reminder.0, lang: lang, duration: 6, translation: demo.reminder.1,
                                 date: today.addingTimeInterval(8 * 3600 + 20 * 60))
-                    history.add("Купити хліб, молоко й квіти для мами.", lang: "uk", duration: 3,
+                    history.add(demo.notes[0], lang: lang, duration: 3,
                                 date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60), source: .app)
-                    history.add("On my way, see you in ten minutes!", lang: "en", duration: 2,
+                    history.add(demo.keyboardNote, lang: lang, duration: 2,
                                 date: today.addingTimeInterval(9 * 3600 + 40 * 60), source: .keyboard)
-                    let notes = ["Call the dentist about Tuesday.", "Ідеї для презентації: три слайди, демо, питання.",
-                                 "Pick up the parcel at the post office.", "Подякувати Олені за допомогу з проєктом."]
                     for d in 2...14 {
-                        history.add(notes[d % notes.count], lang: d % 2 == 0 ? "en" : "uk", duration: Double(3 + d % 5),
+                        history.add(demo.notes[d % demo.notes.count], lang: lang, duration: Double(3 + d % 5),
                                     date: today.addingTimeInterval(Double(-86400 * d + 10 * 3600)),
                                     source: d % 3 == 0 ? .keyboard : .app)
                     }
                     // a saved article and a transcribed voice message (Listen and Transcribe, 1.2+)
-                    history.add(DemoArticle.text(uk: uk), lang: uk ? "uk" : "en", duration: 0,
+                    history.add(demo.article.joined(separator: "\n\n"), lang: lang, duration: 0,
                                 date: today.addingTimeInterval(7 * 3600 + 45 * 60), source: .web,
                                 url: nil)
-                    history.add(uk ? "Привіт! Буду трохи пізніше, візьму все, що ти просила, і ще торт."
-                                   : "Hi! I'll be a little late, I'll bring everything you asked for, and a cake.",
-                                lang: uk ? "uk" : "en", duration: 9, date: today.addingTimeInterval(8 * 3600 + 5 * 60), source: .file)
+                    history.add(demo.voiceMessage, lang: lang, duration: 9, date: today.addingTimeInterval(8 * 3600 + 5 * 60), source: .file)
                     let s = UUID(), t0 = today.addingTimeInterval(9 * 3600 + 12 * 60)
                     func sp(_ t: String, _ l: String, _ tr: String, _ to: String) -> SavedPhrase {
                         SavedPhrase(id: UUID(), text: t, lang: l, translation: tr, target: to)
                     }
-                    let turns = [sp("Привіт! Де вокзал?", "uk", "Hi! Where is the station?", "en"),
-                                 sp("Go straight, then turn left.", "en", "Ідіть прямо, потім ліворуч.", "uk"),
-                                 sp("Дякую, це далеко?", "uk", "Thank you, is it far?", "en"),
-                                 sp("About ten minutes on foot.", "en", "Приблизно десять хвилин пішки.", "uk")]
+                    let first = demo.talk[0].1
+                    // each phrase translated into the other side (the first speaker's language, or English)
+                    let turns = demo.talk.map { sp($0.0, $0.1, $0.2, $0.1 == first ? "en" : first) }
                     for (i, p) in turns.enumerated() {
                         history.add(p.text, lang: p.lang, duration: 3, translation: p.translation,
                                     date: t0.addingTimeInterval(Double(i) * 70), session: s, phrases: [p])
                     }
                 }
                 #endif
+                // HOVIR_SHOTS=empty: the main screen as on first launch (no translation, nothing said)
+                .task {
+                    if ProcessInfo.processInfo.environment["HOVIR_SHOTS"] == "empty" {
+                        service.translatePair = ""
+                        PhraseFeed.shared.clear()
+                    }
+                    // HOVIR_DEMO_LANG: the page's language on the language button (when it's here)
+                    if ProcessInfo.processInfo.environment["HOVIR_SHOTS"] != nil,
+                       let l = ProcessInfo.processInfo.environment["HOVIR_DEMO_LANG"],
+                       Bridge.offeredLanguages.contains(where: { $0.code == l }) {
+                        service.langs = l
+                    }
+                }
                 .task {
                     guard let kind = ProcessInfo.processInfo.environment["HOVIR_DEMO_FEED"] else { return }
-                    service.translatePair = kind.hasPrefix("plain") ? "" : "uk-en"
+                    // =1, en, uk: Ukrainian ⇄ English; =es, it, pt, fr, de: that language ⇄ English
+                    let lang = DemoContent.all[kind] != nil && kind != "en" && kind != "uk" ? kind : nil
+                    service.translatePair = kind.hasPrefix("plain") ? "" : lang.map { "en-\($0)" } ?? "uk-en"
                     try? await Task.sleep(for: .seconds(1))  // after the pair change has retranslated the (empty) feed
-                    PhraseFeed.shared.demo(plain: kind.hasPrefix("plain"), ukrainian: kind == "plain-uk")
+                    PhraseFeed.shared.demo(plain: kind.hasPrefix("plain"), ukrainian: kind == "plain-uk", lang: lang ?? "en")
                 }
                 .task {
                     guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
@@ -258,6 +266,8 @@ struct RootView: View {
             incoming.takeInbox()
         }
         // dictating from another tab (or the keyboard) shows a mini "now listening" bar, like a mini player
+        // a Siri / Shortcuts action (dictate, translate) wants the Dictate tab
+        .onReceive(NotificationCenter.default.publisher(for: .hovirShowDictate)) { _ in tab = .dictate }
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
             ListeningAccessory()
         }
@@ -313,7 +323,9 @@ struct RootView: View {
             // HOVIR_LISTEN_ARTICLE=en|uk: the sample article in the player (App Store screenshots)
             if let lang = ProcessInfo.processInfo.environment["HOVIR_LISTEN_ARTICLE"] {
                 let uk = lang == "uk"
-                queue.add(.saved(Dictation(text: DemoArticle.text(uk: uk), date: .now, lang: uk ? "uk" : "en", duration: 0,
+                // en, uk, es, it, pt, fr, de: the sample article in that language
+                queue.add(.saved(Dictation(text: DemoContent.of(lang).article.joined(separator: "\n\n"), date: .now,
+                                           lang: DemoContent.all[lang] != nil ? lang : "en", duration: 0,
                                            source: .web, url: nil)))
                 for t in (uk ? DemoArticle.moreUK : DemoArticle.moreEN) { queue.enqueue(.text(t)) }
             }
@@ -372,8 +384,11 @@ private struct KeyboardPreviewField: View {
     }()
     @FocusState private var focused: Bool
 
-    /// the conversation's language follows the text being written (Cyrillic: Ukrainian)
+    /// the conversation's language follows the text being written (Cyrillic: Ukrainian), or HOVIR_DEMO_LANG
     private var uk: Bool { text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } }
+    private var chat: (name: String, status: String, today: String, bubbles: [String], typing: String) {
+        DemoContent.of(ProcessInfo.processInfo.environment["HOVIR_DEMO_LANG"] ?? (uk ? "uk" : "en")).chat
+    }
 
     /// A generic chat screen around the keyboard (App Store screenshots: "write anywhere"); not any real app's design.
     var body: some View {
@@ -385,10 +400,10 @@ private struct KeyboardPreviewField: View {
                     .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.45), Color(red: 0.93, green: 0.36, blue: 0.5)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 40, height: 40)
-                    .overlay(Text(verbatim: uk ? "Г" : "A").font(.headline).foregroundStyle(.white))
+                    .overlay(Text(verbatim: String(chat.name.prefix(1))).font(.headline).foregroundStyle(.white))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: uk ? "Ганна" : "Anna").font(.headline)
-                    Text(verbatim: uk ? "у мережі" : "online").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: chat.name).font(.headline)
+                    Text(verbatim: chat.status).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: "phone").font(.title3).foregroundStyle(Color.brand)
@@ -400,10 +415,10 @@ private struct KeyboardPreviewField: View {
             // the conversation, newest at the bottom
             VStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Text(verbatim: uk ? "Сьогодні 9:38" : "Today 9:38").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 4)
-                bubble(uk ? "Ти ще будеш на зустрічі?" : "Are you still coming to the meeting?", mine: false)
-                bubble(uk ? "Так! Уже виходжу з офісу 🏃" : "Yes! Leaving the office now 🏃", mine: true)
-                bubble(uk ? "Чудово, всі вже тут ☕️" : "Great, everyone's already here ☕️", mine: false)
+                Text(verbatim: chat.today).font(.caption2).foregroundStyle(.secondary).padding(.bottom, 4)
+                bubble(chat.bubbles[0], mine: false)
+                bubble(chat.bubbles[1], mine: true)
+                bubble(chat.bubbles[2], mine: false)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)

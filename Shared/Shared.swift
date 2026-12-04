@@ -40,7 +40,20 @@ enum Bridge {
     private static var keyboardURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("keyboard.json") }
 
     static func markKeyboardReady() {
-        try? JSONEncoder().encode(["seen": Date().timeIntervalSince1970]).write(to: keyboardURL, options: .atomic)
+        // which install of the app it ran in (the app's bundle path changes with every install and update):
+        // after an update iOS can drop the keyboard's Full Access, and a keyboard without it can't write here,
+        // so the app sees "not since this install" (keyboardNeedsCheck)
+        let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().path
+        let data = try? JSONSerialization.data(withJSONObject: ["seen": Date().timeIntervalSince1970, "install": app])
+        try? data?.write(to: keyboardURL, options: .atomic)
+    }
+
+    /// The keyboard was set up (it ran with Full Access) but hasn't run with it since this install of the app:
+    /// it may have lost Full Access in the update (the app shows how to check). Read by the app.
+    static var keyboardNeedsCheck: Bool {
+        guard keyboardReady else { return false }
+        let json = (try? Data(contentsOf: keyboardURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return json?["install"] as? String != Bundle.main.bundleURL.path
     }
 
     static var keyboardReady: Bool { FileManager.default.fileExists(atPath: keyboardURL.path) }

@@ -9,6 +9,10 @@
 - **A better full keyboard.** Autocorrect like the system's, accents on a held letter, each language's own layout (QWERTY, AZERTY, QWERTZ), a number pad in number fields, emoji on the 123 page, letters sized like the system's.
 - **Your own voices.** Add a Supertonic voice style from Files as a new speaker for the Natural Voice.
 - **Clearer setup.** The welcome tour asks for the keyboard first and lets you try it, then offers the voices (the Ukrainian one by default); downloads show their progress at the top.
+- **Siri and Shortcuts.** "Dictate with Hovir", "Translate into Spanish with Hovir", "Read the clipboard with Hovir"; in Shortcuts, Read with Hovir takes a page or text (e.g. from Safari's share sheet).
+- **A steadier keyboard mic.** It recovers when iOS leaves its audio stuck (before, only switching Full Access off and on helped), a dictation right after another starts at once, and the key shows "Starting…" until the mic really listens.
+- **Setup help.** If the welcome tour was skipped, the main screen lists what's left; after an update, a note if the keyboard may have lost Full Access.
+- **Pages in your language.** A page in the app's language is read as written; others are translated into it.
 - **Tips.** Optional tips in Settings › Support Hovir, which unlock nothing.
 - **Privacy, enforced.** Network requests only to declared hosts over HTTPS, with checked redirects; every download pinned and checked by SHA-256.
 - **Fixes.** Translation right after the first download, the player not opening, the Translate button reacting late, and many smaller ones.

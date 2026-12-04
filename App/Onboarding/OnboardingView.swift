@@ -42,7 +42,8 @@ struct OnboardingView: View {
                 .disabled(step == 0)
                 TourProgress(step: step, steps: Self.steps)
                     .padding(.horizontal, 12)
-                Button("Skip") { onDone() }
+                // skipped: the main screen's setup card picks up what's left (finished: no card)
+                Button("Skip") { UserDefaults.standard.set(true, forKey: "tourSkipped"); onDone() }
                     .glassButtonStyle()
                     .opacity(step < Self.steps - 1 ? 1 : 0)
             }
@@ -441,6 +442,7 @@ struct OnboardingView: View {
             next()
         default:
             UserDefaults.standard.set(true, forKey: "tourWarm")
+            UserDefaults.standard.set(false, forKey: "tourSkipped")
             onDone()
         }
     }

@@ -14,3 +14,5 @@ App/TTSWeb/
 .DS_Store
 xcuserdata/
 *.xcuserstate
+# App Store screenshots: made again by Tools/appstore/capture-shots.sh and frame-shots.py
+Tools/appstore/shots/

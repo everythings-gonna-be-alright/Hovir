@@ -137,7 +137,7 @@ final class PhraseFeed: ObservableObject {
 
     #if DEBUG
     /// HOVIR_DEMO_FEED=1: a sample conversation, for simulator screenshots.
-    func demo(plain: Bool = false, ukrainian: Bool = false) {
+    func demo(plain: Bool = false, ukrainian: Bool = false, lang: String = "en") {
         if plain {
             var x = Phrase(utterance: 0, raw: "", text: "", lang: ukrainian ? "uk" : "en")
             x.closed = true; x.done = true
@@ -153,10 +153,10 @@ final class PhraseFeed: ObservableObject {
             x.closed = true; x.translation = tr; x.target = to; x.translated = true; x.done = done
             return x
         }
-        phrases = [p("Привіт! Де вокзал?", "uk", "Hi! Where is the station?", "en"),
-                   p("Go straight, then turn left.", "en", "Ідіть прямо, потім ліворуч.", "uk"),
-                   p("Дякую, це далеко?", "uk", "Thank you, is it far?", "en"),
-                   p("About ten minutes on foot.", "en", "Приблизно десять хвилин пішки.", "uk")]
+        // DemoContent: Ukrainian ⇄ English (en), or that language ⇄ English
+        let talk = DemoContent.of(lang).talk
+        let first = talk[0].1
+        phrases = talk.map { p($0.0, $0.1, $0.2, $0.1 == first ? "en" : first) }
         shownFrom = 0
     }
     #endif

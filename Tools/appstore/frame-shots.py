@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""The App Store screenshots (1206 × 2622): the hovir logo, a label, a two-line headline (the second line blue), a
+subtitle, and the app's screen in an iPhone, like the English and Ukrainian ones made for 1.3. The raw screens come
+from capture-shots.sh; this lays them out with Chrome (headless) from an HTML template.
+
+  python3 -I Tools/appstore/frame-shots.py es it pt fr de      # -> Tools/appstore/shots/final/<lang>/*.png
+"""
+import html, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+# per language: screen -> (label, headline line 1, headline line 2 (blue), subtitle)
+TEXT = {
+    "es": {
+        "01-privacy": ("Privado por diseño", "Tu voz nunca", "sale de tu iPhone.", "Dictado, traducción y voces\nfuncionan solo en el dispositivo."),
+        "02-listen": ("Escuchar", "Cualquier página,", "en voz alta.", "Comparte una página o un texto desde cualquier app.\nHovir te lo lee."),
+        "05-translation": ("Traducción", "Habla entre", "idiomas.", "Español ⇄ English, frase a frase.\nTraducido en el dispositivo."),
+        "06-keyboard": ("Teclado", "Escribe", "en cualquier sitio.", "Habla o escribe en cualquier app con el teclado Hovir.\nTus palabras se quedan en tu iPhone."),
+        "07-history": ("Historial", "Todo", "en un solo lugar.", "Dictados, traducciones y artículos.\nSolo en este iPhone."),
+        "badges": ["Sin nube", "Sin compartir datos", "Sin cuenta"],
+    },
+    "it": {
+        "01-privacy": ("Privato per scelta", "La tua voce non lascia", "mai il tuo iPhone.", "Dettatura, traduzione e voci\nfunzionano solo sul dispositivo."),
+        "02-listen": ("Ascolta", "Ogni pagina,", "letta ad alta voce.", "Condividi una pagina o un testo da qualsiasi app.\nHovir te lo legge."),
+        "05-translation": ("Traduzione", "Parla in", "ogni lingua.", "Italiano ⇄ English, frase per frase.\nTradotto sul dispositivo."),
+        "06-keyboard": ("Tastiera", "Scrivi", "ovunque.", "Parla o scrivi in ogni app con la tastiera Hovir.\nLe tue parole restano sul tuo iPhone."),
+        "07-history": ("Cronologia", "Tutto", "in un unico posto.", "Dettature, traduzioni e articoli.\nSolo su questo iPhone."),
+        "badges": ["Niente cloud", "Nessuna condivisione", "Nessun account"],
+    },
+    "pt": {
+        "01-privacy": ("Privado por princípio", "Sua voz nunca", "sai do seu iPhone.", "Ditado, tradução e vozes\nfuncionam só no aparelho."),
+        "02-listen": ("Ouvir", "Qualquer página,", "lida em voz alta.", "Compartilhe uma página ou texto de qualquer app.\nO Hovir lê para você."),
+        "05-translation": ("Tradução", "Converse em", "qualquer idioma.", "Português ⇄ English, frase a frase.\nTraduzido no aparelho."),
+        "06-keyboard": ("Teclado", "Escreva", "em qualquer lugar.", "Fale ou digite em qualquer app com o teclado Hovir.\nSuas palavras ficam no seu iPhone."),
+        "07-history": ("Histórico", "Tudo", "em um só lugar.", "Ditados, traduções e artigos.\nSó neste iPhone."),
+        "badges": ["Sem nuvem", "Sem compartilhar dados", "Sem conta"],
+    },
+    "fr": {
+        "01-privacy": ("Privé par conception", "Votre voix ne quitte", "jamais votre iPhone.", "Dictée, traduction et voix\nfonctionnent sur l'appareil."),
+        "02-listen": ("Écouter", "Toute page,", "lue à voix haute.", "Partagez une page ou un texte depuis n'importe quelle app.\nHovir vous le lit."),
+        "05-translation": ("Traduction", "Parlez toutes", "les langues.", "Français ⇄ English, phrase par phrase.\nTraduit sur l'appareil."),
+        "06-keyboard": ("Clavier", "Écrivez", "partout.", "Parlez ou tapez dans toutes les apps avec le clavier Hovir.\nVos mots restent sur votre iPhone."),
+        "07-history": ("Historique", "Tout", "au même endroit.", "Dictées, traductions et articles.\nUniquement sur cet iPhone."),
+        "badges": ["Pas de cloud", "Aucun partage", "Pas de compte"],
+    },
+    "de": {
+        "01-privacy": ("Privat aus Prinzip", "Deine Stimme verlässt", "nie dein iPhone.", "Diktat, Übersetzung und Stimmen\nlaufen nur auf dem Gerät."),
+        "02-listen": ("Zuhören", "Jede Seite,", "vorgelesen.", "Teile eine Seite oder einen Text aus jeder App.\nHovir liest ihn dir vor."),
+        "05-translation": ("Übersetzung", "Sprich über", "Sprachen hinweg.", "Deutsch ⇄ English, Satz für Satz.\nAuf dem Gerät übersetzt."),
+        "06-keyboard": ("Tastatur", "Schreib", "überall.", "Sprich oder tippe in jeder App mit der Hovir-Tastatur.\nDeine Worte bleiben auf deinem iPhone."),
+        "07-history": ("Verlauf", "Alles", "an einem Ort.", "Diktate, Übersetzungen und Artikel.\nNur auf diesem iPhone."),
+        "badges": ["Keine Cloud", "Keine Datenweitergabe", "Kein Konto"],
+    },
+}
+
+SCREENS = ["01-privacy", "02-listen", "05-translation", "06-keyboard", "07-history"]
+
+# the logo: the icon's four bars and "hovir" (as the app's wordmark)
+LOGO = """<svg width="78" height="78" viewBox="0 0 1024 1024"><g fill="#0b0b0d">
+<rect x="229.7" y="372.5" width="99.2" height="279.0" rx="49.6"/><rect x="397.1" y="233.0" width="99.2" height="558.0" rx="49.6"/>
+<rect x="564.5" y="319.8" width="99.2" height="384.4" rx="49.6"/><rect x="731.9" y="412.8" width="99.2" height="198.4" rx="49.6"/></g></svg>"""
+
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+* {{ margin: 0; padding: 0; box-sizing: border-box; }}
+html, body {{ width: 1206px; height: 2622px; overflow: hidden; }}
+body {{ font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; text-align: center; color: #0b0b0d;
+  background: linear-gradient(180deg, #f7f9fd 0%, #f2f5fb 38%, #dfe8f8 72%, #b9cdf2 100%); position: relative; }}
+.logo {{ position: absolute; top: 128px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; }}
+.logo span {{ font-family: ui-rounded, "SF Pro Rounded", -apple-system; font-weight: 800; font-size: 72px; letter-spacing: -1px; }}
+.label {{ position: absolute; top: 228px; left: 0; right: 0; color: #0057B7; font-weight: 700; font-size: 30px; letter-spacing: 0.22em; text-transform: uppercase; }}
+.head {{ position: absolute; top: 290px; left: 40px; right: 40px; font-weight: 800; font-size: {size}px; line-height: 1.05; letter-spacing: -0.035em; }}
+.head .blue {{ color: #0057B7; display: block; }}
+.sub {{ position: absolute; top: {subtop}px; left: 60px; right: 60px; color: #4a4f5a; font-size: 40px; line-height: 1.32; white-space: pre-line; }}
+.badges {{ position: absolute; top: {badgetop}px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }}
+.badges span {{ background: #fff; border-radius: 40px; padding: 14px 24px; font-size: 28px; font-weight: 600; color: #2a2e36;
+  box-shadow: 0 2px 10px rgba(20,40,90,.08); }}
+.badges span:before {{ content: "✓ "; color: #0057B7; font-weight: 800; }}
+.phone {{ position: absolute; left: 50%; transform: translateX(-50%); top: {phonetop}px; width: {phonew}px; height: {phoneh}px;
+  border-radius: 128px; padding: 22px; background: linear-gradient(145deg, #5b5d63 0%, #2b2c30 30%, #121214 60%, #3e4045 100%);
+  box-shadow: 0 40px 90px rgba(30,60,140,.28), inset 0 0 0 3px #6e7076; }}
+.phone img {{ width: 100%; height: 100%; border-radius: 106px; display: block; object-fit: cover; object-position: top; }}
+.btn {{ position: absolute; width: 8px; background: #3a3b3f; border-radius: 4px; }}
+</style></head><body>
+<div class="logo">{logo}<span>hovir</span></div>
+<div class="label">{label}</div>
+<div class="head">{h1}<span class="blue">{h2}</span></div>
+<div class="sub">{sub}</div>
+{badges}
+<div class="phone"><img src="{img}">
+  <div class="btn" style="left:-9px;top:250px;height:90px"></div>
+  <div class="btn" style="left:-9px;top:390px;height:160px"></div>
+  <div class="btn" style="left:-9px;top:580px;height:160px"></div>
+  <div class="btn" style="right:-9px;top:440px;height:230px"></div>
+</div>
+</body></html>"""
+
+
+def render(lang, screen):
+    label, h1, h2, sub = TEXT[lang][screen]
+    raw = os.path.join(HERE, "shots", "raw", lang, screen + ".png")
+    out_dir = os.path.join(HERE, "shots", "final", lang)
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, screen + ".png")
+    privacy = screen == "01-privacy"
+    longest = max(len(h1), len(h2))
+    size = 108 if longest <= 18 else 96 if longest <= 22 else 86
+    subtop = 290 + int(size * 1.05 * 2) + 34
+    badgetop = subtop + 2 * 53 + 40
+    phonetop = badgetop + 110 if privacy else subtop + 2 * 53 + 90
+    phonew = 800 if not privacy else 720
+    # the screen's own proportions (1206 × 2622) plus the bezel; the bottom runs off the image
+    phoneh = int((phonew - 44) * 2622 / 1206) + 44
+    badges = ('<div class="badges">' + "".join(f"<span>{html.escape(b)}</span>" for b in TEXT[lang]["badges"]) + "</div>") if privacy else ""
+    page = PAGE.format(size=size, subtop=subtop, badgetop=badgetop, phonetop=phonetop, phonew=phonew, phoneh=phoneh,
+                       logo=LOGO, label=html.escape(label), h1=html.escape(h1), h2=html.escape(h2), sub=html.escape(sub),
+                       badges=badges, img="file://" + raw)
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
+        f.write(page)
+        path = f.name
+    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+                    "--allow-file-access-from-files", f"--screenshot={out}", "--window-size=1206,2622", "file://" + path],
+                   check=True, capture_output=True)
+    os.unlink(path)
+    print(out)
+
+
+if __name__ == "__main__":
+    for lang in sys.argv[1:] or TEXT.keys():
+        for screen in SCREENS:
+            render(lang, screen)

@@ -98,10 +98,13 @@ struct ReadingSessionTests {
         #expect(await plain.transcript().translation == nil)
     }
 
-    /// A page is read in its own language when we speak it (Ukrainian, English); anything else in English.
-    @Test(arguments: [("uk", nil), ("en", nil), ("de", "en"), ("pl", "en"), ("fr", "en")] as [(String, String?)])
-    func startsInThePagesLanguageElseEnglish(_ page: String, _ target: String?) {
-        #expect(ReadingSession.defaultTarget(forPageIn: page) == target)
+    /// A page is read in its own language when it's the app's (interface) language, or Ukrainian or English;
+    /// anything else is translated into the interface language when Hovir has it, else into English.
+    @Test(arguments: [("uk", "en", nil), ("en", "uk", nil), ("de", "en", "en"), ("pl", "en", "en"), ("fr", "uk", "uk"),
+                      ("es", "es", nil), ("fr", "fr", nil), ("pl", "de", "de"), ("it", "es", "es"), ("pl", "ja", "en"),
+                      ("en", "de", nil)] as [(String, String, String?)])
+    func startsInThePagesLanguageElseTheInterfaces(_ page: String, _ interface: String, _ target: String?) {
+        #expect(ReadingSession.defaultTarget(forPageIn: page, interface: interface) == target)
     }
 
     /// The voice couldn't speak a line (no audio in the background, a failed model): the reader stops on that

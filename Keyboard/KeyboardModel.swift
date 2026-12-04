@@ -170,6 +170,11 @@ final class KeyboardModel: ObservableObject {
 
     func micTapped() {
         guard hasFullAccess else { return }
+        #if DEBUG
+        KeyTouchSurface.debug(String(format: "micTapped listening=%d webListening=%d pending=%d alive=%d state=%@ webUsable=%d",
+                                     listening ? 1 : 0, webListening ? 1 : 0, micPending ? 1 : 0, shared.alive ? 1 : 0,
+                                     shared.state, webUsable ? 1 : 0))
+        #endif
         // pressed again before the engine started: cancel
         if micPending && !listening {
             micPending = false

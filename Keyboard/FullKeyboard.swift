@@ -215,10 +215,7 @@ struct FullKeyboard: View {
         }
         .onAppear {
             followFieldType()
-            if let fixed = keyboardFixedLanguage, typingLang != fixed { typingLang = fixed }  // its one language
-            // a language taken out of the multilingual keyboard in Settings (or its model deleted): the first left
-            else if keyboardFixedLanguage == nil, !Bridge.typingLanguages.contains(typingLang),
-                    let first = Bridge.typingLanguages.first { typingLang = first }
+            applyLanguage()
             connectTouches()
             refreshShift()
             // the height that goes with what's showing (a search left open last time doesn't keep it tall)
@@ -247,7 +244,9 @@ struct FullKeyboard: View {
             }
             #endif
         }
-        .onChange(of: model.contextTick) { connectTouches(); refreshShift(); followFieldType() }  // also on reappearing
+        // also on reappearing: iOS reuses the keyboard's view, so onAppear doesn't run again (a language changed in
+        // the app's Settings meanwhile only took effect once iOS restarted the keyboard)
+        .onChange(of: model.contextTick) { connectTouches(); applyLanguage(); refreshShift(); followFieldType() }
         .onChange(of: model.showsRecording, initial: true) { listeningSince = model.showsRecording ? Date() : nil }
         .onChange(of: page) {
             if page == .emoji { emojiSearch = false; searchQuery = "" }
@@ -496,6 +495,7 @@ struct FullKeyboard: View {
         key(.mic, width: 43, fill: .clear) {
             // the stop face only once recording has really started (not on the press that starts it)
             MicKeyFace(listening: model.listening && !model.stopPending, finishing: model.finishing && !model.showsRecording, pressed: pressed.contains(.mic),
+                       starting: model.micPending && !model.listening && !model.stopPending,
                        level: CGFloat(model.levels.last ?? 0), grey: model.micGrey)
                 // rewriting: the spinner in the mic's place (the mic itself hidden)
                 .opacity(model.rewriting ? 0 : 1)
@@ -549,6 +549,9 @@ struct FullKeyboard: View {
                 ZStack {
                     if emojiSearch {
                         Color.clear  // searching: an empty space bar, as on Apple's
+                    } else if model.showsRecording && !model.listening {
+                        // pressed, iOS still opening the mic (~0.7 s on the first press): not yet, don't speak
+                        StartingLabel().transition(.blurReplace)
                     } else if model.showsRecording {
                         // recording and the language label cross-dissolve in place, through a blur
                         RecordingBar(model: model, startedAt: listeningSince ?? Date())
@@ -952,6 +955,16 @@ struct FullKeyboard: View {
             }
         default:
             break
+        }
+    }
+
+    /// The language to type in: a one-language keyboard's own (chosen in the app), else one of Multilang's
+    /// (a language taken out in Settings, or its model deleted: the first left).
+    private func applyLanguage() {
+        if let fixed = keyboardFixedLanguage {
+            if typingLang != fixed { typingLang = fixed }
+        } else if !Bridge.typingLanguages.contains(typingLang), let first = Bridge.typingLanguages.first {
+            typingLang = first
         }
     }
 
