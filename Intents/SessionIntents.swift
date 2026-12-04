@@ -5,8 +5,10 @@ import AppIntents
 // lets the Control Center button and Live Activity reference the type. HOVIR_APP = app target only.
 
 /// Opens a mic session without bringing Hovir forward, so the keyboard can dictate in any app.
-/// AudioRecordingIntent is what permits starting the mic from the background (iOS 18+).
-struct StartSessionIntent: AudioRecordingIntent {
+/// AudioRecordingIntent is what permits starting the mic from the background (iOS 18+). LiveActivityIntent makes
+/// iOS run perform() in the app's process wherever it's started: an intent compiled into the widget extension too
+/// may otherwise run there, where it does nothing. It does start a Live Activity, as recording requires.
+struct StartSessionIntent: AudioRecordingIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "Start Hovir"
     static var description = IntentDescription("Turns on Hovir so its keyboard can dictate in any app.")
     static var openAppWhenRun = false
@@ -37,3 +39,4 @@ struct StopSessionIntent: LiveActivityIntent {
         return .result()
     }
 }
+

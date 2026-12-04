@@ -8,25 +8,11 @@ struct HovirWidgets: WidgetBundle {
     init() { AppLanguage.apply() }  // Russian phone: Ukrainian
 
     var body: some Widget {
-        StartHovirControl()
         SessionLiveActivity()
     }
 }
 
 private let brand = Color.brand
-
-/// Control Center / Lock Screen / Action button: starts the session without opening the app.
-struct StartHovirControl: ControlWidget {
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.mju5bgnrys.hovir.start") {
-            ControlWidgetButton(action: StartSessionIntent()) {
-                Label("Start Hovir", systemImage: "waveform")
-            }
-        }
-        .displayName("Start Hovir")
-        .description("Turns on Hovir so its keyboard can dictate in any app.")
-    }
-}
 
 /// Shown while the session holds the mic. Stop frees the mic without opening the app.
 struct SessionLiveActivity: Widget {
