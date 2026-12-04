@@ -503,6 +503,341 @@ MARKETING["pt-PT"] = dict(MARKETING["pt-BR"], subtitle="Escreva com a voz, sem n
 for _loc, _d in MARKETING.items():
     L[_loc].update(_d)
 
+# 1.4's final copy (App Store practice): the description's first three lines carry the pitch (all that shows before
+# "more"), then short benefit-first sections; What's New leads with the biggest changes, one line each, and ends with
+# a thank-you and a rating ask; the promotional text (changeable without review) leads with what's new.
+UPDATE_14 = {
+"en-US": dict(
+promo="New: voice memos you can scrub like tape, 7 languages and live two-way translation. Private AI dictation that never leaves your iPhone.",
+description="""Speak instead of typing, in any app. Hovir is an AI dictation keyboard that runs entirely on your iPhone: your voice is never uploaded. No account, no ads, no tracking.
+
+WHY HOVIR
+• On-device AI: speech recognition works offline, even in airplane mode.
+• Private by design: no servers, no analytics, open source.
+• Everywhere you type: Messages, Mail, Notes, Telegram, WhatsApp and any other app.
+
+DICTATE AND TYPE
+• Tap the mic and talk: words appear as you speak, with punctuation.
+• A full keyboard too: autocorrect, suggestions, emoji, accents and each language's own layout.
+• Make it yours: word replacements for names and terms, stop after silence, copy when you finish.
+• Say it again, or let Apple Intelligence clean it up (on supported iPhones).
+• Ukrainian and English built in; Spanish, Italian, Portuguese, French and German as a free download.
+
+VOICE MEMOS
+• Hold the record button to keep your voice together with its text.
+• Play it back with a waveform you can scrub like tape, and find any memo by its words.
+
+TRANSLATE CONVERSATIONS
+• Each person speaks their own language: Hovir hears who is speaking and translates phrase by phrase, on the device.
+
+LISTEN AND TRANSCRIBE
+• Share a web page or text and Hovir reads it aloud with natural voices, in a queue that plays on.
+• Share a voice message, recording or video and get its text.
+
+SIRI, SHORTCUTS AND THE HOME SCREEN
+• "Dictate with Hovir", "Translate into Spanish with Hovir", "Read the clipboard with Hovir".
+• Touch and hold the Hovir icon to dictate, translate or record a voice memo.
+
+Free. Optional tips support development.""",
+whatsnew="""Hovir 1.4 is our biggest update yet.
+
+• Seven languages: Spanish, Italian, Portuguese, French and German join Ukrainian and English. Download once, dictate offline.
+• Translate any pair: Hovir hears who is speaking and translates for the other.
+• Voice memos: hold the record button to keep your voice with its text, then scrub it like tape.
+• Smarter dictation: your own word replacements, stop after silence, copy when finished.
+• Two keyboards, Hovir Primary and Secondary, each with its own language, plus autocorrect, accents and a number pad.
+• Siri, Shortcuts and a Home Screen menu for quick dictation.
+• As always, everything stays on your iPhone.
+
+Thank you for using Hovir! If it helps you, a rating helps others find it."""),
+
+"uk": dict(
+promo="Нове: голосові нотатки, які можна перемотувати, як касету, 7 мов і живий переклад розмови. Приватне AI-диктування, що не залишає ваш iPhone.",
+description="""Говоріть замість того, щоб друкувати, — у будь-якому застосунку. Hovir — голосова клавіатура з AI, що працює повністю на вашому iPhone: ваш голос нікуди не надсилається. Без акаунта, реклами й стеження.
+
+ЧОМУ HOVIR
+• AI на пристрої: розпізнавання мовлення працює без інтернету, навіть у режимі польоту.
+• Приватність за задумом: без серверів і аналітики, відкритий код.
+• Усюди, де ви пишете: Повідомлення, Пошта, Нотатки, Telegram, WhatsApp і будь-який застосунок.
+
+ДИКТУЙТЕ Й ДРУКУЙТЕ
+• Торкніться мікрофона й говоріть: слова зʼявляються одразу, з розділовими знаками.
+• Повна клавіатура: автовиправлення, підказки, емодзі, власна розкладка для кожної мови.
+• Під себе: заміна слів для імен і термінів, зупинка після тиші, копіювання після завершення.
+• Скажіть ще раз або дайте Apple Intelligence виправити текст (на сумісних iPhone).
+• Українська й англійська вже вбудовані; іспанська, італійська, португальська, французька й німецька — безплатне завантаження.
+
+ГОЛОСОВІ НОТАТКИ
+• Утримуйте кнопку запису, щоб зберегти голос разом із текстом.
+• Слухайте з хвилею звуку, яку можна перемотувати, як касету, і знаходьте нотатку за її словами.
+
+ПЕРЕКЛАДАЙТЕ РОЗМОВИ
+• Кожен говорить своєю мовою: Hovir чує, хто говорить, і перекладає фразу за фразою прямо на пристрої.
+
+СЛУХАЙТЕ Й РОЗШИФРОВУЙТЕ
+• Поширте вебсторінку чи текст — Hovir прочитає його природним голосом, у черзі, що грає далі сама.
+• Поширте голосове повідомлення, запис чи відео — і отримайте текст.
+
+SIRI, КОМАНДИ Й ПОЧАТКОВИЙ ЕКРАН
+• «Диктувати з Hovir», «Прочитати буфер обміну з Hovir».
+• Торкніться й утримуйте іконку Hovir, щоб диктувати, перекладати чи записати голосову нотатку.
+
+Безплатно. Добровільні чайові підтримують розробку.""",
+whatsnew="""Hovir 1.4 — наше найбільше оновлення.
+
+• Сім мов: іспанська, італійська, португальська, французька й німецька долучилися до української та англійської. Завантажте раз — диктуйте без інтернету.
+• Переклад будь-якої пари: Hovir чує, хто говорить, і перекладає для іншого.
+• Голосові нотатки: утримуйте кнопку запису, щоб зберегти голос разом із текстом, і перемотуйте його, як касету.
+• Розумніше диктування: власна заміна слів, зупинка після тиші, копіювання після завершення.
+• Дві клавіатури, Hovir Primary і Secondary, кожна зі своєю мовою, а ще автовиправлення, діакритика й цифрова панель.
+• Siri, Команди й меню на початковому екрані для швидкого диктування.
+• Як завжди, усе залишається на вашому iPhone.
+
+Дякуємо, що користуєтеся Hovir! Якщо він вам допомагає, оцінка допоможе іншим його знайти."""),
+
+"es-ES": dict(
+promo="Nuevo: notas de voz que rebobinas como una cinta, 7 idiomas y traducción de conversaciones en directo. Dictado con IA privado que nunca sale de tu iPhone.",
+description="""Habla en lugar de escribir, en cualquier app. Hovir es un teclado de dictado con IA que funciona por completo en tu iPhone: tu voz nunca se sube a ningún sitio. Sin cuenta, sin anuncios, sin rastreo.
+
+POR QUÉ HOVIR
+• IA en el dispositivo: el reconocimiento de voz funciona sin conexión, incluso en modo avión.
+• Privado por diseño: sin servidores, sin analíticas, código abierto.
+• Donde escribas: Mensajes, Mail, Notas, Telegram, WhatsApp y cualquier otra app.
+
+DICTA Y ESCRIBE
+• Toca el micrófono y habla: las palabras aparecen mientras hablas, con puntuación.
+• También un teclado completo: autocorrección, sugerencias, emoji, acentos y la distribución de cada idioma.
+• A tu manera: sustitución de palabras para nombres y términos, parar tras silencio, copiar al terminar.
+• Dilo otra vez o deja que Apple Intelligence lo pula (en iPhone compatibles).
+• Ucraniano e inglés incluidos; español, italiano, portugués, francés y alemán como descarga gratuita.
+
+NOTAS DE VOZ
+• Mantén pulsado el botón de grabar para guardar tu voz junto con su texto.
+• Escúchala con una forma de onda que rebobinas como una cinta y encuentra cualquier nota por sus palabras.
+
+TRADUCE CONVERSACIONES
+• Cada persona habla su idioma: Hovir oye quién habla y traduce frase a frase, en el dispositivo.
+
+ESCUCHA Y TRANSCRIBE
+• Comparte una página web o un texto y Hovir lo lee en voz alta con voces naturales, en una cola que sigue sola.
+• Comparte un mensaje de voz, una grabación o un vídeo y obtén su texto.
+
+SIRI, ATAJOS Y PANTALLA DE INICIO
+• «Dicta con Hovir», «Traduce al inglés con Hovir», «Lee el portapapeles con Hovir».
+• Mantén pulsado el icono de Hovir para dictar, traducir o grabar una nota de voz.
+
+Gratis. Las propinas opcionales apoyan el desarrollo.""",
+whatsnew="""Hovir 1.4 es nuestra mayor actualización.
+
+• Siete idiomas: español, italiano, portugués, francés y alemán se suman al ucraniano y al inglés. Descarga una vez y dicta sin conexión.
+• Traduce cualquier par: Hovir oye quién habla y traduce para el otro.
+• Notas de voz: mantén pulsado el botón de grabar para guardar tu voz con su texto y rebobínala como una cinta.
+• Dictado más listo: tus propias sustituciones de palabras, parar tras silencio, copiar al terminar.
+• Dos teclados, Hovir Primary y Secondary, cada uno con su idioma, además de autocorrección, acentos y teclado numérico.
+• Siri, Atajos y un menú en la pantalla de inicio para dictar rápido.
+• Como siempre, todo se queda en tu iPhone.
+
+¡Gracias por usar Hovir! Si te ayuda, una valoración ayuda a otros a encontrarlo."""),
+
+"it": dict(
+promo="Novità: memo vocali da riavvolgere come un nastro, 7 lingue e traduzione delle conversazioni dal vivo. Dettatura con IA privata che non lascia mai il tuo iPhone.",
+description="""Parla invece di scrivere, in ogni app. Hovir è una tastiera di dettatura con IA che funziona interamente sul tuo iPhone: la tua voce non viene mai caricata. Nessun account, nessuna pubblicità, nessun tracciamento.
+
+PERCHÉ HOVIR
+• IA sul dispositivo: il riconoscimento vocale funziona offline, anche in modalità aereo.
+• Privato per scelta: nessun server, nessuna analisi, codice aperto.
+• Ovunque scrivi: Messaggi, Mail, Note, Telegram, WhatsApp e qualsiasi altra app.
+
+DETTA E SCRIVI
+• Tocca il microfono e parla: le parole compaiono mentre parli, con la punteggiatura.
+• Anche una tastiera completa: correzione automatica, suggerimenti, emoji, accenti e il layout di ogni lingua.
+• Su misura: sostituzioni di parole per nomi e termini, stop dopo il silenzio, copia al termine.
+• Ripetilo, o lascia che Apple Intelligence lo sistemi (su iPhone compatibili).
+• Ucraino e inglese inclusi; spagnolo, italiano, portoghese, francese e tedesco come download gratuito.
+
+MEMO VOCALI
+• Tieni premuto il pulsante di registrazione per conservare la voce insieme al testo.
+• Riascoltala con una forma d'onda da riavvolgere come un nastro e trova ogni memo dalle sue parole.
+
+TRADUCI LE CONVERSAZIONI
+• Ognuno parla la propria lingua: Hovir sente chi parla e traduce frase per frase, sul dispositivo.
+
+ASCOLTA E TRASCRIVI
+• Condividi una pagina web o un testo e Hovir lo legge ad alta voce con voci naturali, in una coda che prosegue da sola.
+• Condividi un messaggio vocale, una registrazione o un video e ottieni il testo.
+
+SIRI, COMANDI RAPIDI E SCHERMATA HOME
+• «Detta con Hovir», «Traduci in inglese con Hovir», «Leggi gli appunti con Hovir».
+• Tieni premuta l'icona di Hovir per dettare, tradurre o registrare un memo vocale.
+
+Gratis. Le mance facoltative sostengono lo sviluppo.""",
+whatsnew="""Hovir 1.4 è il nostro aggiornamento più grande.
+
+• Sette lingue: spagnolo, italiano, portoghese, francese e tedesco si aggiungono a ucraino e inglese. Scarica una volta, detta offline.
+• Traduci qualsiasi coppia: Hovir sente chi parla e traduce per l'altro.
+• Memo vocali: tieni premuto il pulsante di registrazione per conservare la voce con il testo, poi riavvolgila come un nastro.
+• Dettatura più intelligente: sostituzioni di parole tue, stop dopo il silenzio, copia al termine.
+• Due tastiere, Hovir Primary e Secondary, ognuna con la sua lingua, più correzione automatica, accenti e tastierino numerico.
+• Siri, Comandi Rapidi e un menu nella schermata Home per dettare al volo.
+• Come sempre, tutto resta sul tuo iPhone.
+
+Grazie per usare Hovir! Se ti è utile, una valutazione aiuta altri a trovarlo."""),
+
+"pt-BR": dict(
+promo="Novo: memos de voz que você rebobina como fita, 7 idiomas e tradução de conversas ao vivo. Ditado com IA privado que nunca sai do seu iPhone.",
+description="""Fale em vez de digitar, em qualquer app. O Hovir é um teclado de ditado com IA que roda inteiramente no seu iPhone: sua voz nunca é enviada. Sem conta, sem anúncios, sem rastreamento.
+
+POR QUE HOVIR
+• IA no aparelho: o reconhecimento de voz funciona offline, até no modo avião.
+• Privado por design: sem servidores, sem análises, código aberto.
+• Onde você escreve: Mensagens, Mail, Notas, Telegram, WhatsApp e qualquer outro app.
+
+DITE E DIGITE
+• Toque no microfone e fale: as palavras aparecem enquanto você fala, com pontuação.
+• Um teclado completo também: correção automática, sugestões, emoji, acentos e o layout de cada idioma.
+• Do seu jeito: substituição de palavras para nomes e termos, parar após silêncio, copiar ao terminar.
+• Diga de novo, ou deixe o Apple Intelligence ajeitar o texto (em iPhones compatíveis).
+• Ucraniano e inglês incluídos; espanhol, italiano, português, francês e alemão como download gratuito.
+
+MEMOS DE VOZ
+• Toque e segure o botão de gravar para guardar sua voz junto com o texto.
+• Ouça com uma forma de onda que você rebobina como fita e encontre qualquer memo pelas palavras.
+
+TRADUZA CONVERSAS
+• Cada pessoa fala seu idioma: o Hovir ouve quem está falando e traduz frase a frase, no aparelho.
+
+OUÇA E TRANSCREVA
+• Compartilhe uma página da web ou um texto e o Hovir lê em voz alta com vozes naturais, numa fila que segue sozinha.
+• Compartilhe uma mensagem de voz, gravação ou vídeo e receba o texto.
+
+SIRI, ATALHOS E TELA DE INÍCIO
+• "Ditar com o Hovir", "Traduzir para inglês com o Hovir", "Ler a área de transferência com o Hovir".
+• Toque e segure o ícone do Hovir para ditar, traduzir ou gravar um memo de voz.
+
+Grátis. Gorjetas opcionais apoiam o desenvolvimento.""",
+whatsnew="""O Hovir 1.4 é a nossa maior atualização.
+
+• Sete idiomas: espanhol, italiano, português, francês e alemão se juntam ao ucraniano e ao inglês. Baixe uma vez e dite offline.
+• Traduza qualquer par: o Hovir ouve quem está falando e traduz para o outro.
+• Memos de voz: toque e segure o botão de gravar para guardar sua voz com o texto e rebobine como fita.
+• Ditado mais esperto: suas próprias substituições de palavras, parar após silêncio, copiar ao terminar.
+• Dois teclados, Hovir Primary e Secondary, cada um com seu idioma, além de correção automática, acentos e teclado numérico.
+• Siri, Atalhos e um menu na Tela de Início para ditar rápido.
+• Como sempre, tudo fica no seu iPhone.
+
+Obrigado por usar o Hovir! Se ele ajuda você, uma avaliação ajuda outras pessoas a encontrá-lo."""),
+
+"fr-FR": dict(
+promo="Nouveau : mémos vocaux à rembobiner comme une cassette, 7 langues et traduction des conversations en direct. Dictée IA privée qui ne quitte jamais votre iPhone.",
+description="""Parlez au lieu de taper, dans toutes les apps. Hovir est un clavier de dictée avec IA qui fonctionne entièrement sur votre iPhone : votre voix n'est jamais envoyée. Sans compte, sans publicité, sans pistage.
+
+POURQUOI HOVIR
+• IA sur l'appareil : la reconnaissance vocale fonctionne hors ligne, même en mode Avion.
+• Privé par conception : aucun serveur, aucune analyse, code ouvert.
+• Partout où vous écrivez : Messages, Mail, Notes, Telegram, WhatsApp et toute autre app.
+
+DICTEZ ET TAPEZ
+• Touchez le micro et parlez : les mots apparaissent au fil de la voix, avec la ponctuation.
+• Un clavier complet aussi : correction automatique, suggestions, emoji, accents et la disposition de chaque langue.
+• À votre façon : remplacements de mots pour les noms et les termes, arrêt après silence, copie à la fin.
+• Redites-le, ou laissez Apple Intelligence le peaufiner (sur les iPhone compatibles).
+• Ukrainien et anglais inclus ; espagnol, italien, portugais, français et allemand en téléchargement gratuit.
+
+MÉMOS VOCAUX
+• Maintenez le bouton d'enregistrement pour garder votre voix avec son texte.
+• Réécoutez-la avec une forme d'onde à rembobiner comme une cassette, et retrouvez chaque mémo par ses mots.
+
+TRADUISEZ LES CONVERSATIONS
+• Chacun parle sa langue : Hovir entend qui parle et traduit phrase par phrase, sur l'appareil.
+
+ÉCOUTEZ ET TRANSCRIVEZ
+• Partagez une page web ou un texte et Hovir le lit à voix haute avec des voix naturelles, dans une file qui continue seule.
+• Partagez un message vocal, un enregistrement ou une vidéo et obtenez son texte.
+
+SIRI, RACCOURCIS ET ÉCRAN D'ACCUEIL
+• « Dicter avec Hovir », « Traduire en anglais avec Hovir », « Lire le presse-papiers avec Hovir ».
+• Maintenez l'icône de Hovir pour dicter, traduire ou enregistrer un mémo vocal.
+
+Gratuit. Les pourboires facultatifs soutiennent le développement.""",
+whatsnew="""Hovir 1.4 est notre plus grande mise à jour.
+
+• Sept langues : l'espagnol, l'italien, le portugais, le français et l'allemand rejoignent l'ukrainien et l'anglais. Téléchargez une fois, dictez hors ligne.
+• Traduisez n'importe quelle paire : Hovir entend qui parle et traduit pour l'autre.
+• Mémos vocaux : maintenez le bouton d'enregistrement pour garder votre voix avec son texte, puis rembobinez-la comme une cassette.
+• Une dictée plus futée : vos propres remplacements de mots, arrêt après silence, copie à la fin.
+• Deux claviers, Hovir Primary et Secondary, chacun avec sa langue, plus la correction automatique, les accents et un pavé numérique.
+• Siri, Raccourcis et un menu sur l'écran d'accueil pour dicter en un geste.
+• Comme toujours, tout reste sur votre iPhone.
+
+Merci d'utiliser Hovir ! S'il vous est utile, une note aide d'autres personnes à le découvrir."""),
+
+"de-DE": dict(
+promo="Neu: Sprachmemos, die du wie ein Tonband spulst, 7 Sprachen und Live-Übersetzung von Gesprächen. Private KI-Diktierfunktion, die dein iPhone nie verlässt.",
+description="""Sprich, statt zu tippen, in jeder App. Hovir ist eine KI-Diktiertastatur, die komplett auf deinem iPhone läuft: Deine Stimme wird nie hochgeladen. Kein Konto, keine Werbung, kein Tracking.
+
+WARUM HOVIR
+• KI auf dem Gerät: Die Spracherkennung funktioniert offline, sogar im Flugmodus.
+• Privat aus Prinzip: keine Server, keine Analyse, Open Source.
+• Überall, wo du schreibst: Nachrichten, Mail, Notizen, Telegram, WhatsApp und jede andere App.
+
+DIKTIEREN UND TIPPEN
+• Tippe auf das Mikrofon und sprich: Die Wörter erscheinen, während du sprichst, mit Satzzeichen.
+• Auch eine vollständige Tastatur: Autokorrektur, Vorschläge, Emoji, Akzente und das Layout jeder Sprache.
+• Ganz nach dir: Wortersetzungen für Namen und Begriffe, Stopp nach Stille, Kopieren am Ende.
+• Sag es noch einmal oder lass Apple Intelligence den Text glätten (auf unterstützten iPhones).
+• Ukrainisch und Englisch eingebaut; Spanisch, Italienisch, Portugiesisch, Französisch und Deutsch als kostenloser Download.
+
+SPRACHMEMOS
+• Halte die Aufnahmetaste, um deine Stimme zusammen mit ihrem Text zu behalten.
+• Hör sie mit einer Wellenform an, die du wie ein Tonband spulst, und finde jedes Memo über seine Wörter.
+
+GESPRÄCHE ÜBERSETZEN
+• Jeder spricht seine eigene Sprache: Hovir hört, wer spricht, und übersetzt Satz für Satz auf dem Gerät.
+
+ANHÖREN UND TRANSKRIBIEREN
+• Teile eine Webseite oder einen Text, und Hovir liest ihn mit natürlichen Stimmen vor, in einer Warteschlange, die von selbst weiterspielt.
+• Teile eine Sprachnachricht, Aufnahme oder ein Video und erhalte den Text.
+
+SIRI, KURZBEFEHLE UND HOME-BILDSCHIRM
+• „Mit Hovir diktieren", „Mit Hovir ins Englische übersetzen", „Zwischenablage mit Hovir vorlesen".
+• Halte das Hovir-Symbol gedrückt, um zu diktieren, zu übersetzen oder ein Sprachmemo aufzunehmen.
+
+Kostenlos. Freiwilliges Trinkgeld unterstützt die Entwicklung.""",
+whatsnew="""Hovir 1.4 ist unser bisher größtes Update.
+
+• Sieben Sprachen: Spanisch, Italienisch, Portugiesisch, Französisch und Deutsch kommen zu Ukrainisch und Englisch dazu. Einmal laden, offline diktieren.
+• Übersetze jedes Paar: Hovir hört, wer spricht, und übersetzt für den anderen.
+• Sprachmemos: Halte die Aufnahmetaste, um deine Stimme mit ihrem Text zu behalten, und spule sie wie ein Tonband.
+• Klügeres Diktieren: eigene Wortersetzungen, Stopp nach Stille, Kopieren am Ende.
+• Zwei Tastaturen, Hovir Primary und Secondary, jede mit ihrer Sprache, dazu Autokorrektur, Akzente und ein Ziffernblock.
+• Siri, Kurzbefehle und ein Menü auf dem Home-Bildschirm zum schnellen Diktieren.
+• Wie immer bleibt alles auf deinem iPhone.
+
+Danke, dass du Hovir nutzt! Wenn es dir hilft, hilft eine Bewertung anderen, es zu finden."""),
+}
+
+def _pt_pt(t):
+    for a, b in [("Compartilhe", "Partilhe"), ("compartilhe", "partilhe"), ("download gratuito", "transferência gratuita"),
+                 ("Baixe uma vez", "Transfira uma vez"), ("receba", "obtenha"), ("digitar", "escrever"), ("DITE E DIGITE", "DITE E ESCREVA"),
+                 ("Toque e segure", "Mantenha premido"), ("toque e segure", "mantenha premido"), ("Tela de Início", "ecrã principal"),
+                 ("TELA DE INÍCIO", "ECRÃ PRINCIPAL"), ("você rebobina", "rebobina"), ("seu iPhone", "seu iPhone"), ("ajuda você", "o ajuda"),
+                 ("sua voz", "a sua voz"), ("Sua voz", "A sua voz"), ("seu idioma", "o seu idioma"), ("aparelho", "dispositivo"),
+                 ("enquanto você fala", "enquanto fala"), ("Onde você escreve", "Onde escreve"), ("roda inteiramente", "funciona inteiramente"),
+                 ("área de transferência", "área de transferência"), ("Do seu jeito", "À sua maneira"), ("ajeitar o texto", "aperfeiçoar o texto"),
+                 ("mais esperto", "mais inteligente"), ("se juntam", "juntam-se"),
+                 ("um menu na Tela", "um menu no ecrã"), ("está falando", "está a falar"), ("suas próprias", "as suas próprias"),
+                 ("Se ele ajuda você", "Se o Hovir o ajuda"), ("qualquer outro app", "qualquer outra app"), ("em qualquer app", "em qualquer app"),
+                 ("POR QUE HOVIR", "PORQUÊ O HOVIR"), ("rastreamento", "rastreio"), ("ao vivo", "em direto"),
+                 ("numa fila que segue sozinha", "numa fila que continua sozinha"),
+                 ("na ecrã principal", "no ecrã principal"), ("Se ele o ajuda", "Se o Hovir o ajuda")]:
+        t = t.replace(a, b)
+    return t
+
+UPDATE_14["pt-PT"] = {k: _pt_pt(v) for k, v in UPDATE_14["pt-BR"].items()}
+
+for _loc, _d in UPDATE_14.items():
+    L[_loc].update(_d)
+
 def check():
     for loc, d in L.items():
         if d.get("name"): assert len(d["name"]) <= 30, (loc, "name")
