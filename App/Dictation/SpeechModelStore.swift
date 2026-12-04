@@ -36,10 +36,12 @@ final class SpeechModelStore: ObservableObject {
                 let dest = SpeechModel.directory.appendingPathComponent(m.fileName)
                 let part = dest.appendingPathExtension("part")
                 try await Task.detached { try Gunzip.file(tmp, to: part) }.value
-                // the multilingual keyboard's languages stay as they were: the new ones are offered in Settings ›
-                // Keyboard › Languages, ticked there by hand (all of them turned on at once was too many). Its set
-                // is pinned before the model lands, so the download doesn't change what it types.
-                if Bridge.keyboardLanguages == nil { Bridge.keyboardLanguages = Set(Bridge.typingLanguages) }
+                // the multilingual keyboard doesn't get all the new languages (too many at once): the iPhone's own
+                // joins it (with English) if this download brought it; the others are switched on in Settings ›
+                // Keyboard › Languages. Pinned before the model lands; a set chosen by hand stays as it is.
+                Bridge.keyboardLanguages = Bridge.keyboardLanguagesAfterDownload(
+                    chosen: Bridge.keyboardLanguages, preferred: Locale.preferredLanguages,
+                    offered: Bridge.typingLanguagesAll, downloaded: m.languages)
                 try? FileManager.default.removeItem(at: dest)
                 try FileManager.default.moveItem(at: part, to: dest)
                 // downloaded again on request: kept out of iCloud backups
@@ -47,6 +49,12 @@ final class SpeechModelStore: ObservableObject {
                 var values = URLResourceValues(); values.isExcludedFromBackup = true
                 try? dir.setResourceValues(values)
                 status[m] = .installed
+                // the iPhone's own language arrived (a French iPhone, French): the app dictates in it, unless a
+                // language was chosen (Automatic only hears Ukrainian and English)
+                if let own = Bridge.downloadableLocalLanguage(preferred: Locale.preferredLanguages),
+                   m.languages.contains(own), DictationService.shared.langs.isEmpty {
+                    DictationService.shared.langs = own
+                }
             } catch {
                 status[m] = .failed(error.localizedDescription)
             }

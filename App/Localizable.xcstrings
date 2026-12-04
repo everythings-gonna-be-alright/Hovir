@@ -25809,6 +25809,98 @@
           }
         }
       }
+    },
+    "Dictate in your language, offline.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктуйте своєю мовою, без інтернету."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicta en tu idioma, sin conexión."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta nella tua lingua, offline."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dite no seu idioma, offline."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dite no seu idioma, offline."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictez dans votre langue, hors ligne."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diktiere in deiner Sprache, offline."
+          }
+        }
+      }
+    },
+    "Downloaded once, then it works without the internet. Change it later in Settings › Dictation.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажується один раз, далі працює без інтернету. Змінити можна в Параметрах › Диктування."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se descarga una vez y después funciona sin internet. Puedes cambiarlo en Ajustes › Dictado."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si scarica una volta, poi funziona senza internet. Puoi cambiarlo in Impostazioni › Dettatura."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixado uma vez, depois funciona sem internet. Mude depois em Ajustes › Ditado."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferido uma vez, depois funciona sem internet. Altere mais tarde em Definições › Ditado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargé une fois, puis tout fonctionne sans internet. Modifiable plus tard dans Réglages › Dictée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal geladen, danach funktioniert es ohne Internet. Später änderbar unter Einstellungen › Diktieren."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

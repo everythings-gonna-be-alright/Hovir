@@ -22,6 +22,16 @@ struct OnboardingView: View {
     private static let voicesStep = 5
     @ObservedObject private var natural = NaturalVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
+    @ObservedObject private var models = SpeechModelStore.shared
+    /// The iPhone's own language when it's one Hovir downloads (Spanish, Italian, Portuguese, French, German), and
+    /// its speech model when that isn't here yet: offered on the first page, ticked; downloaded on Continue.
+    private static let localLanguage = Bridge.downloadableLocalLanguage(preferred: Locale.preferredLanguages)
+    @State private var offeredModel: SpeechModel? = {
+        guard let l = OnboardingView.localLanguage else { return nil }
+        let m = SpeechModel.model(for: l)
+        return m.isInstalled ? nil : m
+    }()
+    @State private var wantLanguage = true
     /// the voices ticked on the voices step (both, unless one is unticked): only those are downloaded
     /// the Hovir keyboard came up on the try page (switched to with the globe)
     @State private var hovirUp = false
@@ -128,6 +138,20 @@ struct OnboardingView: View {
         }
     }
 
+    /// A language's name in itself ("Français", "Español"), as the iPhone would show it.
+    private static func languageName(_ code: String) -> String {
+        let locale = Locale(identifier: code)
+        return (locale.localizedString(forLanguageCode: code) ?? code).capitalized(with: locale)
+    }
+
+    private static func rowState(_ status: SpeechModelStore.Status) -> VoiceRow.State {
+        switch status {
+        case .downloading(let p): .downloading(p)
+        case .installed: .ready
+        case .notInstalled, .failed: .offered
+        }
+    }
+
     private var keyboardChoice: some View {
         StepLayout(symbol: "keyboard", tile: Kind.keyboard, title: "Pick your keyboard",
                    text: "You can switch anytime in Settings.") {
@@ -150,8 +174,31 @@ struct OnboardingView: View {
         StepLayout(symbol: micGranted ? "checkmark" : "mic.fill", tile: micGranted ? Kind.translation : .brand,
                    title: "Allow the microphone",
                    text: "Hovir listens only while you dictate. Audio becomes text on this iPhone and is discarded.") {
-            EmptyView()
+            // the iPhone's own language, when it's one to download (Spanish, Italian, Portuguese, French, German)
+            // and isn't here yet: offered here, ticked; the button below gets it as it asks for the mic
+            if let m = offeredModel, let lang = Self.localLanguage {
+                VStack(spacing: 12) {
+                    VoiceRow(symbol: "globe", color: .brand, title: Self.languageName(lang),
+                             text: "Dictate in your language, offline.",
+                             mb: m.downloadMB, state: Self.rowState(models.status(of: m)), selected: $wantLanguage)
+                        .padding(20)
+                        .glass(in: .rect(cornerRadius: Radius.card))
+                        .animation(.smooth, value: models.status(of: m))
+                    Text("Downloaded once, then it works without the internet. Change it later in Settings › Dictation.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 24)
+            }
         }
+    }
+
+    /// The iPhone's own language, if ticked: its download starts (on the mic page's button) and runs on through
+    /// the tour, its progress on that page.
+    private func downloadLanguage() {
+        if let m = offeredModel, wantLanguage, Self.rowState(models.status(of: m)) == .offered { models.download(m) }
     }
 
     /// a voice that isn't on this iPhone and isn't downloading: offered
@@ -447,6 +494,7 @@ struct OnboardingView: View {
         case 0:
             next()
         case 1 where !micGranted:
+            downloadLanguage()
             AVAudioApplication.requestRecordPermission { granted in
                 DispatchQueue.main.async {
                     micGranted = granted
@@ -454,6 +502,7 @@ struct OnboardingView: View {
                 }
             }
         case 1:
+            downloadLanguage()
             next()
         case 2:
             Bridge.keyboardLayout = layout
@@ -506,13 +555,17 @@ private struct StepLayout<Extra: View>: View {
                 .shadow(color: tile.opacity(0.35), radius: 18, y: 8)
                 .animation(.smooth, value: tile)
             VStack(spacing: 10) {
+                // never cut off: a long title (French, Ukrainian) wraps and, short of room, shrinks a little
                 Text(title.localized)
                     .font(.display)
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
                 Self.withSymbols(text.localized)
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 28)
             extra

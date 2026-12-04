@@ -31,4 +31,29 @@ struct KeyboardLanguagesTests {
         #expect(Bridge.defaultKeyboardLanguages(preferred: ["ja-JP"], offered: all) == ["en"])
         #expect(Bridge.defaultKeyboardLanguages(preferred: [], offered: all) == ["en"])
     }
+
+    /// The welcome tour offers the iPhone's own language when it's one to download (Spanish, Italian, Portuguese,
+    /// French, German); never Ukrainian or English (with the app), Russian (Ukrainian), or one Hovir doesn't speak.
+    @Test func whoseLanguageIsOfferedOnTheWelcomePage() {
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["fr-FR", "en"]) == "fr")
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["pt-BR"]) == "pt")
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["es-419"]) == "es")
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["en-US", "fr"]) == nil)
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["uk-UA"]) == nil)
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["ru"]) == nil)
+        #expect(Bridge.downloadableLocalLanguage(preferred: ["ja-JP"]) == nil)
+    }
+
+    /// A download's languages don't all join the keyboard: only the iPhone's own (with English), when nothing
+    /// was chosen yet. A Spanish iPhone getting Spanish, Italian, Portuguese: Spanish and English.
+    @Test func aDownloadAddsOnlyTheLocalLanguage() {
+        #expect(Bridge.keyboardLanguagesAfterDownload(chosen: nil, preferred: ["es-ES"], offered: ["uk", "en"],
+                                                      downloaded: ["en", "es", "it", "pt"]) == ["es", "en"])
+        // an English iPhone: English only, as before
+        #expect(Bridge.keyboardLanguagesAfterDownload(chosen: nil, preferred: ["en-US"], offered: ["uk", "en"],
+                                                      downloaded: ["fr", "de"]) == ["en"])
+        // chosen by hand already: left as it is
+        #expect(Bridge.keyboardLanguagesAfterDownload(chosen: ["uk", "en"], preferred: ["fr-FR"], offered: ["uk", "en"],
+                                                      downloaded: ["fr", "de"]) == ["uk", "en"])
+    }
 }

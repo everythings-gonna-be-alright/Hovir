@@ -125,6 +125,25 @@ enum Bridge {
         return [local, "en"]
     }
 
+    /// The iPhone's own language when Hovir dictates it only after a download (Spanish, Italian, Portuguese, French,
+    /// German): offered on the welcome tour's first page. nil for Ukrainian and English (with the app), Russian
+    /// (Ukrainian), or a language Hovir doesn't speak.
+    static func downloadableLocalLanguage(preferred: [String]) -> String? {
+        let first = preferred.first.map { Locale(identifier: $0).language.languageCode?.identifier ?? $0 } ?? "en"
+        guard SpeechModel.allCases.contains(where: { !$0.bundled && $0.languages.contains(first) }),
+              !SpeechModel.enRuUk.languages.contains(first) else { return nil }
+        return first
+    }
+
+    /// The keyboard's languages once a speech model is downloaded: chosen by hand, kept as they are; never chosen,
+    /// pinned to the default with the iPhone's own language counted in if it came with this download (English and
+    /// it), not the download's other languages (they're switched on in Settings › Keyboard).
+    static func keyboardLanguagesAfterDownload(chosen: Set<String>?, preferred: [String], offered: [String],
+                                               downloaded: [String]) -> Set<String> {
+        if let chosen { return chosen }
+        return Set(defaultKeyboardLanguages(preferred: preferred, offered: offered + downloaded))
+    }
+
     /// The language of Hovir Primary / Hovir Secondary ("primary" / "secondary"), chosen in Settings › Keyboard,
     /// or Multilang (multiSlot). A language whose model was deleted since: its default.
     static func keyboardLanguage(slot: String) -> String {
