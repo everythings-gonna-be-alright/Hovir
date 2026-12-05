@@ -83,7 +83,8 @@ final class NaturalVoice: NSObject, ObservableObject {
     /// stress marks for Ukrainian read by this voice (dictionary + accent model), once the dictionary is here
     nonisolated(unsafe) private var stressor: UkrainianStress?
     private var loading = false
-    private var request = 0  // bumps on every speak/stop: a stale result is dropped
+    /// bumps on every speak/stop: a stale result is dropped (read from the synthesis queue too, without the main thread)
+    private let requests = RequestCounter()
     private let audioEngine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
     /// faster playback without the chipmunk voice (time-stretched, pitch kept)
@@ -209,8 +210,7 @@ final class NaturalVoice: NSObject, ObservableObject {
         if lang == "uk", HolosVoice.shared.usable { return speakHolos(text) }
         guard ready else { return false }
         preload()
-        request += 1
-        let mine = request, voice = self.voice
+        let mine = requests.next(), voice = self.voice
         let key = Self.preparedKey("st", voice, lang, text)
         queue.async { [weak self] in
             guard let self else { return }
@@ -225,17 +225,17 @@ final class NaturalVoice: NSObject, ObservableObject {
             let pieces = Supertonic.chunks(text, maxLen: Self.supertonicMaxLength)
             // runs after loading (same queue)
             guard let tts = self.tts else {
-                DispatchQueue.main.async { if self.request == mine { Speaker.shared.speakSystem(original, lang: lang) } }
+                DispatchQueue.main.async { if self.requests.isCurrent(mine) { Speaker.shared.speakSystem(original, lang: lang) } }
                 return
             }
             var first = true
             defer {
                 // every sentence handed to the player: playback ends when the queue drains
-                DispatchQueue.main.async { if self.request == mine { self.allQueued = true; self.finishIfDrained() } }
+                DispatchQueue.main.async { if self.requests.isCurrent(mine) { self.allQueued = true; self.finishIfDrained() } }
             }
             for piece in pieces.isEmpty ? [text] : pieces {
                 // stopped or replaced meanwhile: don't synthesize the rest
-                if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
+                if !self.requests.isCurrent(mine) { return }
                 #if DEBUG
                 let t0 = Date()
                 #endif
@@ -246,7 +246,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                 let isFirst = first
                 first = false
                 DispatchQueue.main.async {
-                    guard self.request == mine else { return }
+                    guard self.requests.isCurrent(mine) else { return }
                     switch result {
                     case .success(let samples):
                         #if DEBUG
@@ -309,8 +309,7 @@ final class NaturalVoice: NSObject, ObservableObject {
     /// Ukrainian through HolosTTS, sentence by sentence into the same player (speed, background playback and
     /// the Lock Screen work the same). On the CPU only: no GPU, so it also reads with the screen locked.
     private func speakHolos(_ text: String) -> Bool {
-        request += 1
-        let mine = request
+        let mine = requests.next()
         let voice = HolosVoice.vector(HolosVoice.shared.voice)
         // whole sentences (up to 350 characters), so each is voiced with its own intonation, not cut at a comma;
         // the model takes up to 25 s at once, and a piece too long for it is halved (holosAudio)
@@ -324,15 +323,15 @@ final class NaturalVoice: NSObject, ObservableObject {
                 defer { DispatchQueue.main.async { HolosVoice.shared.loading = false } }
                 do { self.holos = try HolosEngine(dir: HolosVoice.dir) } catch {
                     NSLog("Hovir HolosTTS: %@", error.localizedDescription)
-                    DispatchQueue.main.async { if self.request == mine { Speaker.shared.speakSystem(text, lang: "uk") } }
+                    DispatchQueue.main.async { if self.requests.isCurrent(mine) { Speaker.shared.speakSystem(text, lang: "uk") } }
                     return
                 }
             }
             guard let holos = self.holos else { return }
             var first = true
-            defer { DispatchQueue.main.async { if self.request == mine { self.allQueued = true; self.finishIfDrained() } } }
+            defer { DispatchQueue.main.async { if self.requests.isCurrent(mine) { self.allQueued = true; self.finishIfDrained() } } }
             for piece in pieces.isEmpty ? [text] : pieces {
-                if DispatchQueue.main.sync(execute: { self.request != mine }) { return }
+                if !self.requests.isCurrent(mine) { return }
                 #if DEBUG
                 let t0 = Date()
                 #endif
@@ -345,7 +344,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                 let isFirst = first
                 first = false
                 DispatchQueue.main.async {
-                    guard self.request == mine else { return }
+                    guard self.requests.isCurrent(mine) else { return }
                     switch result {
                     case .success(let samples) where !samples.isEmpty:
                         self.enqueue(samples, sampleRate: holos.tts.sampleRate, restart: isFirst)
@@ -430,7 +429,7 @@ final class NaturalVoice: NSObject, ObservableObject {
         guard let ready = prepared.removeValue(forKey: key) else { return false }
         preparedOrder.removeAll { $0 == key }
         DispatchQueue.main.async {
-            guard self.request == mine else { return }
+            guard self.requests.isCurrent(mine) else { return }
             for (n, samples) in ready.pieces.enumerated() { self.enqueue(samples, sampleRate: ready.rate, restart: n == 0) }
             self.allQueued = true
             self.finishIfDrained()
@@ -443,7 +442,7 @@ final class NaturalVoice: NSObject, ObservableObject {
 
     /// HolosTTS out of memory (deleted, or switched off).
     func dropHolos() {
-        request += 1
+        requests.next()
         queue.async { self.holos = nil }
     }
 
@@ -483,7 +482,7 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
 
     func stop() {
-        request += 1
+        requests.next()
         pending = 0
         allQueued = false
         playerNode.stop()
@@ -498,7 +497,7 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
 
     private func unload() {
-        request += 1
+        requests.next()
         queue.async { self.tts = nil }
         loading = false
         engine = .unloaded
@@ -528,10 +527,10 @@ final class NaturalVoice: NSObject, ObservableObject {
         if restart { playerNode.stop(); pending = 0; allQueued = false }
         if !audioEngine.isRunning { try? audioEngine.start() }
         pending += 1
-        let mine = request
+        let mine = requests.current
         playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self, self.request == mine else { return }
+                guard let self, self.requests.isCurrent(mine) else { return }
                 self.pending = max(0, self.pending - 1)
                 self.finishIfDrained()
             }
