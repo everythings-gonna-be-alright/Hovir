@@ -680,7 +680,7 @@ struct ListenView: View {
                         ForEach(Array(session.lines.enumerated()), id: \.offset) { i, original in
                             line(session, i, original, mark: target?.line == i ? target?.sentence : nil)
                                 // under the controls (from the bottom of the visible area): blurred part way
-                                .blurredBelow(readerHeight, radius: 4)
+                                .blurredBelow(readerHeight, radius: 6)
                                 .id(i)
                                 .onTapGesture { session.jump(to: i); if session.state != .playing { session.play() } }
                                 // where the paragraph being read sits (for following its sentences)
@@ -726,8 +726,8 @@ struct ListenView: View {
                 // (no blur: the system's edge effect only blurred a short way up such tall controls)
                 // (on the text alone, before the controls go on: masked after, the controls would fade too)
                 // the waveform starts right at the controls' top: the fade ends there, not into them
-                .fadingEdges(fade: 44, reach: 0, under: 0.6)
-                // Liquid Glass: the controls float on the page as a bar over the text, at 60% and blurred part way under
+                .fadingEdges(fade: 44, reach: 0, under: 0.5)
+                // Liquid Glass: the controls float on the page as a bar over the text, at 50% and blurred part way under
                 // them (blurredBelow), with no system edge effect, so their clear glass shows it through
                 .bottomBar {
                     if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
