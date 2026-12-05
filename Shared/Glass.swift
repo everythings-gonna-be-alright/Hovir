@@ -56,6 +56,32 @@ extension View {
         if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.soft, for: edge) } else { self }
     }
 
+    /// Behind tall floating controls (more than the system's soft edge reaches): what scrolls under them is
+    /// blurred and dimmed, coming in from clear `fade` points above their top, so the text never runs sharp
+    /// behind a waveform or a button.
+    func scrollBackdrop(fade: CGFloat = 48) -> some View {
+        background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(Color(uiColor: .systemBackground).opacity(0.35))
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                        Color.black
+                    }
+                }
+                .padding(.top, -fade)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// iOS 26: a firmer edge (content fades out fully under the bar), for big text under small buttons.
+    @ViewBuilder
+    func hardScrollEdge(_ edge: Edge.Set) -> some View {
+        if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.hard, for: edge) } else { self }
+    }
+
     /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
     @ViewBuilder
     func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {

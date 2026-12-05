@@ -716,7 +716,10 @@ struct ListenView: View {
                 // Liquid Glass: the text runs on under the floating controls, softly faded at the edge;
                 // the controls are glass, the content never is
                 .bottomBar {
-                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    Group {
+                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    }
+                    .scrollBackdrop()
                 }
                 .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)

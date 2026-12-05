@@ -41,6 +41,11 @@ struct DictateView: View {
     /// a tap, nothing kept as audio). Read again whenever the screen shows.
     @State private var memosOn = Bridge.recordings != .off
 
+    /// the page's scroll: kept at the end while dictating, unless scrolled up by hand
+    @State private var pagePosition = ScrollPosition(edge: .top)
+    @State private var followEnd = true
+    @State private var atEnd = true
+
     #if DEBUG
     private static var autostarted = false
     #endif
@@ -66,12 +71,14 @@ struct DictateView: View {
                 warm = 1
                 withAnimation(.easeInOut(duration: 1.6).delay(0.25)) { warm = 0 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .controlsBar {
                 VStack(spacing: 0) {
                     if feed.lastRemoved != nil { undoPill.transition(.move(edge: .bottom).combined(with: .opacity)) }
                     controls
                 }
                 .animation(.smooth, value: feed.lastRemoved?.phrase.id)
+                // a long text runs on under the buttons blurred, not sharp behind them
+                .scrollBackdrop(fade: 56)
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
@@ -122,9 +129,21 @@ struct DictateView: View {
             .padding(.bottom, Space.xxl + Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // short text sits at the top; once it overflows, growth keeps the newest words in view
+        // short text sits at the top; once it overflows, the newest words are kept in view as they come
+        // (unless scrolled up by hand to read back: followed again once back at the end, or at the next press)
         .defaultScrollAnchor(.top, for: .alignment)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .scrollPosition($pagePosition)
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom >= g.contentSize.height - 40
+        } action: { _, end in atEnd = end }
+        .onScrollPhaseChange { old, new in
+            if new == .idle, old != .idle { followEnd = atEnd }
+        }
+        .onChange(of: feed.text) { if followEnd { withAnimation(.smooth(duration: 0.25)) { pagePosition.scrollTo(edge: .bottom) } } }
+        .onChange(of: listening) { if listening { followEnd = true } }
+        .softScrollEdge(.bottom)
+        // the words scrolled up go under the toolbar's buttons: a firm edge there, not text behind "Clear"
+        .hardScrollEdge(.top)
         // no rubber-band drag while everything fits (the empty page, a short transcript)
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -766,5 +785,18 @@ struct HoldButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in pressed(down) }
+    }
+}
+
+private extension View {
+    /// The main screen's buttons: iOS 26, a safe-area bar (the page scrolls under it with the system's soft
+    /// edge); earlier, an inset, as before (no bar background: the buttons float on the page's light).
+    @ViewBuilder
+    func controlsBar<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .bottom, spacing: 0, content: content)
+        } else {
+            safeAreaInset(edge: .bottom, content: content)
+        }
     }
 }
