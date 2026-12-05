@@ -113,6 +113,8 @@ struct HistoryView: View {
     private func rebuild() {
         let e = makeEntries()
         cache = (e, Self.group(e))
+        // selecting, then filtered or searched: only what's in view stays ticked (Delete mustn't reach hidden ones)
+        if selecting { selection.formIntersection(e.map(\.id)) }
     }
 
     /// Utterances of one conversation fold into one entry, placed where its newest utterance is.
@@ -148,8 +150,9 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                // the filter as chips at the top (one tap, always in view), not a menu behind a toolbar button
-                if !history.items.isEmpty && !selecting {
+                // the filter as chips at the top (one tap, always in view), not a menu behind a toolbar button; kept
+                // while selecting (the list doesn't jump, and a kind can be picked to select from)
+                if !history.items.isEmpty {
                     FilterChips(filter: $filter)
                         .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.page)
@@ -520,6 +523,9 @@ struct EntryHeadline: View {
             Text(text)
                 .font(.body)
                 .lineLimit(2)
+                // Select mode narrows the row and a two-line headline wraps differently: crossfaded, not animated
+                // line by line (words flew between the lines)
+                .contentTransition(.opacity)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(date.formatted(.dateTime.hour().minute()))
                 .font(.subheadline)
@@ -535,15 +541,18 @@ struct KindBadge: View {
     /// selecting: a check circle before the badge, the kind's symbol kept beside it (nil: not selecting)
     var mark: Bool? = nil
     var body: some View {
-        HStack(spacing: 10) {
-            if let mark {
-                Image(systemName: mark ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24, weight: .regular))
-                    .foregroundStyle(mark ? Color.brand : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace.offUp))
-                    .frame(width: 28, height: 32)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
-            }
+        HStack(spacing: 0) {
+            // always in the layout, its width animated from nothing: the row's text slides over smoothly as the
+            // circle grows in (inserted as a view, the text jumped)
+            Image(systemName: mark == true ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 24, weight: .regular))
+                .foregroundStyle(mark == true ? Color.brand : Color.secondary)
+                .contentTransition(.symbolEffect(.replace.offUp))
+                .frame(width: 28, height: 32)
+                .scaleEffect(mark == nil ? 0.4 : 1)
+                .opacity(mark == nil ? 0 : 1)
+                .frame(width: mark == nil ? 0 : 38, alignment: .leading)
+                .clipped()
             // the kind's symbol alone, in the kind's colour (no disc), there while selecting too
             Image(systemName: HistoryView.icon(kind))
                 .font(.system(size: 19, weight: .medium))
