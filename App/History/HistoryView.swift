@@ -532,26 +532,25 @@ struct EntryHeadline: View {
 /// The entry's kind at a glance: a small tinted circle with its symbol.
 struct KindBadge: View {
     let kind: Dictation.Kind
-    /// selecting: a check circle in the badge's place (nil: the kind's symbol)
+    /// selecting: a check circle before the badge, the kind's symbol kept beside it (nil: not selecting)
     var mark: Bool? = nil
     var body: some View {
-        ZStack {
-            // the kind's symbol alone, in the kind's colour (no disc)
+        HStack(spacing: 10) {
+            if let mark {
+                Image(systemName: mark ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24, weight: .regular))
+                    .foregroundStyle(mark ? Color.brand : Color.secondary)
+                    .contentTransition(.symbolEffect(.replace.offUp))
+                    .frame(width: 28, height: 32)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+            // the kind's symbol alone, in the kind's colour (no disc), there while selecting too
             Image(systemName: HistoryView.icon(kind))
                 .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(HistoryView.color(kind))
                 .frame(width: 32, height: 32)
-                .opacity(mark == nil ? 1 : 0)
-                .scaleEffect(mark == nil ? 1 : 0.6)
-            Image(systemName: mark == true ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(mark == true ? Color.brand : Color.secondary)
-                .contentTransition(.symbolEffect(.replace.offUp))
-                .opacity(mark == nil ? 0 : 1)
-                .scaleEffect(mark == nil ? 0.6 : 1)
         }
-        .frame(width: 32, height: 32)
-        .offset(y: -6)  // the symbol centred on the first line's capitals
+        .offset(y: -6)  // the symbols centred on the first line's capitals
         .accessibilityHidden(true)
     }
 }
