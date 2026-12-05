@@ -99,6 +99,11 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Build: ONNX Runtime by SHA-256 (`scripts/fetch-onnxruntime.sh`), tinyasr by commit + model and WebAssembly hashes
   (`scripts/build-tinyasr.sh`; tinyasr has no crate dependencies, so `--locked` has nothing else to pin); marisa,
   Readability and the models in `Resources/` are committed.
+- Automatic (and a translation pair inside one model) decodes in one language at a time; tinylid picks it per
+  sentence (`LanguageWatch`, wired in `DictationService`: the speech since the last commit, checked at 1/2/5/10 s,
+  decoded again on a switch), in dictation, file transcription (`transcribeOnQueue`) and the keyboard's WebKit engine
+  (the same logic in JavaScript in `Keyboard/Web/engine.html`: keep the two alike). tinyasr's own pick between
+  languages (higher average confidence) typed Ukrainian sentences as English nonsense (`Tools/asr-bench/quality.sh`).
 - Languages: Ukrainian + English come with the app (tinyasr's en-ru-uk model). Spanish / Italian / Portuguese
   (en-es-it-pt) and French / German (fr-de) are downloaded on request (`SpeechModel`, `SpeechModelStore`, Settings ›
   Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is
