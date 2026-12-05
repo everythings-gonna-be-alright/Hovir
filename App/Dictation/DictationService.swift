@@ -714,6 +714,8 @@ final class DictationService: ObservableObject {
         var text: String
         var lang: String
         var duration: TimeInterval
+        /// how long the speaker paused after each committed stretch of text (for its paragraphs)
+        var pauses: [Paragraphs.Pause] = []
     }
 
     /// A voice message, recording or video (anything MediaReader opens) through the same on-device recognizer
@@ -756,9 +758,14 @@ final class DictationService: ObservableObject {
         try loadRecognizer(for: langs)
         guard let r = recognizer else { throw Recognizer.Failure(message: "speech model unavailable") }
         var text = ""
+        // the file's loudness in 100 ms frames, and where in it each stretch of text was committed: the pauses
+        var frames: [Float] = [], commits: [(offset: Int, frame: Int)] = []
         func take(_ events: [Recognizer.Event]) {
             for e in events {
-                if case .commit(let words) = e, !words.isEmpty { text = Self.join(text, words.joined(separator: " ")) }
+                if case .commit(let words) = e, !words.isEmpty {
+                    text = Self.join(text, words.joined(separator: " "))
+                    commits.append((text.count, frames.count))
+                }
             }
         }
         // Automatic (Ukrainian and English): one language at a time, tinylid picks it per sentence, as when dictating
@@ -772,6 +779,7 @@ final class DictationService: ObservableObject {
             if Self.commits(events) { watch?.committed(endingAt: r.committedUntil) }
         }
         func push(_ pcm: [Float]) {
+            frames.append(SilenceStop.rms(pcm))
             watch?.heard(pcm)
             pushed(r.push(pcm))
             guard var w = watch, let check = w.due() else { return }
@@ -798,7 +806,9 @@ final class DictationService: ObservableObject {
         let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }.count
         let lang = letters.isEmpty ? "" : !langs.contains(",") && !langs.isEmpty ? langs
             : cyrillic * 2 >= letters.count ? "uk" : "en"
-        return FileTranscript(text: text, lang: lang, duration: media.duration)
+        let quiet = Paragraphs.quietLevel(frames)
+        let pauses = commits.map { Paragraphs.Pause(offset: $0.offset, seconds: Paragraphs.pause(frames: frames, at: $0.frame, quiet: quiet)) }
+        return FileTranscript(text: text, lang: lang, duration: media.duration, pauses: pauses)
     }
 
     private static func commits(_ events: [Recognizer.Event]) -> Bool {

@@ -173,6 +173,26 @@ struct IntegrationTests {
         #expect(!history.items.contains { $0.id == id })
     }
 
+    /// A memo told in three parts with a pause between them (Ukrainian, macOS's Lesya voice) is saved in three
+    /// paragraphs, each one part, every word as heard.
+    @Test func voiceMemoIsSavedInParagraphs() async throws {
+        try FileManager.default.createDirectory(at: VoiceMemos.dir, withIntermediateDirectories: true)
+        let name = "memo-test-\(UUID().uuidString.prefix(6)).m4a"
+        try FileManager.default.copyItem(at: Fixture.url("memo-three-topics-uk.m4a"), to: VoiceMemos.url(name))
+        let history = HistoryStore.shared
+        let saved = Bridge.langs
+        Bridge.langs = ""
+        defer { Bridge.langs = saved }
+        let id = try #require(await MemoRecorder.keep(name, duration: 30))
+        let memo = try #require(history.items.first { $0.id == id })
+        defer { history.delete(memo) }
+
+        let paragraphs = memo.text.components(separatedBy: "\n\n")
+        #expect(paragraphs.count == 3, "\(memo.text)")
+        #expect(paragraphs.first?.lowercased().contains("ринок") == true, "\(memo.text)")
+        #expect(paragraphs.last?.lowercased().contains("книжк") == true, "\(memo.text)")
+    }
+
     // MARK: Siri and Shortcuts
 
     /// "Read the clipboard with Hovir": the copied text plays in the player.

@@ -79,7 +79,10 @@ struct HovirApp: App {
                     // a recording goes with a plain dictation (a conversation is its bubbles)
                     if conversation, let audio { VoiceMemos.delete(audio) }
                     if conversation && saved.isEmpty { return }  // every phrase was removed
-                    HistoryStore.shared.add(fixed.isEmpty ? text : fixed, lang: phrases.first?.lang ?? lang,
+                    var said = fixed.isEmpty ? text : fixed
+                    // a long voice note kept with its recording: in paragraphs of a readable length
+                    if !conversation, !fromKeyboard, audio != nil { said = Paragraphs.format(said, pauses: []) }
+                    HistoryStore.shared.add(said, lang: phrases.first?.lang ?? lang,
                                             duration: duration, translation: translation,
                                             session: conversation ? session : nil, phrases: conversation ? saved : nil,
                                             source: fromKeyboard ? .keyboard : .app, audio: conversation ? nil : audio)

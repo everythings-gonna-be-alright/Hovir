@@ -520,7 +520,8 @@ struct EntryHeadline: View {
     let date: Date
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(text)
+            // a memo's paragraphs run on in the list: no blank line eating one of its two
+            Text(text.replacingOccurrences(of: "\n\n", with: " "))
                 .font(.body)
                 .lineLimit(2)
                 // Select mode narrows the row and a two-line headline wraps differently: crossfaded, not animated

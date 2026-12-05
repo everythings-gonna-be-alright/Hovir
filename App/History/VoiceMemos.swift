@@ -133,7 +133,9 @@ final class MemoRecorder: NSObject, ObservableObject {
         history.add("Transcribing…".localized, lang: "", duration: duration, source: .memo, audio: name)
         guard let id = history.items.first(where: { $0.audio == name })?.id else { return nil }
         let result = try? await DictationService.shared.transcribeFile(VoiceMemos.url(name)) { _ in }
-        let text = result?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // in paragraphs, where the speaker paused (the words stay as they were heard)
+        let text = Paragraphs.format(result?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+                                     pauses: result?.pauses ?? [])
         history.setTranscript(id, text: text.isEmpty ? "Voice Memo".localized : text, lang: result?.lang ?? "")
         return id
     }

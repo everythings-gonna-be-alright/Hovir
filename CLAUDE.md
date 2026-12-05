@@ -123,4 +123,8 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is
   loaded at a time: a translation pair needs one model with both languages (`Bridge.allTranslatePairs`). The keyboard
   types each language on Apple's layout for it (QWERTY, AZERTY, QWERTZ; accents on a held letter).
+- A voice memo's text is saved in paragraphs (`App/History/Paragraphs.swift`): breaks only between sentences, where
+  the speaker paused (file transcription measures the loudness at each commit: `FileTranscript.pauses`), plus a length
+  limit (also for a long app dictation kept with its recording). The words are never changed. Tried and passed over:
+  Foundation Models (no Ukrainian; it rewrites) and `NLContextualEmbedding` as a topic signal (no better than chance).
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).
