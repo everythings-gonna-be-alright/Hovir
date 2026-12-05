@@ -60,7 +60,8 @@ struct RecordingVoiceTests {
         #expect(abs(player.duration - 1.5) < 0.15, "\(player.duration)")
     }
 
-    @Test func keyboardRecordingWithoutWordsIsAVoiceMemo() throws {
+    /// A keyboard recording with no words heard: kept, titled as what it is (a keyboard recording, not a voice memo).
+    @Test func keyboardRecordingWithoutWordsIsKept() throws {
         try FileManager.default.createDirectory(at: Bridge.keyboardAudioDir, withIntermediateDirectories: true)
         let name = "kb-test-\(UUID().uuidString.prefix(6)).wav"
         do {
@@ -78,7 +79,8 @@ struct RecordingVoiceTests {
 
         let memo = try #require(history.items.first { $0.date == date })
         defer { history.delete(memo) }
-        #expect(memo.text == "Voice Memo".localized)
+        #expect(memo.text == "Keyboard Recording".localized)
+        #expect(memo.kind == .keyboard)
         #expect(memo.recording != nil)
     }
 

@@ -34,6 +34,18 @@ struct Dictation: Identifiable, Codable, Hashable {
         }
     }
 
+    /// What its detail screen calls it: a recording kept with a keyboard dictation is both ("Keyboard Recording",
+    /// still filed with the keyboard entries); one made in the app is a voice memo; anything else, its kind.
+    static func typeName(kind: Kind, hasRecording: Bool) -> String {
+        guard hasRecording else { return HistoryView.name(kind) }
+        return recordingTitle(fromKeyboard: kind == .keyboard)
+    }
+
+    /// The text of a recording with no words heard.
+    static func recordingTitle(fromKeyboard: Bool) -> String {
+        (fromKeyboard ? "Keyboard Recording" : "Voice Memo").localized
+    }
+
     /// its recording, when it was kept and is still there
     var recording: URL? {
         guard let audio else { return nil }
@@ -101,7 +113,7 @@ final class HistoryStore: ObservableObject {
             let audio = q.audio.flatMap { VoiceMemos.importWAV(wav($0)) }
             // a recording with no words heard: called a voice memo (nothing at all: skipped)
             if q.text.isEmpty && audio == nil { continue }
-            let text = q.text.isEmpty ? "Voice Memo".localized : q.text
+            let text = q.text.isEmpty ? Dictation.recordingTitle(fromKeyboard: true) : q.text
             items.append(Dictation(text: text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation,
                                    source: .keyboard, audio: audio))
         }
