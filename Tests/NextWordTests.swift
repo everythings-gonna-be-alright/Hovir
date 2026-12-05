@@ -65,6 +65,19 @@ struct NextWordTests {
         #expect(m.next(after: ["ми", "люблю"]) == ["Hovir"])    // the one-word context learned it too
     }
 
+    /// An autocorrection undone: the corrected word it learned is taken back (or two undos would teach it).
+    @Test func anUndoneStepIsForgotten() {
+        let (m, _) = memory()
+        m.learn("hover", after: ["я", "люблю"])
+        m.learn("hover", after: ["я", "люблю"])
+        m.unlearn("hover", after: ["я", "люблю"])
+        #expect(m.next(after: ["я", "люблю"]).isEmpty)
+        m.unlearn("hover", after: ["я", "люблю"])
+        m.unlearn("hover", after: ["я", "люблю"])   // never below nothing
+        m.learn("hover", after: ["я", "люблю"])
+        #expect(m.next(after: ["я", "люблю"]).isEmpty)
+    }
+
     @Test func keptBetweenSessions() {
         let (m, url) = memory()
         for _ in 0..<2 { m.learn("кави", after: ["я", "хочу"]) }

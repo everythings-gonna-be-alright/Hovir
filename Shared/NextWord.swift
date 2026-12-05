@@ -144,6 +144,16 @@ final class NextWordMemory {
         if unsaved >= 5 { save() }
     }
 
+    /// Takes one `learn` back (an autocorrection the user undid: the corrected word wasn't what they meant).
+    func unlearn(_ word: String, after tokens: [String]) {
+        for c in NextWord.contexts(tokens) {
+            guard let n = counts[c]?[word] else { continue }
+            counts[c]?[word] = n > 1 ? n - 1 : nil
+            if counts[c]?.isEmpty == true { counts[c] = nil; order.removeAll { $0 == c } }
+        }
+        unsaved += 1
+    }
+
     /// Words typed often enough after this sentence's contexts, most frequent first, longest context first.
     func next(after tokens: [String]) -> [String] {
         var out: [String] = []

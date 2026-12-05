@@ -377,6 +377,9 @@ final class KeyboardModel: ObservableObject {
             for _ in 0..<(c.corrected.count + c.separator.count) { proxy.deleteBackward() }
             proxy.insertText(c.original)
             learn(c.original)  // undone: not corrected again
+            // nor taught as the next word: the corrected one was learned at the space
+            if let l = lastRemembered, l.word.lowercased() == c.corrected.lowercased() { memory?.unlearn(l.word, after: l.context) }
+            lastRemembered = nil
             lastCorrection = nil
             KeyTouchSurface.debug("  autocorrect undone: \(c.corrected) -> \(c.original)")
             return
@@ -571,8 +574,13 @@ final class KeyboardModel: ObservableObject {
         guard let context = NextWord.sentence(before: String(tapped == nil ? before.dropLast(word.count) : Substring(before)) + " ")
         else { return }
         let first = context.isEmpty && word != "I" && word.dropFirst().allSatisfy { !$0.isUppercase }
-        memory.learn(first ? word.prefix(1).lowercased() + word.dropFirst() : word, after: context)
+        let learned = first ? word.prefix(1).lowercased() + word.dropFirst() : word
+        memory.learn(learned, after: context)
+        lastRemembered = (learned, context)
     }
+
+    /// The last word remembered, so undoing the autocorrection that produced it takes it back.
+    private var lastRemembered: (word: String, context: [String])?
 
     // MARK: capitals & plausibility (full layout)
 
