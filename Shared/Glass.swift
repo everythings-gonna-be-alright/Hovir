@@ -12,7 +12,7 @@ extension View {
         if #available(iOS 26, *) {
             if clear {
                 // clear glass alone barely softens what's behind; a thin blur under it does, still see-through
-                self.background { shape.fill(.ultraThinMaterial).opacity(0.5) }
+                self.background { shape.fill(.ultraThinMaterial).opacity(0.75) }
                     .glassEffect(Self.makeGlass(tint: tint, interactive: interactive, clear: true), in: shape)
             } else {
                 self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive, clear: false), in: shape)
