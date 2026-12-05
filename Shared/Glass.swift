@@ -107,6 +107,9 @@ struct FadingEdges: ViewModifier {
     var fade: CGFloat = 48
     var reach: CGFloat = 28
     var under: Double = 0.15
+    /// set: under the controls the trace fades on from `under` to this over `underFade` points, then stays
+    var underEnd: Double? = nil
+    var underFade: CGFloat = 260
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -123,15 +126,23 @@ struct FadingEdges: ViewModifier {
                 .padding(.bottom, -reach)
                 // the trace under the controls, down past the screen's bottom
                 .overlay(alignment: .bottom) {
-                    Color.black.opacity(under).frame(height: 1000).offset(y: 1000 + reach)
+                    VStack(spacing: 0) {
+                        if let underEnd {
+                            LinearGradient(colors: [.black.opacity(under), .black.opacity(underEnd)],
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: underFade)
+                        }
+                        Color.black.opacity(underEnd ?? under)
+                    }
+                    .frame(height: 1000).offset(y: 1000 + reach)
                 }
             }
     }
 }
 
 extension View {
-    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28, under: Double = 0.15) -> some View {
-        modifier(FadingEdges(fade: fade, reach: reach, under: under))
+    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28, under: Double = 0.15, underEnd: Double? = nil) -> some View {
+        modifier(FadingEdges(fade: fade, reach: reach, under: under, underEnd: underEnd))
     }
 }
 
