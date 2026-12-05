@@ -382,9 +382,8 @@ struct ListenView: View {
             if heldWind { heldWind = false; return }
             skip(session, by: direction * 15)
         } label: {
-            Image(systemName: direction < 0 ? "gobackward.15" : "goforward.15").font(.title2)
+            Image(systemName: direction < 0 ? "gobackward.15" : "goforward.15").font(.system(size: 26))
                 .frame(width: 54, height: 54)
-                .glass(in: Circle(), interactive: true)
                 .contentShape(Circle())   // the whole circle takes the tap
         }
         .buttonStyle(HoldButtonStyle { down in
@@ -426,34 +425,37 @@ struct ListenView: View {
                     HStack {
                         Text(verbatim: Self.clock(at * length))
                         Spacer()
+                        Label("On this iPhone", systemImage: "lock.fill")
+                        Spacer()
                         Text(verbatim: "−" + Self.clock((1 - at) * length))
                     }
-                    .font(.caption.monospacedDigit())
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
                 }
             }
 
-            GlassGroup(spacing: 24) {
-                HStack(spacing: 28) {
-                    windButton(session, direction: -1)
-                    Button {
-                        session.state == .playing ? session.pause() : session.play()
-                    } label: {
-                        Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 30, weight: .semibold))
-                            .contentTransition(.symbolEffect(.replace))
-                            .foregroundStyle(.white)
-                            .frame(width: 76, height: 76)
-                            .glass(in: Circle(), tint: Color.brand, interactive: true)
-                            .contentShape(Circle())   // the whole circle takes the tap
-                    }
-                    .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
-                    .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
-                    windButton(session, direction: 1)
+            // as the text player's: plain ⏪ ⏩ (tap: 15 s; hold: wind) around one solid play button
+            HStack(spacing: 44) {
+                windButton(session, direction: -1)
+                Button {
+                    session.state == .playing ? session.pause() : session.play()
+                } label: {
+                    Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 30, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .frame(width: 74, height: 74)
+                        .background(Color.primary, in: Circle())
+                        .contentShape(Circle())   // the whole circle takes the tap
                 }
+                .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
+                .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
+                windButton(session, direction: 1)
             }
+            .foregroundStyle(.primary)
 
-            GlassGroup(spacing: 8) {
+            // the speed, in the same glass dock as the text player's settings
+            HStack(spacing: 0) {
                 Button {
                     session.speed = session.speed >= 2 ? 1 : session.speed + 0.5
                 } label: {
@@ -464,6 +466,10 @@ struct ListenView: View {
                 .accessibilityValue(String(format: "%.1f×", session.speed))
                 .sensoryFeedback(.selection, trigger: session.speed)
             }
+            .environment(\.playerChipInDock, true)
+            .padding(.horizontal, 6)
+            .frame(height: 44)
+            .glass(in: Capsule())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)
@@ -567,8 +573,17 @@ struct ListenView: View {
 
     private func reader(_ session: ReadingSession) -> some View {
         VStack(spacing: 0) {
-            // Now Playing: what's playing as a card (the site's initial, the title, where in it)
-            if model.recording == nil {
+            // Now Playing: what's playing as a card (the site's initial, the title, where in it; a recording: its
+            // date and length)
+            if model.recording != nil {
+                NowPlayingCard(initial: nil, title: "Recording".localized,
+                               subtitle: [model.recordedAt?.formatted(date: .abbreviated, time: .shortened),
+                                          model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil]
+                                   .compactMap { $0 }.joined(separator: " · "))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
+            } else {
                 NowPlayingCard(initial: ListenFacts.initial(model), title: session.article.title.isEmpty ? title : session.article.title,
                                subtitle: [model.url.flatMap(HistoryView.site),
                                           String(format: "%lld / %lld".localized,
@@ -637,10 +652,8 @@ struct ListenView: View {
             }
         }
         .background(alignment: .top) {
-            if model.recording == nil {
-                LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
-                    .ignoresSafeArea()
-            }
+            LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
+                .ignoresSafeArea()
         }
     }
 
