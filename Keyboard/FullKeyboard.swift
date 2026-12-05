@@ -84,7 +84,8 @@ struct FullKeyboard: View {
 
     /// Hold a key for its alternate letter, as on Apple's Ukrainian keyboard.
     /// Hold a letter for these (Ukrainian as Apple's: ї, ґ; Latin layouts: the accented letters).
-    private static let ukrainianAlternates: [String: [String]] = ["і": ["ї"], "г": ["ґ"]]
+    /// ї, ґ on a held і, г (as Apple's); the apostrophe on a held ь, so «п’ю» needs no trip to the 123 page
+    private static let ukrainianAlternates: [String: [String]] = ["і": ["ї"], "г": ["ґ"], "ь": ["'"]]
     private static let latinAlternates: [String: [String]] = [
         "a": ["à", "á", "â", "ä", "ã"], "e": ["é", "è", "ê", "ë"], "i": ["í", "ì", "î", "ï"],
         "o": ["ó", "ò", "ô", "ö", "õ"], "u": ["ú", "ù", "û", "ü"], "c": ["ç"], "n": ["ñ"], "s": ["ß"],

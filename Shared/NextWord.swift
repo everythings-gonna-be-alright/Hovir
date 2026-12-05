@@ -32,6 +32,24 @@ enum NextWord {
         return tokens(String(text[start...]))
     }
 
+    /// Completions of the word being typed, best first: words the sentence makes likely (the user's, then the
+    /// model's) that start with it, then the dictionary's, the more common words first (`rank`: lower is more
+    /// common; unknown words after, in the dictionary's order). Never the word itself, never twice.
+    static func completions(prefix: String, contextual: [String], dictionary: [String], rank: (String) -> Int?) -> [String] {
+        let p = prefix.lowercased()
+        var out: [String] = []
+        func add(_ w: String) {
+            let l = w.lowercased()
+            guard l.hasPrefix(p), l != p, !out.contains(where: { $0.lowercased() == l }) else { return }
+            out.append(w)
+        }
+        contextual.forEach(add)
+        dictionary.enumerated()
+            .sorted { (rank($0.element.lowercased()) ?? .max, $0.offset) < (rank($1.element.lowercased()) ?? .max, $1.offset) }
+            .forEach { add($0.element) }
+        return out
+    }
+
     /// FNV-1a 64 of a context's UTF-8 (build.py's fnv()).
     static func key(_ context: String) -> UInt64 {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -48,6 +66,8 @@ enum NextWord {
 struct NextWordModel {
     private let data: Data
     private let words: [String]
+    /// a word (lowercase) -> its place in the file: the files list words most common first
+    private let ranks: [String: Int]
     private let entries: Int
     private let start: Int
     static let entrySize = 14
@@ -68,6 +88,7 @@ struct NextWordModel {
         guard data.count - i == u32(12) * Self.entrySize else { return nil }
         self.data = data
         self.words = words
+        ranks = Dictionary(words.enumerated().map { ($1.lowercased(), $0) }, uniquingKeysWith: min)
         entries = u32(12)
         start = i
     }
@@ -76,6 +97,9 @@ struct NextWordModel {
         guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
         self.init(data: data)
     }
+
+    /// How common a word is among the model's (0: the most common), or nil if it has none.
+    func rank(_ word: String) -> Int? { ranks[word.lowercased()] }
 
     /// The likeliest next words after one context ("w1 w2", "w1" or "<s>"), as usually written.
     func next(after context: String) -> [String] {

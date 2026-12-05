@@ -335,6 +335,7 @@ final class KeyboardModel: ObservableObject {
         // punctuation ends a word: correct it first, as iOS does
         if let c = s.first, s.count == 1, ".,!?;:".contains(c) { autocorrectWord(before: s); rememberNext() }
         else { lastCorrection = nil }
+        if s == "-", smartDash(s) { return }
         proxy?.insertText(smartQuote(s))
     }
 
@@ -342,10 +343,25 @@ final class KeyboardModel: ObservableObject {
     /// smart quotes off (code, passwords): “ ‘ after a space/start/opening bracket, else ” ’ (’ = apostrophe).
     private func smartQuote(_ s: String) -> String {
         guard s == "\"" || s == "'", let proxy, proxy.smartQuotesType != .no else { return s }
-        let prev = proxy.documentContextBeforeInput?.last
-        let opening = prev == nil || prev!.isWhitespace || "([{«„“‘".contains(prev!)
-        if s == "\"" { return opening ? "“" : "”" }
-        return opening ? "‘" : "’"
+        let before = proxy.documentContextBeforeInput ?? ""
+        return SmartPunctuation.quote(s, before: before, lang: punctuationLang(before))
+    }
+
+    /// The language punctuation follows: the last word's (Cyrillic: Ukrainian), else the typing language.
+    private func punctuationLang(_ before: String) -> String {
+        let last = before.split(whereSeparator: { !$0.isLetter }).last.map(String.init)
+        return nextWordLang(for: last)
+    }
+
+    /// Hyphens that become a dash (two in a row; in Ukrainian, one between spaces), where the field allows it.
+    private func smartDash(_ s: String) -> Bool {
+        guard let proxy, proxy.smartDashesType != .no else { return false }
+        let before = proxy.documentContextBeforeInput ?? ""
+        guard let r = SmartPunctuation.dash(typing: s, before: before, lang: punctuationLang(before)) else { return false }
+        for _ in 0..<r.delete { proxy.deleteBackward() }
+        proxy.insertText(r.insert)
+        lastCorrection = nil
+        return true
     }
 
     /// Space; a double space after a word becomes ". " like the system keyboard.
@@ -353,6 +369,7 @@ final class KeyboardModel: ObservableObject {
         UIDevice.current.playInputClick()
         guard let proxy else { return }
         let before = proxy.documentContextBeforeInput ?? ""
+        if smartDash(" ") { return }  // Ukrainian: "Київ - " becomes "Київ — "
         if before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
             lastCorrection = nil
             proxy.deleteBackward()
@@ -493,7 +510,13 @@ final class KeyboardModel: ObservableObject {
         var out = [Suggestion(text: word, kind: .verbatim)]
         if autocorrectAllowed, let fixed = fix(for: word) { out.append(Suggestion(text: fixed, kind: .correction)) }
         let range = NSRange(location: 0, length: (word as NSString).length)
-        let completions = (checker.completions(forPartialWordRange: range, in: word.lowercased(), language: language) ?? [])
+        let dictionary = checker.completions(forPartialWordRange: range, in: word.lowercased(), language: language) ?? []
+        // the words the sentence so far makes likely first ("I want to g": go), then the more common ones
+        let lang = nextWordLang(for: word), m = model(for: lang)
+        let before = proxy?.documentContextBeforeInput ?? ""
+        let sentence = NextWord.sentence(before: String(before.dropLast(word.count)) + " ") ?? []
+        let contextual = nextWordsAllowed ? (memory?.next(after: sentence) ?? []) + (m?.next(after: sentence, limit: 6) ?? []) : []
+        let completions = NextWord.completions(prefix: word, contextual: contextual, dictionary: dictionary, rank: { m?.rank($0) })
             .map { Self.matchCase($0, to: word) }
             .filter { c in c != word && !out.contains { $0.text == c } }
         for c in completions where out.count < 3 { out.append(Suggestion(text: c, kind: .completion)) }
@@ -546,14 +569,19 @@ final class KeyboardModel: ObservableObject {
         return m
     }
 
+    /// A word's language, as autocorrect's dictionary decides it: Cyrillic is Ukrainian, Latin the typing language
+    /// (English when the Ukrainian layout is showing); no word (a sentence's start), the layout's.
+    private func nextWordLang(for word: String?) -> String {
+        guard let word else { return typingLang }
+        if word.unicodeScalars.contains(where: { (0x0400...0x04FF).contains($0.value) }) { return "uk" }
+        return typingLang == "uk" ? "en" : typingLang
+    }
+
     /// Up to three likely next words: the user's own (typed at least twice there) first, then the model's;
     /// capitalized at a sentence's start.
     private func predictions() -> [Suggestion] {
         guard nextWordsAllowed, let tokens = NextWord.sentence(before: proxy?.documentContextBeforeInput ?? "") else { return [] }
-        // the sentence's language, as autocorrect's dictionary: Cyrillic is Ukrainian, Latin the typing language
-        // (English when the Ukrainian layout is showing); at a sentence's start, the layout's
-        let latin = tokens.last.map { w in !w.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } }
-        let lang = latin == nil ? typingLang : latin! ? (typingLang == "uk" ? "en" : typingLang) : "uk"
+        let lang = nextWordLang(for: tokens.last)
         var words: [String] = []
         for w in (memory?.next(after: tokens) ?? []) + (model(for: lang)?.next(after: tokens) ?? [])
         where !words.contains(where: { $0.lowercased() == w.lowercased() }) {
