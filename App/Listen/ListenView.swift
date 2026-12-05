@@ -756,17 +756,17 @@ struct ListenView: View {
     /// A line: the translation when reading translated (the original small under it), else the original.
     private func line(_ session: ReadingSession, _ i: Int, _ original: String, mark: Int? = nil) -> some View {
         let current = i == session.index && session.state != .finished
-        // a recording's text always reads clearly (it's what was said, not a script being read); the line playing
-        // is marked only when there are several
+        // the paragraph playing sits on a soft card (when there are several to tell apart; a recording only while it
+        // plays); every paragraph reads clearly in the same type, articles and recordings alike
         let recording = model.recording != nil
-        let marked = current && (!recording || (session.lines.count > 1 && session.state == .playing))
+        let marked = current && session.lines.count > 1 && (!recording || session.state == .playing)
         let translated = model.target == nil ? nil : session.translations[i]
         let shown = translated ?? original
-        // Now Playing (articles): the paragraph being read in large type, the rest quieter, read ones quietest
-        let font: Font = recording ? (i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body)
-                                   : current ? .title3.weight(.semibold) : .body
-        let colour: Color = recording ? .primary : current ? .primary : i < session.index ? Color(uiColor: .tertiaryLabel) : .secondary
-        let reading = current && !recording && mark == nil && ReadingSession.sentences(shown).count > 1
+        let font: Font = i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body
+        let colour: Color = .primary
+        // a paragraph longer than a screenful: the sentence being spoken stays in full colour, the rest dimmer,
+        // so the place isn't lost on the card
+        let reading = current && !recording && mark == nil && shown.count > 400 && ReadingSession.sentences(shown).count > 1
             ? session.sentenceRange(spoken, inLine: i, shown: shown) : nil
         return VStack(alignment: .leading, spacing: 6) {
             Text(reading.map { Self.reading(shown, sentence: $0) }
@@ -781,7 +781,7 @@ struct ListenView: View {
         // the paragraph being read sits on a soft brand-tinted card, easy to follow at a glance
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color.primary.opacity(0.07).opacity(marked && recording ? 1 : 0),
+        .background(Color.primary.opacity(0.07).opacity(marked ? 1 : 0),
                     in: .rect(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, -12)
         .contentShape(.rect)
