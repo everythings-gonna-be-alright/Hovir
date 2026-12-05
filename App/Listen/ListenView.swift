@@ -721,7 +721,7 @@ struct ListenView: View {
                 // (no blur: the system's edge effect only blurred a short way up such tall controls)
                 // (on the text alone, before the controls go on: masked after, the controls would fade too)
                 // the waveform starts right at the controls' top: the fade ends there, not into them
-                .fadingEdges(fade: 44, reach: 0, under: 0.12)
+                .fadingEdges(fade: 44, reach: 0, under: 0.07)
                 // Liquid Glass: the controls float on the page as a bar, the faint trace of the text under them
                 // softened by the system's edge, so the glass has something to bend
                 .bottomBar {

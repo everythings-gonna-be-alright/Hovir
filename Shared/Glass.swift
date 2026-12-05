@@ -89,7 +89,7 @@ struct GlassGroup<Content: View>: View {
 struct FadingEdges: ViewModifier {
     var fade: CGFloat = 48
     var reach: CGFloat = 28
-    var under: Double = 0.25
+    var under: Double = 0.15
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -113,7 +113,7 @@ struct FadingEdges: ViewModifier {
 }
 
 extension View {
-    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28, under: Double = 0.25) -> some View {
+    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28, under: Double = 0.15) -> some View {
         modifier(FadingEdges(fade: fade, reach: reach, under: under))
     }
 }
