@@ -45,6 +45,8 @@ struct DictateView: View {
     @State private var pagePosition = ScrollPosition(edge: .top)
     @State private var followEnd = true
     @State private var atEnd = true
+    @State private var scrolledDown = false
+    @State private var touched = false
 
     #if DEBUG
     private static var autostarted = false
@@ -71,14 +73,12 @@ struct DictateView: View {
                 warm = 1
                 withAnimation(.easeInOut(duration: 1.6).delay(0.25)) { warm = 0 }
             }
-            .controlsBar {
+            .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
                     if feed.lastRemoved != nil { undoPill.transition(.move(edge: .bottom).combined(with: .opacity)) }
                     controls
                 }
                 .animation(.smooth, value: feed.lastRemoved?.phrase.id)
-                // a long text runs on under the buttons blurred, not sharp behind them
-                .scrollBackdrop(fade: 56)
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
@@ -118,6 +118,9 @@ struct DictateView: View {
     // MARK: transcript
 
     /// Dictation without translation: the text is the page.
+    /// how far above the buttons a long text fades out
+    private static let bottomFade: CGFloat = 64
+
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
@@ -126,7 +129,8 @@ struct DictateView: View {
             }
             .padding(.horizontal, Space.xl)
             .padding(.top, Space.s)
-            .padding(.bottom, Space.xxl + Space.s)
+            // more than the fade below: at the end, the newest words sit fully clear of it
+            .padding(.bottom, Self.bottomFade + Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         // short text sits at the top; once it overflows, the newest words are kept in view as they come
@@ -134,16 +138,27 @@ struct DictateView: View {
         .defaultScrollAnchor(.top, for: .alignment)
         .scrollPosition($pagePosition)
         .onScrollGeometryChange(for: Bool.self) { g in
-            g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom >= g.contentSize.height - 40
+            // the container is the page between the toolbar and the buttons (the insets are outside it)
+            g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 40
         } action: { _, end in atEnd = end }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 4 } action: { _, down in scrolledDown = down }
+        // only a finger decides (the page's own glides to the end end in .idle too, maybe short of a grown end)
         .onScrollPhaseChange { old, new in
-            if new == .idle, old != .idle { followEnd = atEnd }
+            if new == .interacting { touched = true }
+            if new == .idle, touched { touched = false; followEnd = atEnd }
         }
         .onChange(of: feed.text) { if followEnd { withAnimation(.smooth(duration: 0.25)) { pagePosition.scrollTo(edge: .bottom) } } }
         .onChange(of: listening) { if listening { followEnd = true } }
-        .softScrollEdge(.bottom)
-        // the words scrolled up go under the toolbar's buttons: a firm edge there, not text behind "Clear"
-        .hardScrollEdge(.top)
+        // a long text fades out as it reaches the buttons (and the toolbar), no blur: the page's own edges
+        .mask {
+            VStack(spacing: 0) {
+                // the top fades only once words have gone up (at rest the first line sits right there)
+                LinearGradient(colors: [scrolledDown ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Space.xl)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.bottomFade)
+            }
+        }
         // no rubber-band drag while everything fits (the empty page, a short transcript)
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -785,18 +800,5 @@ struct HoldButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in pressed(down) }
-    }
-}
-
-private extension View {
-    /// The main screen's buttons: iOS 26, a safe-area bar (the page scrolls under it with the system's soft
-    /// edge); earlier, an inset, as before (no bar background: the buttons float on the page's light).
-    @ViewBuilder
-    func controlsBar<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        if #available(iOS 26, *) {
-            safeAreaBar(edge: .bottom, spacing: 0, content: content)
-        } else {
-            safeAreaInset(edge: .bottom, content: content)
-        }
     }
 }

@@ -76,12 +76,6 @@ extension View {
         }
     }
 
-    /// iOS 26: a firmer edge (content fades out fully under the bar), for big text under small buttons.
-    @ViewBuilder
-    func hardScrollEdge(_ edge: Edge.Set) -> some View {
-        if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.hard, for: edge) } else { self }
-    }
-
     /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
     @ViewBuilder
     func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {
