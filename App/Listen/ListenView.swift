@@ -680,7 +680,7 @@ struct ListenView: View {
                         ForEach(Array(session.lines.enumerated()), id: \.offset) { i, original in
                             line(session, i, original, mark: target?.line == i ? target?.sentence : nil)
                                 // under the controls (from the bottom of the visible area): blurred part way
-                                .blurredBelow(readerHeight, radius: 6)
+                                .blurredBelow(readerHeight, radius: 8)
                                 .id(i)
                                 .onTapGesture { session.jump(to: i); if session.state != .playing { session.play() } }
                                 // where the paragraph being read sits (for following its sentences)
