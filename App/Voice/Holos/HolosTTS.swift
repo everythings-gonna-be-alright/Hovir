@@ -4,6 +4,7 @@ import Foundation
 /// bundle on ONNX Runtime's CPU provider (no GPU: it keeps reading with the screen locked, and it's small).
 /// A port of the reference Kotlin runner's whole-utterance path (holos_onnx/kotlin, HolosOnnx.kt):
 /// phonemes -> tokens -> encoder (features, durations) -> prosody (F0, energy) -> decoder -> 24 kHz audio.
+/// One step of Hovir's own between prosody and decoder: question-like rises before commas capped (CommaIntonation).
 /// Not thread-safe: use from one serial queue.
 final class HolosTTS {
     struct Failure: LocalizedError {
@@ -50,8 +51,12 @@ final class HolosTTS {
         guard voice.count == 256 else { throw Failure(message: "a HolosTTS voice has 256 values") }
         // characters the model doesn't know are dropped, as the Python and Kotlin tokenizers do
         var tokens: [Int64] = [0]
-        for scalar in phonemes.unicodeScalars { if let t = vocab[String(scalar)] { tokens.append(t) } }
+        var symbols = ["^"]   // what each token is (CommaIntonation finds the commas by it)
+        for scalar in phonemes.unicodeScalars {
+            if let t = vocab[String(scalar)] { tokens.append(t); symbols.append(String(scalar)) }
+        }
         tokens.append(0)
+        symbols.append("$")
         guard tokens.count > 2 else { return [] }
         let length = tokens.count
 
@@ -74,11 +79,19 @@ final class HolosTTS {
             "frame_to_token": frameTensor,
             "voice": voiceTensor,
         ], ["f0", "energy"])
+        // a comma that the voice would lift into a question: its pitch capped (CommaIntonation, Tools/tts-bench)
+        let rawF0 = pitch["f0"]!
+        let raw: [Float] = Self.values(rawF0)
+        // two pitch values per frame: each value's token
+        let perFrame = max(1, raw.count / max(1, frames))
+        let valueToToken = frameToToken.flatMap { Array(repeating: Int($0), count: perFrame) }
+        let f0 = CommaIntonation.capRises(f0: raw, valueToToken: valueToToken, symbols: symbols)
+        let f0Tensor = HVTensor.floats(Self.data(f0), shape: rawF0.shape)
 
         let decoded = try run(decoder, [
             "acoustic_tokens": encoded["acoustic_tokens"]!,
             "frame_to_token": frameTensor,
-            "f0": pitch["f0"]!,
+            "f0": f0Tensor,
             "energy": pitch["energy"]!,
             "voice": voiceTensor,
         ], ["audio", "audio_lengths"])
