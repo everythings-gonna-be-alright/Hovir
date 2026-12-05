@@ -441,6 +441,20 @@ final class NaturalVoice: NSObject, ObservableObject {
         return true
     }
 
+    /// Memory is short and nothing is being read (MemoryRelief): the voices' models, the stress dictionary and the
+    /// audio prepared ahead go; the next line read loads what it needs again. Not while the natural voice is loading:
+    /// its load would finish afterwards and mark an engine ready that's gone.
+    func releaseMemory() {
+        guard !loading else { return }
+        if engine == .ready { unload() }
+        queue.async {
+            self.holos = nil
+            self.stressor = nil
+            self.prepared = [:]
+            self.preparedOrder = []
+        }
+    }
+
     /// HolosTTS out of memory (deleted, or switched off).
     func dropHolos() {
         request += 1

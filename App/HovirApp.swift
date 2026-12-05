@@ -9,6 +9,7 @@ struct HovirApp: App {
 
     init() {
         AppLanguage.apply()  // Russian phone: Ukrainian, before the first string is read
+        MemoryRelief.start()  // memory short, or in the background: the speech model, voices and tinylid let go
         #if DEBUG
         // HOVIR_TOUR: show the welcome tour again from its first page (as Settings › Welcome Tour does)
         if ProcessInfo.processInfo.environment["HOVIR_TOUR"] != nil {

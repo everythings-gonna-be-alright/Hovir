@@ -255,6 +255,15 @@ final class DictationService: ObservableObject {
         fail(String(format: "Audio: %@".localized, error.localizedDescription))
     }
 
+    /// Memory is short (MemoryRelief): the speech model goes unless it's recording or transcribing (a file holds the
+    /// queue until it's done). The next recording or file loads it again (startListening, loadRecognizer).
+    func releaseRecognizer() {
+        queue.async {
+            guard !self.recording, self.recognizer != nil else { return }
+            self.recognizer = nil
+        }
+    }
+
     private func sessionOpened() {
         queue.async {
             guard self.recognizer == nil else { return }

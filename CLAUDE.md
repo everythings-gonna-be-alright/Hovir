@@ -85,6 +85,9 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   background. Don't keep sessions open "for the keyboard".
 - Natural voice runs on the CPU (GPU work is refused in the background, and memory: the app is killed above
   ~1.6 GB). Long text is chunked (`Supertonic` chunks of ≤ 500 characters).
+- Memory: on iOS's memory warning and on going to the background, `MemoryRelief` lets go of what isn't in use
+  (the speech recognizer, the voices' models, tinylid's web view; each reloads on next use). The Ukrainian voice alone
+  is ~550 MB. Anything new that holds a model gets a release there.
 - tinyasr 7 (commit pinned in `scripts/build-tinyasr.sh`, `SpeechModel.commit`: bump both), built with Hovir's patches
   (`scripts/tinyasr-patches/`, applied to a copy; the keyboard's .wasm is built from it too, needs the
   `wasm32-unknown-unknown` Rust target). `eou-threshold.patch`: a sentence ends at a pause only at end-of-turn

@@ -76,6 +76,19 @@ final class LanguageID: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
+    /// Memory is short (MemoryRelief): the web view goes unless a request is waiting; the next request builds it
+    /// again. Returns whether it went.
+    @discardableResult
+    func release() -> Bool {
+        guard webView != nil, pending.isEmpty else { return false }
+        webView?.navigationDelegate = nil
+        webView = nil
+        ready = false
+        languages = []
+        queued = []
+        return true
+    }
+
     /// The web view's process ended (WebKit tells the navigation delegate; tests call it directly).
     func contentProcessEnded() {
         NSLog("Hovir tinylid: web view's process ended")
