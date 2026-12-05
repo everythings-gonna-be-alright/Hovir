@@ -6,11 +6,17 @@ import UIKit
 
 extension View {
     @ViewBuilder
-    /// `clear`: the more transparent glass (iOS 26's `.clear`; a thin material before), for controls over
-    /// content that should show through them, like the player's dock over the text.
+    /// `clear`: the more transparent glass (iOS 26's `.clear` over a thin blur; a thin material before), for
+    /// controls over content that should show through them, softened, like the player's dock over the text.
     func glass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false, clear: Bool = false) -> some View {
         if #available(iOS 26, *) {
-            self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive, clear: clear), in: shape)
+            if clear {
+                // clear glass alone barely softens what's behind; a thin blur under it does, still see-through
+                self.background { shape.fill(.ultraThinMaterial).opacity(0.5) }
+                    .glassEffect(Self.makeGlass(tint: tint, interactive: interactive, clear: true), in: shape)
+            } else {
+                self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive, clear: false), in: shape)
+            }
         } else if let tint {
             self.background(tint.gradient, in: shape)
         } else if clear {
