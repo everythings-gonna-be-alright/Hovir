@@ -146,6 +146,15 @@ final class ListeningQueue: ObservableObject {
     /// What's playing is done: the next item (nil at the end of the list).
     func advance() { current = upNext.first }
 
+    /// The item before the one playing (nil for the first, or with nothing playing).
+    var previous: Item? {
+        guard let id = current?.id, let i = items.firstIndex(where: { $0.id == id }), i > 0 else { return nil }
+        return items[i - 1]
+    }
+
+    /// ⏪ at a track's start: the item before (the first stays where it is).
+    func back() { if let previous { current = previous } }
+
     /// What plays when the current item ends: the first item after it not yet read to the end, else any such
     /// item earlier in the list (left halfway, it's still waiting); nil when everything has been heard.
     var nextUnfinished: Item? {

@@ -36,6 +36,23 @@ struct ListeningQueueTests {
         #expect(q.items.count == 3)
     }
 
+    /// ⏪ in the player, at a track's start: the item before the one playing; the first has none.
+    @Test func backToThePreviousItem() {
+        let q = ListeningQueue(file: file)
+        q.add(page1); q.add(page2); q.add(text)
+        q.advance(); q.advance()
+        #expect(q.current?.source == text)
+        #expect(q.previous?.source == page2)
+        q.back()
+        #expect(q.current?.source == page2)
+        q.back()
+        #expect(q.current?.source == page1)
+        #expect(q.previous == nil)
+        q.back()   // nothing before: stays
+        #expect(q.current?.source == page1)
+        #expect(q.items.map(\.source) == [page1, page2, text])
+    }
+
     /// Picking any item plays it, earlier or later in the list; the list stays as it is.
     @Test func playAnyItem() {
         let q = ListeningQueue(file: file)

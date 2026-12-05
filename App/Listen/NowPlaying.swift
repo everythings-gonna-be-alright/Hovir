@@ -40,6 +40,7 @@ final class NowPlaying: ObservableObject {
 
     /// The next item of Up Next (the player's Play Next, the mini player's skip).
     func playNext() { queue.advance() }
+    func playPrevious() { queue.back() }
 
     /// The title the mini player and Lock Screen show: the article's headline once it's loaded.
     var title: String {

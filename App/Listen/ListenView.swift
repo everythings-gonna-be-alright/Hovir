@@ -383,11 +383,18 @@ struct ListenView: View {
         }
     }
 
-    /// ⏪ or ⏩: a tap skips 15 seconds; held, it winds (like a tape deck's keys).
+    /// ⏪ or ⏩, as a music player's: a tap moves through the queue (⏩ the next item; ⏪ back to this one's start
+    /// once it has played a few seconds, else the item before); held, it winds the recording (like a tape deck's keys).
     private func windButton(_ session: ReadingSession, direction: Double) -> some View {
         Button {
             if heldWind { heldWind = false; return }
-            skip(session, by: direction * 15)
+            if direction > 0 {
+                if !queue.upNext.isEmpty { NowPlaying.shared.playNext() }
+            } else if recordingPlace(session, at: .now) * model.recordingDuration > 3 || queue.previous == nil {
+                seekRecording(session, to: 0)
+            } else {
+                NowPlaying.shared.playPrevious()
+            }
         } label: {
             Image(systemName: direction < 0 ? "backward.fill" : "forward.fill").font(.system(size: 26))
                 .frame(width: 54, height: 54)
@@ -408,7 +415,7 @@ struct ListenView: View {
             }
         })
         .sensoryFeedback(.impact(weight: .light), trigger: heldWind) { _, now in now }
-        .accessibilityLabel(direction < 0 ? "Back 15 Seconds" : "Ahead 15 Seconds")
+        .accessibilityLabel(direction < 0 ? "Previous" : "Next")
         .accessibilityHint("Touch and hold to wind")
     }
 
@@ -482,14 +489,6 @@ struct ListenView: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .padding(.bottom, 8)
-    }
-
-    /// 15 seconds back or ahead in a recording (still playing if it was).
-    private func skip(_ session: ReadingSession, by seconds: Double) {
-        let length = model.recordingDuration
-        guard length > 0 else { return }
-        let now = recordingPlace(session, at: .now) * length
-        seekRecording(session, to: min(max(now + seconds, 0), length - 0.1) / length)
     }
 
     /// Read as written, or translated into the other language (a chip in the player).
