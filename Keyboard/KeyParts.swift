@@ -60,8 +60,8 @@ struct MicKeyFace: View {
     let listening: Bool
     let finishing: Bool
     let pressed: Bool
-    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): a faint white ring pulses in the
-    /// key; it fills into the recording face, with a tap, the moment the mic delivers sound
+    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): the dot fades gently in and out;
+    /// the key turns into the recording face, with a tap, the moment the mic delivers sound
     var starting = false
     /// the latest input level, 0…1
     let level: CGFloat
@@ -102,15 +102,9 @@ struct MicKeyFace: View {
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
                 .symbolEffect(.bounce, value: stops)
-            // starting: a thin white ring breathing inside the key ("getting ready", don't speak yet)
-            if starting && !listening {
-                PhaseAnimator([0.25, 0.9]) { o in
-                    RoundedRectangle(cornerRadius: max(2, FullKeyboard.keyRadius - 3), style: .continuous)
-                        .strokeBorder(Color.white.opacity(o), lineWidth: 2)
-                        .padding(3)
-                } animation: { _ in .easeInOut(duration: reduceMotion ? 0 : 0.45) }
-                .transition(.opacity)
-            }
+                // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the dot fades gently
+                // in and out, no outline (a ring pulsing inside the key looked like a stray border)
+                .modifier(StartingFade(active: starting && !listening && !reduceMotion))
             // stopping: a soft flash, inside the key's shape
             shape.fill(Color.white.opacity(0.35 * flash))
         }
@@ -216,3 +210,16 @@ struct DeleteKey: View {
     }
 }
 
+
+
+/// The mic key's dot while the mic is opening: a slow fade between full and half strength.
+private struct StartingFade: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        if active {
+            PhaseAnimator([1.0, 0.45]) { o in content.opacity(o) } animation: { _ in .easeInOut(duration: 0.45) }
+        } else {
+            content
+        }
+    }
+}
