@@ -142,13 +142,15 @@ extension View {
 struct BlurredBelow: ViewModifier {
     var edge: CGFloat
     var radius: CGFloat
+    private static let far: CGFloat = 100_000
 
     func body(content: Content) -> some View {
         content
-            // sharp above the edge
-            .mask {
-                Rectangle().visualEffect { [edge] c, proxy in
-                    c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY - proxy.size.height)
+            // sharp above the edge: a mask reaching far up, its bottom at the edge (one only as tall as the view
+            // hid short paragraphs higher up entirely)
+            .mask(alignment: .top) {
+                Rectangle().frame(width: Self.far, height: Self.far).visualEffect { [edge] c, proxy in
+                    c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY - Self.far)
                 }
             }
             // blurred below it (a copy, not touched or read out)
