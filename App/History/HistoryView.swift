@@ -26,7 +26,7 @@ struct HistoryView: View {
         guard !selecting else { return }
         heldAt = Date()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-            editMode = .active
+            setSelecting(true)
             selection = [id]
         }
     }
@@ -212,10 +212,11 @@ struct HistoryView: View {
             .task { await debugOpen() }
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
-                guard ProcessInfo.processInfo.environment["HOVIR_HISTORY_SELECT"] != nil else { return }
-                try? await Task.sleep(for: .seconds(1))
+                // =6: after 6 s (the mini player in place first, with HOVIR_MINI)
+                guard let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_SELECT"] else { return }
+                try? await Task.sleep(for: .seconds(max(1, Double(v) ?? 1)))
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-                    editMode = .active
+                    setSelecting(true)
                     selection = Set(entries.prefix(2).map(\.id))
                 }
             }
@@ -275,14 +276,14 @@ struct HistoryView: View {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     // the filter lives in the chips at the top of the list; here only Select
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Select") { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { editMode = .active } }
+                        Button("Select") { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { setSelecting(true) } }
                             .tint(.primary)
                     }
                 }
             }
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
-            // the mini player (a tab bar accessory) stays when the tab bar goes: out of the way of Delete
-            .onChange(of: selecting) { _, on in withAnimation(.smooth) { NowPlaying.shared.makingRoom = on } }
+            // the mini player (a tab bar accessory) stays when the tab bar goes: out of the way of Delete (in
+            // setSelecting, the same animation: a second one after it moved the bottom rows again, late)
             .onAppear { NowPlaying.shared.makingRoom = selecting }
             .onDisappear { NowPlaying.shared.makingRoom = false }
             .fileImporter(isPresented: $importing, allowedContentTypes: FileTranscriber.types) { result in
@@ -360,9 +361,15 @@ struct HistoryView: View {
         endSelecting()
     }
 
+    /// Select mode on or off, and the mini player out of its way, in the caller's one animation.
+    private func setSelecting(_ on: Bool) {
+        editMode = on ? .active : .inactive
+        NowPlaying.shared.makingRoom = on
+    }
+
     private func endSelecting() {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-            editMode = .inactive
+            setSelecting(false)
             selection = []
         }
     }
