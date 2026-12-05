@@ -18,8 +18,8 @@ struct DictationDetail: View {
 
     private var words: Int { item.text.split(whereSeparator: \.isWhitespace).count }
 
-    /// what it is: a voice memo when it kept its recording, else its kind (Voice Note, Keyboard, Article…)
-    private var kindName: String { item.recording != nil ? "Voice Memo".localized : HistoryView.name(item.kind) }
+    /// what it is: its kind (Voice Note, Keyboard, Article…), or with its recording kept a Voice Memo / Keyboard Recording
+    private var kindName: String { Dictation.typeName(kind: item.kind, hasRecording: item.recording != nil) }
 
     /// Its facts in a box, then the actions (Listen first, in Liquid Glass), then the text; the rarer actions in
     /// the ⋯ menu.

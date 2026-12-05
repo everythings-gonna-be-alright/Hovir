@@ -30,13 +30,13 @@ struct HovirApp: App {
         Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
         Speaker.shared.engineSpeed = { NaturalVoice.shared.setSpeed($0) }
         DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard, audio in
-            // a recording with no words heard (a voice memo): kept as it is, its text "Voice Memo"
+            // a recording with no words heard: kept as it is, its text "Voice Memo" ("Keyboard Recording" from the keyboard)
             if text.isEmpty {
                 guard let audio else { return }
                 let keep = (UserDefaults.standard.object(forKey: "saveHistory") as? Bool ?? true)
                     && (!fromKeyboard || Bridge.keyboardHistory)
                 if keep {
-                    HistoryStore.shared.add("Voice Memo".localized, lang: lang, duration: duration,
+                    HistoryStore.shared.add(Dictation.recordingTitle(fromKeyboard: fromKeyboard), lang: lang, duration: duration,
                                             source: fromKeyboard ? .keyboard : .memo, audio: audio)
                 } else {
                     VoiceMemos.delete(audio)
