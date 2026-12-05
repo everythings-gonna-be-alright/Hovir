@@ -32,14 +32,6 @@ final class ListeningQueue: ObservableObject {
             }
         }
 
-        var symbol: String {
-            switch source {
-            case .page: "doc.text.fill"
-            case .text: "text.quote"
-            case .saved(let d): d.recording != nil ? "waveform" : "clock.arrow.circlepath"
-            }
-        }
-
         /// What it is, under its title in the queue: the site, shared text, a voice memo and its length, from History.
         var kind: String {
             switch source {
@@ -51,10 +43,10 @@ final class ListeningQueue: ObservableObject {
             }
         }
 
-        /// the site's initial for a page (nil: the symbol)
-        var initial: String? {
-            guard case .page(let url) = source, let c = HistoryView.site(url)?.first else { return nil }
-            return String(c).uppercased()
+        /// as History shows it: a page or shared text is an article; a saved entry, its own kind
+        var historyKind: Dictation.Kind {
+            if case .saved(let d) = source { return d.kind }
+            return .article
         }
 
         private static func firstLine(_ text: String) -> String {
@@ -185,13 +177,6 @@ final class ListeningQueue: ObservableObject {
     /// ⏩, or what's playing is done: the next item (nil at the end of a queue that doesn't repeat).
     func advance() { current = next }
 
-    /// Repeating the queue and everything heard: from the first item again, all of it unheard.
-    func loop() {
-        done = []
-        save()
-        current = items.first
-    }
-
     /// The item before the one playing (nil for the first, or with nothing playing).
     var previous: Item? {
         guard let id = current?.id, let i = items.firstIndex(where: { $0.id == id }), i > 0 else { return nil }
@@ -248,8 +233,8 @@ final class ListeningQueue: ObservableObject {
 }
 
 /// The queue, from the player, in its order: what was played (dimmed; ✓ heard to the end), what's playing now (its
-/// time left and a ring filling as it goes), and what's up next (numbered, the first marked Next), then what happens
-/// at the end (stops, starts over, or repeats this one). Tap to play, hold and drag to reorder, swipe left to remove;
+/// time left and a ring filling as it goes), and what's up next (numbered, the first marked Next). Tap to play, hold
+/// and drag to reorder, swipe left to remove;
 /// Clear empties the list. Nothing leaves it by itself. Opens scrolled to what's playing.
 struct UpNextView: View {
     /// play this item now (the player switches to it)
@@ -279,8 +264,6 @@ struct UpNextView: View {
                             UpNextRow(item: current, state: .playing).id(current.id)
                         } header: {
                             Text("Now Playing")
-                        } footer: {
-                            if queue.repeatMode == .one { Label("Repeating this one.", systemImage: "repeat.1") }
                         }
                     }
                     Section {
@@ -295,16 +278,6 @@ struct UpNextView: View {
                     } footer: {
                         if queue.items.isEmpty {
                             Text("Share a web page or text to Hovir while it reads, or add an article from History, and it waits here.")
-                        } else {
-                            // what happens after the last item, then how to arrange the list
-                            VStack(alignment: .leading, spacing: 6) {
-                                switch queue.repeatMode {
-                                case .all: Label("Then the queue starts again from the top.", systemImage: "repeat")
-                                case .one: EmptyView()
-                                case .off: Label("Then playback stops.", systemImage: "stop.circle")
-                                }
-                                Text("Hold and drag to reorder, swipe left to remove.")
-                            }
                         }
                     }
                 }
@@ -356,8 +329,7 @@ private struct UpNextRow: View {
             if case .upNext(let n) = state {
                 Text("\(n)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: 16)
             }
-            ListenTile(initial: item.initial, symbol: state == .playing ? "waveform" : item.symbol, size: 40)
-                .symbolEffect(.variableColor.iterative, isActive: state == .playing && nowPlaying.model?.session?.state == .playing)
+            ListenTile(kind: item.historyKind, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(state == .playing ? nowPlaying.title : item.title)
                     .font(state == .playing ? .body.weight(.semibold) : .body)

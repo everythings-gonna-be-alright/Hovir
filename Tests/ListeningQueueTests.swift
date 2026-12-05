@@ -67,17 +67,6 @@ struct ListeningQueueTests {
         #expect(q.next?.source == page2)
     }
 
-    /// Repeating the queue, everything heard: it starts over from the first item, all of it unheard again.
-    @Test func loopStartsOverFromTheFirst() {
-        let q = ListeningQueue(file: file)
-        q.add(page1); q.add(page2)
-        q.finished(q.current!); q.advance(); q.finished(q.current!)
-        #expect(q.nextUnfinished == nil)
-        q.loop()
-        #expect(q.current?.source == page1)
-        #expect(q.nextUnfinished?.source == page2)
-    }
-
     /// The repeat setting is kept across launches.
     @Test func repeatIsKept() {
         let q = ListeningQueue(file: file)

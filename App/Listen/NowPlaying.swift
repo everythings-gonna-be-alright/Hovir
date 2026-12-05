@@ -18,6 +18,9 @@ final class NowPlaying: ObservableObject {
     private let queue = ListeningQueue.shared
     private var follow: AnyCancellable?
     private var watch: AnyCancellable?
+    /// the item's end was handled (the model reports "finished" several times before the next item takes over:
+    /// handled more than once, the queue moved on twice and skipped an item)
+    private var endHandled = false
 
     private init() {
         follow = queue.$current.sink { [weak self] item in
@@ -52,6 +55,9 @@ final class NowPlaying: ObservableObject {
 
     private func switchTo(_ next: ListeningQueue.Item?) {
         guard next?.id != item?.id else { return }
+        #if DEBUG
+        NSLog("Hovir queue: now %@", next?.title ?? "nothing")
+        #endif
         let previous = model
         item = next
         guard let next else {
@@ -63,6 +69,7 @@ final class NowPlaying: ObservableObject {
         }
         // another item follows: keep the background audio up (the screen may be locked) and the speed
         previous?.close(keepPlayback: true)
+        endHandled = false
         let m = ListenModel.make(for: next)
         model = m
         // the first item opens the full player; the next ones follow in whatever view the user left
@@ -73,17 +80,18 @@ final class NowPlaying: ObservableObject {
                 self.objectWillChange.send()
                 // the article ended: noted (it isn't left halfway), and on to the next one not yet heard to the end
                 // (after it, else one left halfway earlier in the list)
-                if m.session?.state == .finished, let item = self.item {
-                    self.queue.finished(item)
-                    switch self.queue.repeatMode {
-                    case .one:
-                        m.session?.play()   // the same item again, from its start
-                    case .all where self.queue.nextUnfinished == nil:
-                        // everything heard: the queue from its first item again (one item alone: it again)
-                        if self.queue.items.first?.id == item.id { self.queue.loop(); m.session?.play() } else { self.queue.loop() }
-                    default:
-                        if self.queue.nextUnfinished != nil { self.queue.playOn() }
-                    }
+                guard m.session?.state == .finished, let item = self.item else { self.endHandled = false; return }
+                guard !self.endHandled else { return }
+                self.endHandled = true
+                self.queue.finished(item)
+                switch self.queue.repeatMode {
+                case .one:
+                    m.session?.play()   // the same item again, from its start
+                case .all:
+                    // the queue in its order, round and round (one item alone: it again)
+                    if self.queue.next != nil { self.queue.advance() } else { m.session?.play() }
+                case .off:
+                    if self.queue.nextUnfinished != nil { self.queue.playOn() }
                 }
             }
         }
@@ -102,7 +110,7 @@ struct MiniPlayer: View {
             } else {
                 // still opening the page: the tile and the title
                 HStack(spacing: 12) {
-                    ListenTile(initial: ListenFacts.initial(model), size: 32)
+                    ListenTile(kind: ListenFacts.kind(model), size: 32)
                     Text(nowPlaying.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ProgressView().controlSize(.small).padding(.trailing, 10)
@@ -126,7 +134,7 @@ private struct MiniPlayerRow: View {
             let progress = min(max(session.position(at: context.date), 0), 1)
             let left = ListenFacts.duration(model, session) * (1 - progress)
             HStack(spacing: 12) {
-                ListenTile(initial: ListenFacts.initial(model), size: 32)
+                ListenTile(kind: ListenFacts.kind(model), size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(nowPlaying.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text([model.url.flatMap(HistoryView.site), String(format: "%@ left".localized, ListenFacts.clock(left))]
@@ -191,9 +199,8 @@ extension View {
     }
 }
 
-/// What the player and the mini player show about the reading: how long it takes (estimated from the words and the
-/// speed; a recording, its own length), and the tile standing for it (the site's initial; a waveform for a
-/// recording or plain text).
+/// What the player and the mini player show about the reading: how long it takes (estimated from its length and the
+/// speed; a recording, its own length), and its History kind (the icon standing for it).
 enum ListenFacts {
     /// from the characters at the reading's own pace (ReadingSession.charactersPerSecond, as the slider moves), so
     /// the times and the slider agree
@@ -209,32 +216,23 @@ enum ListenFacts {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    /// the site's first letter; nil for a recording or text with no page (a waveform there)
-    @MainActor static func initial(_ model: ListenModel) -> String? {
-        guard model.recording == nil, let site = model.url.flatMap(HistoryView.site), let c = site.first else { return nil }
-        return String(c).uppercased()
+    /// what's playing as a History kind (its icon and colour): the queue item's, else an article (a recording: a voice note)
+    @MainActor static func kind(_ model: ListenModel) -> Dictation.Kind {
+        NowPlaying.shared.item?.historyKind ?? (model.recording != nil ? .voiceNote : .article)
     }
 }
 
-/// The square standing for what's playing: the site's initial on Hovir's blue-to-violet, or a waveform.
+/// What's playing, as History shows it: the kind's symbol in the kind's colour, no disc (a page or text: an article;
+/// a voice memo: a voice note; a keyboard recording: the keyboard).
 struct ListenTile: View {
-    let initial: String?
-    /// shown when there's no initial
-    var symbol = "waveform"
+    let kind: Dictation.Kind
     var size: CGFloat = 56
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .fill(LinearGradient(colors: [Color.brand, Color(red: 0.49, green: 0.23, blue: 0.93)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+        Image(systemName: HistoryView.icon(kind))
+            .font(.system(size: size * 0.55, weight: .medium))
+            .foregroundStyle(HistoryView.color(kind))
             .frame(width: size, height: size)
-            .overlay {
-                if let initial {
-                    Text(initial).font(.system(size: size * 0.45, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                } else {
-                    Image(systemName: symbol).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
-                }
-            }
             .accessibilityHidden(true)
     }
 }

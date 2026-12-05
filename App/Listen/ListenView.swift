@@ -624,7 +624,7 @@ struct ListenView: View {
             // Now Playing: what's playing as a card (the site's initial, the title, where in it; a recording: its
             // date and length)
             if model.recording != nil {
-                NowPlayingCard(initial: nil, title: "Recording".localized,
+                NowPlayingCard(kind: ListenFacts.kind(model), title: "Recording".localized,
                                subtitle: [model.recordedAt?.formatted(date: .abbreviated, time: .shortened),
                                           model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil, queuePosition]
                                    .compactMap { $0 }.joined(separator: " · "))
@@ -632,7 +632,7 @@ struct ListenView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 6)
             } else {
-                NowPlayingCard(initial: ListenFacts.initial(model), title: session.article.title.isEmpty ? title : session.article.title,
+                NowPlayingCard(kind: ListenFacts.kind(model), title: session.article.title.isEmpty ? title : session.article.title,
                                subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
@@ -919,13 +919,13 @@ struct ListenView: View {
 
 /// The player's card: what's playing, as a podcast app shows an episode.
 private struct NowPlayingCard: View {
-    let initial: String?
+    let kind: Dictation.Kind
     let title: String
     let subtitle: String
 
     var body: some View {
         HStack(spacing: 14) {
-            ListenTile(initial: initial)
+            ListenTile(kind: kind)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline).lineLimit(2)
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
