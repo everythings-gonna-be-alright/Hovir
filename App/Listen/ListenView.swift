@@ -228,6 +228,8 @@ struct ListenView: View {
     @State private var winding: Task<Void, Never>?
     @State private var windTimer: Task<Void, Never>?
     @State private var heldWind = false
+    /// the reader's visible height: below it the text runs under the controls (blurred there)
+    @State private var readerHeight: CGFloat = 10_000
 
     init(model: ListenModel) { self.model = model }
 
@@ -677,6 +679,8 @@ struct ListenView: View {
                         let target = scrubbing.map { session.place(at: $0) }
                         ForEach(Array(session.lines.enumerated()), id: \.offset) { i, original in
                             line(session, i, original, mark: target?.line == i ? target?.sentence : nil)
+                                // under the controls (from the bottom of the visible area): blurred part way
+                                .blurredBelow(readerHeight, radius: 4)
                                 .id(i)
                                 .onTapGesture { session.jump(to: i); if session.state != .playing { session.play() } }
                                 // where the paragraph being read sits (for following its sentences)
@@ -692,6 +696,7 @@ struct ListenView: View {
                 .onScrollGeometryChange(for: CGSize.self) { CGSize(width: $0.visibleRect.height, height: $0.contentOffset.y) } action: { _, g in
                     geo.visible = g.width; geo.offset = g.height
                 }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in readerHeight = h }
                 // scrolled by hand: the reading isn't followed for a few seconds, then the view glides back to it
                 .onScrollPhaseChange { _, phase in
                     guard model.recording == nil else { return }
@@ -721,21 +726,11 @@ struct ListenView: View {
                 // (no blur: the system's edge effect only blurred a short way up such tall controls)
                 // (on the text alone, before the controls go on: masked after, the controls would fade too)
                 // the waveform starts right at the controls' top: the fade ends there, not into them
-                .fadingEdges(fade: 44, reach: 0, under: 1)
-                // Liquid Glass: the controls float on the page as a bar over the text, blurred behind them (the full text under it),
-                // with no system edge effect, so their clear glass shows it through
+                .fadingEdges(fade: 44, reach: 0, under: 0.6)
+                // Liquid Glass: the controls float on the page as a bar over the text, at 60% and blurred part way under
+                // them (blurredBelow), with no system edge effect, so their clear glass shows it through
                 .bottomBar {
-                    Group {
-                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
-                    }
-                    // the text under the controls blurred, the blur fading in from their top edge
-                    .background {
-                        Rectangle()
-                            .fill(.ultraThinMaterial)
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06)],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .ignoresSafeArea(edges: .bottom)
-                    }
+                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
                 }
                 .noScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)

@@ -134,3 +134,38 @@ extension View {
         modifier(FadingEdges(fade: fade, reach: reach, under: under))
     }
 }
+
+/// Inside a vertical scroll view: the part of a view below `edge` (a height in the scroll view's visible area, e.g.
+/// its bottom, where floating controls start) blurred by `radius`, the rest sharp. A blur of a chosen strength:
+/// iOS's materials only blur all the way (and paused UIKit blur animations no longer stop part way). Worked out
+/// as it's drawn (visualEffect), so scrolling doesn't redo the view.
+struct BlurredBelow: ViewModifier {
+    var edge: CGFloat
+    var radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            // sharp above the edge
+            .mask {
+                Rectangle().visualEffect { [edge] c, proxy in
+                    c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY - proxy.size.height)
+                }
+            }
+            // blurred below it (a copy, not touched or read out)
+            .overlay {
+                content
+                    .blur(radius: radius)
+                    .mask {
+                        Rectangle().padding(EdgeInsets(top: 0, leading: -radius * 3, bottom: -radius * 3, trailing: -radius * 3)).visualEffect { [edge] c, proxy in
+                            c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    func blurredBelow(_ edge: CGFloat, radius: CGFloat) -> some View { modifier(BlurredBelow(edge: edge, radius: radius)) }
+}
