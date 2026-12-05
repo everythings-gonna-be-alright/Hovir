@@ -135,6 +135,12 @@ enum Bridge {
         return first
     }
 
+    /// The welcome tour offers the Ukrainian voice (Holos) only in Ukraine or with Ukrainian among the iPhone's
+    /// languages; for anyone else it's a download they don't need (it stays in Settings › Voice).
+    static func offersUkrainianVoice(region: String?, preferred: [String]) -> Bool {
+        region == "UA" || preferred.contains { Locale(identifier: $0).language.languageCode?.identifier == "uk" }
+    }
+
     /// The keyboard's languages once a speech model is downloaded: chosen by hand, kept as they are; never chosen,
     /// pinned to the default with the iPhone's own language counted in if it came with this download (English and
     /// it), not the download's other languages (they're switched on in Settings › Keyboard).

@@ -37,6 +37,9 @@ struct OnboardingView: View {
     @State private var hovirUp = false
     @State private var wantNatural = true
     @State private var wantHolos = true
+    /// the Ukrainian voice is offered only in Ukraine or with Ukrainian on the iPhone (Bridge.offersUkrainianVoice)
+    private static let offersHolos = Bridge.offersUkrainianVoice(region: Locale.current.region?.identifier,
+                                                                 preferred: Locale.preferredLanguages)
     /// the try step's text field: what was typed or dictated into it, and whether it has the keyboard
     @State private var tried = ""
     @FocusState private var tryFocused: Bool
@@ -232,7 +235,7 @@ struct OnboardingView: View {
     }
 
     /// some voice is still to download
-    private var voicesOffered: Bool { Self.offered(naturalStatus) || Self.offered(holosStatus) }
+    private var voicesOffered: Bool { Self.offered(naturalStatus) || (Self.offersHolos && Self.offered(holosStatus)) }
 
     /// Optional: the natural voice (translations, web pages) and the Ukrainian one (Holos), downloaded together.
     private var voices: some View {
@@ -243,9 +246,11 @@ struct OnboardingView: View {
                     VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "Natural voice",
                              text: "English and other languages.", mb: NaturalVoice.downloadMB,
                              state: Self.rowState(naturalStatus), selected: $wantNatural)
-                    VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Ukrainian voice",
-                             text: "Holos, made for Ukrainian. Beta.", mb: HolosVoice.downloadMB,
-                             state: Self.rowState(holosStatus), selected: $wantHolos)
+                    if Self.offersHolos {
+                        VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Ukrainian voice",
+                                 text: "Holos, made for Ukrainian. Beta.", mb: HolosVoice.downloadMB,
+                                 state: Self.rowState(holosStatus), selected: $wantHolos)
+                    }
                 }
                 .padding(20)
                 .glass(in: .rect(cornerRadius: Radius.card))
@@ -276,13 +281,13 @@ struct OnboardingView: View {
 
     /// a ticked voice is still to download
     private var voicesChosen: Bool {
-        (wantNatural && Self.offered(naturalStatus)) || (wantHolos && Self.offered(holosStatus))
+        (wantNatural && Self.offered(naturalStatus)) || (Self.offersHolos && wantHolos && Self.offered(holosStatus))
     }
 
     /// The ticked voices that aren't here yet. The Ukrainian one becomes the voice for Ukrainian, the male blend.
     private func downloadVoices() {
         if wantNatural && Self.offered(natural.status) { natural.download() }
-        if wantHolos && Self.offered(holos.status) {
+        if Self.offersHolos && wantHolos && Self.offered(holos.status) {
             holos.voice = "male"
             holos.enabled = true
             holos.download()
