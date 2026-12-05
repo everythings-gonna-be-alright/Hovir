@@ -59,6 +59,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_DEMO_FEED`, `HOVIR_DEMO_HISTORY`, `HOVIR_LISTEN_ARTICLE` = `en`/`uk`/`es`/`it`/`pt`/`fr`/`de` | the sample conversation, History and article in that language (`App/Debug/DemoContent.swift`) |
 | `HOVIR_TRANSCRIBE=/path` | transcribes that audio file |
 | `HOVIR_MEMORY_WARNING=5`, `HOVIR_MEMORY_TEST=1` | a real UIKit memory warning after 5 s / reads a line, warns, reads again, logs the footprint ("Hovir memtest") |
+| `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B |
 

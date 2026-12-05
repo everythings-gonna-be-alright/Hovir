@@ -11,7 +11,24 @@ import MediaPlayer
 final class BackgroundPlayback {
     static let shared = BackgroundPlayback()
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
+
+    private init() {
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.mediaServicesWereReset() } }
+    }
+
+    /// iOS's audio service restarted: the silence engine is orphaned and the session is back to its defaults. Made
+    /// again at once while the player is open (or the app would be suspended mid-article with the screen locked).
+    private func mediaServicesWereReset() {
+        engine.stop()
+        engine = AVAudioEngine()
+        silence = nil
+        guard active, let controls else { return }
+        active = false
+        begin(controls)
+    }
     private var silence: AVAudioSourceNode?
     private(set) var active = false
 
@@ -23,7 +40,10 @@ final class BackgroundPlayback {
         var previous: () -> Void
     }
 
+    private var controls: Controls?
+
     func begin(_ controls: Controls) {
+        self.controls = controls
         DictationService.playbackHold = true
         Speaker.shared.useAppAudioSession(true)
         if !active {

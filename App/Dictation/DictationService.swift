@@ -99,6 +99,9 @@ final class DictationService: ObservableObject {
                 self?.endSession("audio interruption (call, Siri, another app's recording)")
             }
         }
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.mediaServicesWereReset() }
         publish()
     }
 
@@ -187,6 +190,24 @@ final class DictationService: ObservableObject {
         audioQueue.async {
             guard (try? self.activateSession()) != nil else { return }
             audio.prepare()
+        }
+    }
+
+    /// iOS's audio service restarted (rare: after a crash elsewhere, a Bluetooth fault). Every audio object the app
+    /// had is gone, the session's settings too: a recording would go on "listening" to nothing. The session ends (the
+    /// words heard so far stay), the dead mic queue is let go, and the session is set up afresh: now if the app is in
+    /// front, else on the next press. Main thread.
+    func mediaServicesWereReset() {
+        NSLog("Hovir audio: media services were reset (dictation %@)", state.rawValue)
+        if state != .off { endSession("audio services were reset") }
+        let audio = self.audio
+        audioQueue.async {
+            audio.shutdown()
+            self.sessionWarm = false
+            DispatchQueue.main.async {
+                self.micSessionActive = false
+                if UIApplication.shared.applicationState == .active { self.prewarm() }
+            }
         }
     }
 

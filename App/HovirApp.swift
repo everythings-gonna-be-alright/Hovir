@@ -156,6 +156,8 @@ struct HovirApp: App {
                 }
                 // HOVIR_MEMORY_WARNING / HOVIR_MEMORY_TEST: MemoryRelief checked (App/Debug/MemoryTest.swift)
                 .task { await MemoryTest.run() }
+                // HOVIR_AUDIO_RESET: iOS's audio service restart handled (App/Debug/AudioResetTest.swift)
+                .task { await AudioResetTest.run() }
                 .task {
                     guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
                     try? await Task.sleep(for: .seconds(2))

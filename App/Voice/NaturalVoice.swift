@@ -85,10 +85,11 @@ final class NaturalVoice: NSObject, ObservableObject {
     private var loading = false
     /// bumps on every speak/stop: a stale result is dropped (read from the synthesis queue too, without the main thread)
     private let requests = RequestCounter()
-    private let audioEngine = AVAudioEngine()
-    private let playerNode = AVAudioPlayerNode()
+    // made again when iOS's audio service restarts (mediaServicesWereReset)
+    private var audioEngine = AVAudioEngine()
+    private var playerNode = AVAudioPlayerNode()
     /// faster playback without the chipmunk voice (time-stretched, pitch kept)
-    private let timePitch = AVAudioUnitTimePitch()
+    private var timePitch = AVAudioUnitTimePitch()
 
     /// 1 = normal, up to 2; applies to what is playing now too.
     func setSpeed(_ speed: Float) { timePitch.rate = speed }
@@ -97,6 +98,24 @@ final class NaturalVoice: NSObject, ObservableObject {
     override private init() {
         super.init()
         status = Self.isInstalled ? .installed : .notInstalled
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.mediaServicesWereReset() } }
+    }
+
+    /// iOS's audio service restarted: the engine and its nodes are orphaned. New ones (at the same speed), connected
+    /// on the next line. An article being read pauses (Play goes on from that line) rather than skipping ahead.
+    func mediaServicesWereReset() {
+        NowPlaying.shared.model?.session?.pause()
+        if Speaker.shared.phase != .idle { Speaker.shared.stop() }
+        stop()
+        audioEngine.stop()
+        let rate = timePitch.rate
+        audioEngine = AVAudioEngine()
+        playerNode = AVAudioPlayerNode()
+        timePitch = AVAudioUnitTimePitch()
+        timePitch.rate = rate
+        engineFormat = nil
     }
 
     private static var isInstalled: Bool {
