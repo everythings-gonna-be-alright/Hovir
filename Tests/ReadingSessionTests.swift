@@ -184,6 +184,21 @@ struct ReadingSessionTests {
         #expect(abs(session.position(at: .now) - 45.0 / 60.0) < 0.001)
     }
 
+    /// The clock waits for the sound: while the voice still prepares a line ("Preparing speech…") the position
+    /// stands still; it moves once audio actually plays.
+    @Test func positionWaitsForTheSound() async {
+        let voice = FakeVoice(autoFinish: false)
+        voice.holdsSound = true
+        let session = ReadingSession(article: long, target: nil, voice: voice, translator: FakeTranslator())
+        session.play()
+        await voice.waitForLine(1)
+        let later = Date.now.addingTimeInterval(2)
+        #expect(session.position(at: later) == 0, "preparing: no time has passed for the listener")
+        voice.soundStarts()
+        #expect(session.position(at: Date.now.addingTimeInterval(2)) > 0)
+        session.pause()
+    }
+
     /// The sentence the slider points at, and where it is in the text shown (original or translation).
     @Test func theSliderPointsAtASentence() {
         let session = ReadingSession(article: long, target: nil, voice: FakeVoice(autoFinish: true), translator: FakeTranslator())
@@ -237,6 +252,15 @@ final class FakeVoice: ReadingVoice {
 
     /// from this line on (0-based count of lines asked for), saying fails
     var failFrom = Int.max
+
+    /// holdsSound: say() hasn't made a sound yet (a natural voice still generating) until soundStarts()
+    var holdsSound = false
+    private var pendingSound: (() -> Void)?
+    func say(_ text: String, lang: String, began: @escaping @MainActor () -> Void) async -> Bool {
+        if holdsSound { pendingSound = began } else { began() }
+        return await say(text, lang: lang)
+    }
+    func soundStarts() { pendingSound?(); pendingSound = nil }
 
     func say(_ text: String, lang: String) async -> Bool {
         spoken.append(Line(text: text, lang: lang))

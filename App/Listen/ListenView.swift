@@ -7,13 +7,16 @@ import Translation
 /// The app's voice (the natural voice when installed, else Apple's), one line at a time.
 @MainActor
 final class SpeakerVoice: ReadingVoice {
-    func say(_ text: String, lang: String) async -> Bool {
+    func say(_ text: String, lang: String) async -> Bool { await say(text, lang: lang) {} }
+
+    func say(_ text: String, lang: String, began: @escaping @MainActor () -> Void) async -> Bool {
         let speaker = Speaker.shared
         speaker.speak(text, lang: lang)
-        // until it has been read out or stopped (the phase goes back to idle); spoken only if audio actually played
+        // until it has been read out or stopped (the phase goes back to idle); spoken only if audio actually played.
+        // .preparing first while the natural voice makes the audio: the sound starts at .speaking
         var spoken = false
         for await phase in speaker.$phase.values {
-            if phase == .speaking { spoken = true }
+            if phase == .speaking && !spoken { spoken = true; began() }
             if phase == .idle { break }
         }
         return spoken
@@ -718,10 +721,13 @@ struct ListenView: View {
                 // (no blur: the system's edge effect only blurred a short way up such tall controls)
                 // (on the text alone, before the controls go on: masked after, the controls would fade too)
                 // the waveform starts right at the controls' top: the fade ends there, not into them
-                .fadingEdges(fade: 44, reach: 0)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+                .fadingEdges(fade: 44, reach: 0, under: 0.12)
+                // Liquid Glass: the controls float on the page as a bar, the faint trace of the text under them
+                // softened by the system's edge, so the glass has something to bend
+                .bottomBar {
                     if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
                 }
+                .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
                 .onChange(of: session.index) { _, i in
                     spoken = session.sentence

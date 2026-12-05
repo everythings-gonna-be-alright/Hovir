@@ -81,13 +81,15 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
-/// A scroll view's text fading out through a gradient at its edges, no blur. At the bottom the fade straddles
-/// its lower edge, `reach` points into the controls' inset, so the words stay clear until close to the buttons;
-/// at the top, only once scrolled (at rest the first line sits right there). Keep the content's bottom padding
-/// at `fade - reach` or more, so at the end the last words are clear of it.
+/// A scroll view's text fading through a gradient at its edges, no blur. At the bottom the fade straddles its
+/// lower edge, `reach` points into the controls' inset, down to a faint trace (`under`) that runs on under the
+/// controls: the Liquid Glass buttons still have something behind them to bend, but no sharp words. At the top
+/// it fades fully, only once scrolled (at rest the first line sits right there). Keep the content's bottom
+/// padding at `fade - reach` or more, so at the end the last words are clear of it.
 struct FadingEdges: ViewModifier {
     var fade: CGFloat = 48
     var reach: CGFloat = 28
+    var under: Double = 0.25
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -98,15 +100,20 @@ struct FadingEdges: ViewModifier {
                     LinearGradient(colors: [scrolled ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
                         .frame(height: 40)   // long enough that a half-cut line above is only a trace
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                    LinearGradient(colors: [.black, .black.opacity(under)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: fade)
                 }
                 .padding(.bottom, -reach)
+                // the trace under the controls, down past the screen's bottom
+                .overlay(alignment: .bottom) {
+                    Color.black.opacity(under).frame(height: 1000).offset(y: 1000 + reach)
+                }
             }
     }
 }
 
 extension View {
-    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28) -> some View {
-        modifier(FadingEdges(fade: fade, reach: reach))
+    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28, under: Double = 0.25) -> some View {
+        modifier(FadingEdges(fade: fade, reach: reach, under: under))
     }
 }

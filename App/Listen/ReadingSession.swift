@@ -6,6 +6,9 @@ import NaturalLanguage
 protocol ReadingVoice: AnyObject {
     /// false: it couldn't be spoken (no audio, a voice that failed)
     func say(_ text: String, lang: String) async -> Bool
+    /// The same, telling when its sound actually starts (a natural voice may first generate the line for a while:
+    /// the clock waits for the sound, not the request)
+    func say(_ text: String, lang: String, began: @escaping @MainActor () -> Void) async -> Bool
     func stop()
     /// 1 = normal; applies at once, to the line being said too
     var speed: Float { get set }
@@ -18,6 +21,11 @@ protocol ReadingVoice: AnyObject {
 }
 
 extension ReadingVoice {
+    /// a voice that doesn't tell: its sound counts as started at once
+    func say(_ text: String, lang: String, began: @escaping @MainActor () -> Void) async -> Bool {
+        began()
+        return await say(text, lang: lang)
+    }
     func prepare(_ text: String, lang: String) {}
     func reading(line: Int, of lines: [String]) {}
     var lineProgress: Double? { nil }
@@ -266,9 +274,13 @@ final class ReadingSession: ObservableObject {
                     : Int((Double(sentence) / Double(originals) * Double(own.count)).rounded())
                 text = own[min(k, own.count - 1)...].map(\.text).joined(separator: " ")
             }
-            lineStarted = .now
+            // the clock runs from the line's first sound (not while its audio is still being made)
+            lineStarted = nil
             voice.reading(line: i, of: lines)
-            let spoken = await voice.say(text, lang: translated == nil ? article.lang : spokenLanguage)
+            let spoken = await voice.say(text, lang: translated == nil ? article.lang : spokenLanguage) { [weak self] in
+                guard let self, self.state == .playing, self.index == i else { return }
+                self.lineStarted = .now
+            }
             if Task.isCancelled { return }
             lineStarted = nil
             // never race on in silence: stop on the line that couldn't be said
