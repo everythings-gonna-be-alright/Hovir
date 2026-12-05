@@ -60,6 +60,13 @@ extension View {
         if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.soft, for: edge) } else { self }
     }
 
+    /// iOS 26: no scroll edge effect at that edge: the content runs on under the controls as it is (their glass
+    /// shows it through), for views that fade it themselves (`fadingEdges`).
+    @ViewBuilder
+    func noScrollEdge(_ edge: Edge.Set) -> some View {
+        if #available(iOS 26, *) { self.scrollEdgeEffectHidden(true, for: edge) } else { self }
+    }
+
     /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
     @ViewBuilder
     func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {
