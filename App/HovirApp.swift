@@ -29,7 +29,7 @@ struct HovirApp: App {
         Speaker.shared.engine = { NaturalVoice.shared.speak($0, lang: $1) }
         Speaker.shared.engineStop = { NaturalVoice.shared.stop() }
         Speaker.shared.engineSpeed = { NaturalVoice.shared.setSpeed($0) }
-        DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard, audio in
+        DictationService.shared.onFinished = { text, lang, duration, utterance, fromKeyboard, audio, pauses in
             // a recording with no words heard: kept as it is, its text "Voice Memo" ("Keyboard Recording" from the keyboard)
             if text.isEmpty {
                 guard let audio else { return }
@@ -80,8 +80,13 @@ struct HovirApp: App {
                     if conversation, let audio { VoiceMemos.delete(audio) }
                     if conversation && saved.isEmpty { return }  // every phrase was removed
                     var said = fixed.isEmpty ? text : fixed
-                    // a long voice note kept with its recording: in paragraphs of a readable length
-                    if !conversation, !fromKeyboard, audio != nil { said = Paragraphs.format(said, pauses: []) }
+                    // a voice note: in paragraphs, where the speaker paused (the keyboard's text goes into other
+                    // apps' fields, kept as it was typed there)
+                    if !conversation, !fromKeyboard { said = Paragraphs.format(said, pauses: pauses) }
+                    #if DEBUG
+                    NSLog("Hovir paragraphs: pauses %@ -> %ld", pauses.map { "\($0.words):\($0.seconds)" }.joined(separator: " "),
+                          said.components(separatedBy: "\n\n").count)
+                    #endif
                     HistoryStore.shared.add(said, lang: phrases.first?.lang ?? lang,
                                             duration: duration, translation: translation,
                                             session: conversation ? session : nil, phrases: conversation ? saved : nil,

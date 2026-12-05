@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Hovir
 
-/// A voice memo's text in paragraphs: breaks only between sentences, where the topic turns or the speaker
-/// paused; the words themselves never change.
+/// A voice memo's text in paragraphs: breaks only between sentences, where the speaker paused; the words
+/// themselves never change.
 struct ParagraphsTests {
     private let story = [
         "I went to the market this morning.", "The vegetables were fresh and cheap.",
@@ -16,55 +16,73 @@ struct ParagraphsTests {
     private var text: String { story.joined(separator: " ") }
 
     private func words(_ s: String) -> [Substring] { s.split(whereSeparator: \.isWhitespace) }
-
-    @Test func shortTextStaysOneParagraph() {
-        let short = "Buy milk. Call mom at six."
-        #expect(Paragraphs.layout(short, shifts: nil, pauses: []) == short)
-        #expect(Paragraphs.layout("", shifts: nil, pauses: []) == "")
+    /// the pause after sentence `i` (0-based) of `text`
+    private func after(_ i: Int, _ seconds: Double, in text: String) -> Paragraphs.Pause {
+        .init(words: Paragraphs.sentences(text)[i].words, seconds: seconds)
     }
 
-    @Test func sentencesAndWhereTheyEnd() {
-        let s = Paragraphs.sentences("Привіт. Як справи? Добре!")
-        #expect(s.map(\.text) == ["Привіт.", "Як справи?", "Добре!"])
-        #expect(s.map(\.end) == [7, 18, 25])
+    @Test func oneSentenceStaysAsItIs() {
+        #expect(Paragraphs.format("Buy milk and call mom at six.", pauses: []) == "Buy milk and call mom at six.")
+        #expect(Paragraphs.format("", pauses: []) == "")
     }
 
-    /// The topic turns after the 4th and the 8th sentence: the breaks go there.
-    @Test func breaksWhereTheTopicTurns() {
-        var shifts = Array(repeating: 0.2, count: story.count - 1)
-        shifts[3] = 1; shifts[7] = 1
-        let out = Paragraphs.layout(text, shifts: shifts, pauses: [])
-        #expect(out == [story[0..<4], story[4..<8], story[8...]].map { $0.joined(separator: " ") }
-            .joined(separator: "\n\n"))
+    @Test func sentencesAndTheirWords() {
+        let s = Paragraphs.sentences("Привіт. Як твої справи? Добре!")
+        #expect(s.map(\.text) == ["Привіт.", "Як твої справи?", "Добре!"])
+        #expect(s.map(\.words) == [1, 4, 5])
     }
 
-    /// No topic signal, but a long pause after the 6th sentence.
+    /// Pauses after the 4th and 8th sentences, breaths elsewhere: three paragraphs, there.
     @Test func breaksWhereTheSpeakerPaused() {
-        let end = Paragraphs.sentences(text)[5].end
-        let out = Paragraphs.layout(text, shifts: nil, pauses: [.init(offset: end, seconds: 2.5)])
-        let paragraphs = out.components(separatedBy: "\n\n")
-        #expect(paragraphs.count >= 2)
+        let pauses = (0..<story.count - 1).map { after($0, $0 == 3 || $0 == 7 ? 1.8 : 0.4, in: text) }
+        #expect(Paragraphs.format(text, pauses: pauses)
+            == [story[0..<4], story[4..<8], story[8...]].map { $0.joined(separator: " ") }.joined(separator: "\n\n"))
+    }
+
+    /// A short dictation with one clear pause (what a quick test sounds like) gets its two paragraphs too.
+    @Test func aShortDictationWithAPause() {
+        let short = "Це перше речення для перевірки. Ось і друге. Тепер новий абзац після паузи. І ще одне речення."
+        let out = Paragraphs.format(short, pauses: [after(1, 1.5, in: short)])
+        #expect(out == "Це перше речення для перевірки. Ось і друге.\n\nТепер новий абзац після паузи. І ще одне речення.")
+    }
+
+    /// The case from the phone: five sentences, two clear pauses (half the gaps). Both break.
+    @Test func halfTheGapsPausedInAShortText() {
+        let t = "So who did you? Then I went to the market near the house. We had a meeting with the team. The designer needs two days. Overshrie young arrested."
+        let out = Paragraphs.format(t, pauses: [after(1, 2.0, in: t), after(3, 1.9, in: t)])
+        #expect(out.components(separatedBy: "\n\n").count == 3, "\(out)")
+    }
+
+    /// Someone who dictates slowly, a second at every full stop: only the clearly longer pause breaks.
+    @Test func aSlowSpeakersUsualPausesDontBreak() {
+        let pauses = (0..<story.count - 1).map { after($0, $0 == 5 ? 2.6 : 1.1, in: text) }
+        let paragraphs = Paragraphs.format(text, pauses: pauses).components(separatedBy: "\n\n")
+        #expect(paragraphs.count == 2)
         #expect(paragraphs[0].hasSuffix(story[5]))
     }
 
-    /// Whatever the signals, the words are the same and in the same order, and no paragraph is a lone
-    /// short sentence.
+    /// Short breaths only, short text: one paragraph.
+    @Test func noPauseNoBreakInShortText() {
+        let pauses = (0..<story.count - 1).map { after($0, 0.3, in: text) }
+        #expect(!Paragraphs.format(text, pauses: pauses).contains("\n"))
+    }
+
+    /// Whatever the pauses, the words are the same and in the same order, and no paragraph is a lone "Okay."
     @Test func wordsNeverChange() {
-        for seed in 0..<20 {
-            var g = SystemRandomNumberGenerator()
-            let shifts = (0..<(story.count - 1)).map { _ in Double.random(in: 0...1, using: &g) }
-            let out = Paragraphs.layout(text, shifts: seed.isMultiple(of: 2) ? shifts : nil, pauses: [])
-            #expect(words(out) == words(text))
-            for p in out.components(separatedBy: "\n\n") {
-                #expect(Paragraphs.sentences(p).count >= 2 || p.count >= 160, "\(p)")
-            }
+        let withShort = text + " Okay. " + text
+        for _ in 0..<20 {
+            let n = Paragraphs.sentences(withShort).count
+            let pauses = (0..<n - 1).map { after($0, Double.random(in: 0...3), in: withShort) }
+            let out = Paragraphs.format(withShort, pauses: pauses)
+            #expect(words(out) == words(withShort))
+            #expect(!out.components(separatedBy: "\n\n").contains("Okay."))
         }
     }
 
-    /// A long monologue with no signal at all is still cut into readable pieces.
-    @Test func longTextWithNoSignalIsStillCut() {
+    /// A long monologue with no pause at all is still cut into readable pieces.
+    @Test func longTextWithNoPauseIsStillCut() {
         let long = (story + story + story).joined(separator: " ")
-        let paragraphs = Paragraphs.layout(long, shifts: nil, pauses: []).components(separatedBy: "\n\n")
+        let paragraphs = Paragraphs.format(long, pauses: []).components(separatedBy: "\n\n")
         #expect(paragraphs.count >= 3)
         #expect(paragraphs.allSatisfy { $0.count <= 900 })
     }
@@ -72,16 +90,7 @@ struct ParagraphsTests {
     /// Text that already has paragraphs (typed by hand) is left alone.
     @Test func existingParagraphsAreKept() {
         let typed = story[0..<6].joined(separator: " ") + "\n\n" + story[6...].joined(separator: " ")
-        #expect(Paragraphs.layout(typed, shifts: nil, pauses: []) == typed)
-    }
-
-    /// Topic shift from sentence vectors: the windows either side of a gap compared, scored 0…1.
-    @Test func shiftsFromVectors() {
-        let a: [Float] = [1, 0, 0], b: [Float] = [0, 1, 0]
-        let shifts = Paragraphs.shifts([a, a, a, b, b, b])
-        #expect(shifts.count == 5)
-        #expect(shifts.firstIndex(of: shifts.max()!) == 2)
-        #expect(shifts.allSatisfy { (0...1).contains($0) })
+        #expect(Paragraphs.format(typed, pauses: []) == typed)
     }
 
     /// The pause around a moment of the recording: the quiet 100 ms frames on both sides of it.
@@ -94,5 +103,16 @@ struct ParagraphsTests {
         #expect(abs(Paragraphs.pause(frames: frames, at: 27) - 1.5) < 0.01)
         #expect(Paragraphs.pause(frames: Array(repeating: loud, count: 30), at: 15) == 0)
     }
-}
 
+    /// The listener: audio in any chunk size, commits counted in words, each with the pause around it.
+    @Test func listenerCountsWordsAndPauses() {
+        var l = Paragraphs.Listener()
+        let speech = [Float](repeating: 0.2, count: 16_000), silence = [Float](repeating: 0.0005, count: 24_000)
+        l.heard(speech); l.committed("one two three")
+        for i in stride(from: 0, to: silence.count, by: 1000) { l.heard(Array(silence[i..<i + 1000])) }
+        l.heard(speech); l.committed("four five")
+        #expect(l.frames.count == 35)
+        #expect(l.pauses.map(\.words) == [3, 5])
+        #expect(abs(l.pauses[0].seconds - 1.5) < 0.01, "\(l.pauses)")
+    }
+}

@@ -123,8 +123,10 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is
   loaded at a time: a translation pair needs one model with both languages (`Bridge.allTranslatePairs`). The keyboard
   types each language on Apple's layout for it (QWERTY, AZERTY, QWERTZ; accents on a held letter).
-- A voice memo's text is saved in paragraphs (`App/History/Paragraphs.swift`): breaks only between sentences, where
-  the speaker paused (file transcription measures the loudness at each commit: `FileTranscript.pauses`), plus a length
-  limit (also for a long app dictation kept with its recording). The words are never changed. Tried and passed over:
-  Foundation Models (no Ukrainian; it rewrites) and `NLContextualEmbedding` as a topic signal (no better than chance).
+- Voice notes from the app (held-mic memos, dictations, the memo recorder) are saved in paragraphs
+  (`App/History/Paragraphs.swift`): breaks only between sentences, where the speaker paused (`Paragraphs.Listener`:
+  loudness in 100 ms frames and the word count at each commit, live in `DictationService` and in file transcription),
+  plus a length limit. Pauses of ~1.2 s break; for a slow speaker (6+ gaps), relative to their usual pause. The words
+  are never changed. Tried and passed over: Foundation Models (no Ukrainian; it rewrites) and `NLContextualEmbedding`
+  as a topic signal (no better than chance). Debug log: "Hovir paragraphs".
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

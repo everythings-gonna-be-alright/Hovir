@@ -38,7 +38,8 @@ final class DictationService: ObservableObject {
     /// Called on main when an utterance with text finishes: (text, language, seconds, utterance number,
     /// from the keyboard). Keyboard utterances are typed as said: no translation, no speech.
     /// text, language, duration, utterance, from the keyboard, its recording's file name (Keep Recordings)
-    var onFinished: ((String, String, TimeInterval, Int, Bool, String?) -> Void)?
+    /// text, language, duration, utterance, from the keyboard, the kept recording's file, the pauses (for paragraphs)
+    var onFinished: ((String, String, TimeInterval, Int, Bool, String?, [Paragraphs.Pause]) -> Void)?
     /// the current utterance was started by the keyboard (Darwin note / URL / intent), not the app's mic button
     private(set) var fromKeyboard = false
     private var nextFromApp = false
@@ -410,6 +411,7 @@ final class DictationService: ObservableObject {
             let scope = Bridge.recordings
             self.keepingAudio = memo || (keyboardUtterance ? scope == .everywhere : scope != .off)
             self.keptAudio = []
+            self.pauseListener = Paragraphs.Listener()
             // the main screen's dictation stops by itself after the quiet chosen (the keyboard's never: it's held
             // or tapped there)
             self.silence = SilenceStop(limit: keyboardUtterance ? 0 : silenceLimit)
@@ -471,6 +473,7 @@ final class DictationService: ObservableObject {
             watch = w
             watchToken &+= 1
         }
+        noteCommits(events)
         DispatchQueue.main.async {
             self.language = lang
             self.apply(events)
@@ -493,6 +496,13 @@ final class DictationService: ObservableObject {
     }
     /// queue: this utterance's audio, kept (Keep Recordings) to be saved with its text
     private var keepingAudio = false
+    /// queue: the utterance's loudness and commits, for the pauses between its sentences (paragraphs)
+    private var pauseListener = Paragraphs.Listener()
+
+    /// queue: each committed stretch of words, as the pause listener counts them
+    private func noteCommits(_ events: [Recognizer.Event]) {
+        for case .commit(let words) in events where !words.isEmpty { pauseListener.committed(words.joined(separator: " ")) }
+    }
     private var keptAudio: [Float] = []
     private var phraseAudio: [Float] = []
     private var lidNext = 0
@@ -591,6 +601,7 @@ final class DictationService: ObservableObject {
         for i in stride(from: 0, to: phraseAudio.count, by: 1600) {
             events += next.push(Array(phraseAudio[i..<min(i + 1600, phraseAudio.count)]))
         }
+        noteCommits(events)
         DispatchQueue.main.async {
             self.language = lang
             self.apply(events)
@@ -605,6 +616,8 @@ final class DictationService: ObservableObject {
         queue.async {
             self.recording = false
             let events = self.recognizer?.finish() ?? []
+            self.noteCommits(events)
+            let pauses = self.pauseListener.pauses
             // the kept audio is compressed after the screen has moved on (not before: it held up the stop)
             let kept = self.keepingAudio && !self.keptAudio.isEmpty ? self.keptAudio : nil
             self.keepingAudio = false
@@ -628,10 +641,10 @@ final class DictationService: ObservableObject {
                     if let kept {
                         DispatchQueue.global(qos: .utility).async {
                             let audio = try? VoiceMemos.write(kept)
-                            DispatchQueue.main.async { self.onFinished?(text, lang, duration, utterance, keyboard, audio) }
+                            DispatchQueue.main.async { self.onFinished?(text, lang, duration, utterance, keyboard, audio, pauses) }
                         }
                     } else {
-                        self.onFinished?(text, lang, duration, utterance, keyboard, nil)
+                        self.onFinished?(text, lang, duration, utterance, keyboard, nil, pauses)
                     }
                 }   // no words and no recording: nothing to keep
                 if !self.keepSession && self.state == .idle { self.endSession("one-off dictation finished", keepWarm: true) }
@@ -759,12 +772,12 @@ final class DictationService: ObservableObject {
         guard let r = recognizer else { throw Recognizer.Failure(message: "speech model unavailable") }
         var text = ""
         // the file's loudness in 100 ms frames, and where in it each stretch of text was committed: the pauses
-        var frames: [Float] = [], commits: [(offset: Int, frame: Int)] = []
+        var listener = Paragraphs.Listener()
         func take(_ events: [Recognizer.Event]) {
             for e in events {
                 if case .commit(let words) = e, !words.isEmpty {
                     text = Self.join(text, words.joined(separator: " "))
-                    commits.append((text.count, frames.count))
+                    listener.committed(words.joined(separator: " "))
                 }
             }
         }
@@ -779,7 +792,7 @@ final class DictationService: ObservableObject {
             if Self.commits(events) { watch?.committed(endingAt: r.committedUntil) }
         }
         func push(_ pcm: [Float]) {
-            frames.append(SilenceStop.rms(pcm))
+            listener.heard(pcm)
             watch?.heard(pcm)
             pushed(r.push(pcm))
             guard var w = watch, let check = w.due() else { return }
@@ -806,9 +819,7 @@ final class DictationService: ObservableObject {
         let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }.count
         let lang = letters.isEmpty ? "" : !langs.contains(",") && !langs.isEmpty ? langs
             : cyrillic * 2 >= letters.count ? "uk" : "en"
-        let quiet = Paragraphs.quietLevel(frames)
-        let pauses = commits.map { Paragraphs.Pause(offset: $0.offset, seconds: Paragraphs.pause(frames: frames, at: $0.frame, quiet: quiet)) }
-        return FileTranscript(text: text, lang: lang, duration: media.duration, pauses: pauses)
+        return FileTranscript(text: text, lang: lang, duration: media.duration, pauses: listener.pauses)
     }
 
     private static func commits(_ events: [Recognizer.Event]) -> Bool {
@@ -846,7 +857,9 @@ final class DictationService: ObservableObject {
         }
         guard let r = recognizer else { return }
         if watch != nil { watch?.heard(pcm) }
+        pauseListener.heard(pcm)
         let events = closed + r.push(pcm)
+        noteCommits(events)
         if lidPair != nil { checkLanguage() }
         if watch != nil { watchLanguage(events) }
         guard !events.isEmpty else { return }
