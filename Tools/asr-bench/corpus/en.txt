@@ -1,0 +1,21 @@
+# Long dictation sentences, English. Same format as uk.txt: tags<TAB>text.
+long,clauses	When we finally got to the old house on the edge of town, where our grandmother used to live, it was already getting dark, and there was no light in any of the windows.
+long,clauses	Although the forecast promised sunny weather for the whole weekend, it started pouring on Saturday morning, so we decided to move the trip to the lake to next week.
+long,clauses	I spent a long time thinking about whether to change jobs, because the new place offers a better salary, but I would have to cross the whole city every day.
+long,clauses	After the doctor looked through the test results, he said that nothing was seriously wrong, but he told me to work less at night and spend more time outside.
+long,clauses	If you had told me a day earlier, I would have cooked something nice for dinner and invited the neighbours we haven't seen in ages.
+numbers	The meeting has been moved to March 15th at half past nine in the conference room on the third floor.
+numbers,units	A train ticket to Boston costs 85 dollars, and the trip takes about 4 hours and 20 minutes.
+numbers	In 2024 our school had 1250 students, and this year there are already a hundred more.
+names	Last summer Emily and Andrew drove from Seattle to Portland and then spent a week hiking in the Cascades with friends from Denver.
+names	Our new director, Michael Thompson, used to work in Chicago and Atlanta, and now he has moved to New York with his family.
+loan	I'll send you the link on Telegram, and we'll open the slides in Google Docs during the Zoom call.
+loan	The new iPhone has bad Wi-Fi in the bedroom, so we bought a router and put it closer to the hallway.
+question	Do you know what time the pharmacy on the corner closes today, because I urgently need some medicine for my daughter?
+question	Do you think we should take out a loan for the car now, or is it better to wait until spring when prices might go down?
+list	At the market we bought tomatoes, cucumbers, new potatoes, dill, two kilos of strawberries and some fresh cheese.
+imperative,clauses	Please remind me tomorrow morning to call the bank, because I need to find out why they blocked my card.
+sentences	I'm already home. What should I buy for dinner?
+sentences	We waited for you for an hour. And you didn't even call.
+sentences	I bought the tickets. But we still need to book the hotel.
+sentences	The kids are asleep. Please speak a little quieter.

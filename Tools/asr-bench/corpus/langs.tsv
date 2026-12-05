@@ -1,0 +1,5 @@
+lang	model	voices	modes
+# model: a file in Resources/ or ../tinyasr/models/ (.tzf or .tzf.gz). voices: voice:rate,… (macOS say voice and words per
+# minute, or holos-female / holos-male and the app voice's speed). modes: the langs given to tinyasr, |-separated
+uk	en-ru-uk.tzf	holos-female:1.0,holos-male:1.0,Lesya:175	uk|uk,en
+en	en-ru-uk.tzf	Samantha:180,Daniel:180	en|uk,en
