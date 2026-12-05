@@ -683,6 +683,7 @@ struct ListenView: View {
                         }
                     }
                     .padding(20)
+                    .padding(.bottom, 28)   // clear of the fade at the end (fadingEdges)
                 }
                 .scrollPosition($scroll)
                 .onScrollGeometryChange(for: CGSize.self) { CGSize(width: $0.visibleRect.height, height: $0.contentOffset.y) } action: { _, g in
@@ -713,15 +714,14 @@ struct ListenView: View {
                     let s = at.line == session.index ? at.sentence : spoken
                     if s != spoken { spoken = s; followSentence(session) }
                 }
-                // Liquid Glass: the text runs on under the floating controls, softly faded at the edge;
-                // the controls are glass, the content never is
-                .bottomBar {
-                    Group {
-                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
-                    }
-                    .scrollBackdrop()
+                // the text runs on under the floating controls, fading out through a gradient as it reaches them
+                // (no blur: the system's edge effect only blurred a short way up such tall controls)
+                // (on the text alone, before the controls go on: masked after, the controls would fade too)
+                // the waveform starts right at the controls' top: the fade ends there, not into them
+                .fadingEdges(fade: 44, reach: 0)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
                 }
-                .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
                 .onChange(of: session.index) { _, i in
                     spoken = session.sentence

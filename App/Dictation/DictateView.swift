@@ -45,7 +45,6 @@ struct DictateView: View {
     @State private var pagePosition = ScrollPosition(edge: .top)
     @State private var followEnd = true
     @State private var atEnd = true
-    @State private var scrolledDown = false
     @State private var touched = false
 
     #if DEBUG
@@ -118,9 +117,6 @@ struct DictateView: View {
     // MARK: transcript
 
     /// Dictation without translation: the text is the page.
-    /// how far above the buttons a long text fades out
-    private static let bottomFade: CGFloat = 64
-
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
@@ -129,8 +125,8 @@ struct DictateView: View {
             }
             .padding(.horizontal, Space.xl)
             .padding(.top, Space.s)
-            // more than the fade below: at the end, the newest words sit fully clear of it
-            .padding(.bottom, Self.bottomFade + Space.l)
+            // past the fade's start (fadingEdges): at the end, the newest words sit fully clear of it
+            .padding(.bottom, Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         // short text sits at the top; once it overflows, the newest words are kept in view as they come
@@ -141,7 +137,6 @@ struct DictateView: View {
             // the container is the page between the toolbar and the buttons (the insets are outside it)
             g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 40
         } action: { _, end in atEnd = end }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 4 } action: { _, down in scrolledDown = down }
         // only a finger decides (the page's own glides to the end end in .idle too, maybe short of a grown end)
         .onScrollPhaseChange { old, new in
             if new == .interacting { touched = true }
@@ -150,15 +145,7 @@ struct DictateView: View {
         .onChange(of: feed.text) { if followEnd { withAnimation(.smooth(duration: 0.25)) { pagePosition.scrollTo(edge: .bottom) } } }
         .onChange(of: listening) { if listening { followEnd = true } }
         // a long text fades out as it reaches the buttons (and the toolbar), no blur: the page's own edges
-        .mask {
-            VStack(spacing: 0) {
-                // the top fades only once words have gone up (at rest the first line sits right there)
-                LinearGradient(colors: [scrolledDown ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Space.xl)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.bottomFade)
-            }
-        }
+        .fadingEdges()
         // no rubber-band drag while everything fits (the empty page, a short transcript)
         .scrollBounceBehavior(.basedOnSize)
     }

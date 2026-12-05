@@ -56,26 +56,6 @@ extension View {
         if #available(iOS 26, *) { self.scrollEdgeEffectStyle(.soft, for: edge) } else { self }
     }
 
-    /// Behind tall floating controls (more than the system's soft edge reaches): what scrolls under them is
-    /// blurred and dimmed, coming in from clear `fade` points above their top, so the text never runs sharp
-    /// behind a waveform or a button.
-    func scrollBackdrop(fade: CGFloat = 48) -> some View {
-        background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color(uiColor: .systemBackground).opacity(0.35))
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
-                        Color.black
-                    }
-                }
-                .padding(.top, -fade)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-        }
-    }
-
     /// iOS 26.1+ tab-bar accessory (the mini-player slot); nothing on earlier systems.
     @ViewBuilder
     func bottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder _ content: () -> C) -> some View {
@@ -98,5 +78,35 @@ struct GlassGroup<Content: View>: View {
         } else {
             content
         }
+    }
+}
+
+/// A scroll view's text fading out through a gradient at its edges, no blur. At the bottom the fade straddles
+/// its lower edge, `reach` points into the controls' inset, so the words stay clear until close to the buttons;
+/// at the top, only once scrolled (at rest the first line sits right there). Keep the content's bottom padding
+/// at `fade - reach` or more, so at the end the last words are clear of it.
+struct FadingEdges: ViewModifier {
+    var fade: CGFloat = 48
+    var reach: CGFloat = 28
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 4 } action: { _, down in scrolled = down }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [scrolled ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 40)   // long enough that a half-cut line above is only a trace
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                }
+                .padding(.bottom, -reach)
+            }
+    }
+}
+
+extension View {
+    func fadingEdges(fade: CGFloat = 48, reach: CGFloat = 28) -> some View {
+        modifier(FadingEdges(fade: fade, reach: reach))
     }
 }
