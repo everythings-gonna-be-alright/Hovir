@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds tinyasr (../tinyasr) for iPhone + Apple-silicon simulator, packs TinyASR.xcframework, unpacks the en-ru-uk
-# model + Silero VAD into Resources/, and copies the keyboard's WebAssembly builds into Keyboard/Web/.
+# model + Silero VAD into Resources/, and builds the keyboard's WebAssembly into Keyboard/Web/.
+# Hovir's patches (scripts/tinyasr-patches/*.patch) are applied to a copy of the pinned checkout (which stays clean);
+# the libraries and the WebAssembly are built from that copy. Needs the wasm32-unknown-unknown Rust target.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 src="$here/../tinyasr"
@@ -26,6 +28,16 @@ echo "$wasm_sha256  web/tinyasr.wasm" | shasum -a 256 -c -
 echo "$wasm_relaxed_sha256  web/tinyasr-relaxed.wasm" | shasum -a 256 -c -
 echo "$lid_wasm_sha256  web/tinylid.wasm" | shasum -a 256 -c -
 echo "$lid_model_sha256  models/tinylid.bin.gz" | shasum -a 256 -c -
+# the pinned source checked; now a copy with Hovir's patches, built from there
+build="$src/target/hovir-patched"
+rm -rf "$build"; mkdir -p "$build"
+git archive HEAD | tar -x -C "$build"
+cp Cargo.lock "$build/"   # not in tinyasr's git; --locked holds the build to it
+for p in "$here"/scripts/tinyasr-patches/*.patch; do
+  patch -d "$build" -p1 --forward --quiet < "$p"
+  echo "patched: $(basename "$p")"
+done
+cd "$build"
 for t in aarch64-apple-ios aarch64-apple-ios-sim; do
   cargo build --release --locked --features c-api --target "$t"
 done
@@ -37,11 +49,17 @@ xcodebuild -create-xcframework \
   -output "$here/TinyASR.xcframework"
 
 mkdir -p "$here/Resources"
-gunzip -c models/en-ru-uk.tzf.gz > "$here/Resources/en-ru-uk.tzf"
-gunzip -c models/silero_vad.onnx.gz > "$here/Resources/silero_vad.onnx"
+gunzip -c "$src/models/en-ru-uk.tzf.gz" > "$here/Resources/en-ru-uk.tzf"
+gunzip -c "$src/models/silero_vad.onnx.gz" > "$here/Resources/silero_vad.onnx"
 # language ID for translation pairs whose two languages are in different models (the app runs it in WebKit)
-gunzip -c models/tinylid.bin.gz > "$here/Resources/tinylid.bin"
-cp web/tinylid.wasm "$here/Resources/tinylid.wasm"
-# the keyboard runs tinyasr as WebAssembly (single-threaded builds; "relaxed": relaxed SIMD where WebKit has it)
-cp web/tinyasr.wasm web/tinyasr-relaxed.wasm "$here/Keyboard/Web/"
+gunzip -c "$src/models/tinylid.bin.gz" > "$here/Resources/tinylid.bin"
+cp "$src/web/tinylid.wasm" "$here/Resources/tinylid.wasm"
+# the keyboard runs tinyasr as WebAssembly (single-threaded builds; "relaxed": relaxed SIMD where WebKit has it),
+# built from the patched copy as tinyasr's web/build.sh builds them (its committed .wasm files lack the patches)
+(cd web/wasm
+ RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown
+ RUSTFLAGS="-C target-feature=+simd128,+relaxed-simd" cargo build --release --target wasm32-unknown-unknown \
+   --target-dir target/relaxed
+ cp target/wasm32-unknown-unknown/release/tinyasr_web.wasm "$here/Keyboard/Web/tinyasr.wasm"
+ cp target/relaxed/wasm32-unknown-unknown/release/tinyasr_web.wasm "$here/Keyboard/Web/tinyasr-relaxed.wasm")
 echo "ok: TinyASR.xcframework + Resources/ + Keyboard/Web/*.wasm"

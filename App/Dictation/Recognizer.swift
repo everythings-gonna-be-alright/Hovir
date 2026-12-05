@@ -14,6 +14,11 @@ final class Recognizer {
         case endOfTurn(Double)
     }
 
+    /// The end-of-turn confidence at which tinyasr ends a sentence at a pause: 0.8 with Hovir's patch
+    /// (scripts/tinyasr-patches/eou-threshold.patch; upstream 0.5, which turned pauses at commas into "?" and ".").
+    /// The phrase feed closes a phrase at the same value. Keep the two equal.
+    static let sentenceEnd = 0.8
+
     private let models: OpaquePointer
     private var session: OpaquePointer?
     let languages: [String]
