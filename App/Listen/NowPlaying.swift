@@ -85,47 +85,75 @@ final class NowPlaying: ObservableObject {
 /// The mini player: what's reading, play/pause and skip; a tap opens the full player.
 struct MiniPlayer: View {
     @ObservedObject var nowPlaying: NowPlaying
-    @ObservedObject private var queue = ListeningQueue.shared
 
     var body: some View {
         if let model = nowPlaying.model {
+            if let session = model.session {
+                MiniPlayerRow(nowPlaying: nowPlaying, model: model, session: session)
+            } else {
+                // still opening the page: the tile and the title
+                HStack(spacing: 12) {
+                    ListenTile(initial: ListenFacts.initial(model), size: 32)
+                    Text(nowPlaying.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ProgressView().controlSize(.small).padding(.trailing, 10)
+                }
+                .padding(.leading, 10)
+            }
+        }
+    }
+}
+
+/// The mini player, ring and skip: the tile, the title with the site and the time left, pause inside a ring that
+/// fills as the reading goes on, and a button to the next paragraph. A tap elsewhere opens the player.
+private struct MiniPlayerRow: View {
+    @ObservedObject var nowPlaying: NowPlaying
+    @ObservedObject var model: ListenModel
+    @ObservedObject var session: ReadingSession
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            let progress = min(max(session.position(at: context.date), 0), 1)
+            let left = ListenFacts.duration(model, session) * (1 - progress)
             HStack(spacing: 12) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Color.brand.gradient, in: .rect(cornerRadius: 8, style: .continuous))
-                    .symbolEffect(.variableColor.iterative, isActive: model.session?.state == .playing)
-                Text(nowPlaying.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ListenTile(initial: ListenFacts.initial(model), size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(nowPlaying.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text([model.url.flatMap(HistoryView.site), String(format: "%@ left".localized, ListenFacts.clock(left))]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    guard let session = model.session else { return }
                     session.state == .playing ? session.pause() : session.play()
                 } label: {
-                    Image(systemName: model.session?.state == .playing ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 36, height: 36)
-                }
-                .disabled(model.session == nil)
-                .accessibilityLabel(model.session?.state == .playing ? "Pause" : "Play")
-                if !queue.upNext.isEmpty {
-                    Button { nowPlaying.playNext() } label: {
-                        Image(systemName: "forward.fill").font(.body).frame(width: 32, height: 36)
+                    ZStack {
+                        Circle().stroke(Color.primary.opacity(0.18), lineWidth: 2.5)
+                        Circle().trim(from: 0, to: progress)
+                            .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
                     }
-                    .accessibilityLabel("Play Next")
+                    .frame(width: 34, height: 34)
+                    .contentShape(Circle())
                 }
+                .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
+                .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+                Button { session.next() } label: {
+                    Image(systemName: "forward.fill").font(.body).frame(width: 32, height: 36)
+                }
+                .accessibilityLabel("Next paragraph")
             }
-            .buttonStyle(.plain)
-            .padding(.leading, 10)
-            .padding(.trailing, 8)
-            .contentShape(.rect)
-            .onTapGesture { nowPlaying.expanded = true }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Opens the player")
         }
+        .buttonStyle(.plain)
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .contentShape(.rect)
+        .onTapGesture { nowPlaying.expanded = true }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Opens the player")
     }
 }
 
@@ -148,5 +176,52 @@ extension View {
                 }
             }
         }
+    }
+}
+
+/// What the player and the mini player show about the reading: how long it takes (estimated from the words and the
+/// speed; a recording, its own length), and the tile standing for it (the site's initial; a waveform for a
+/// recording or plain text).
+enum ListenFacts {
+    /// a voice reads about this many words a second at 1× (the natural voices and Apple's alike, roughly)
+    static let wordsPerSecond = 2.5
+
+    @MainActor static func duration(_ model: ListenModel, _ session: ReadingSession) -> TimeInterval {
+        if model.recording != nil, model.recordingDuration > 0 { return model.recordingDuration }
+        let words = session.lines.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
+        return Double(words) / (wordsPerSecond * Double(max(session.speed, 0.5)))
+    }
+
+    /// m:ss
+    static func clock(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// the site's first letter; nil for a recording or text with no page (a waveform there)
+    @MainActor static func initial(_ model: ListenModel) -> String? {
+        guard model.recording == nil, let site = model.url.flatMap(HistoryView.site), let c = site.first else { return nil }
+        return String(c).uppercased()
+    }
+}
+
+/// The square standing for what's playing: the site's initial on Hovir's blue-to-violet, or a waveform.
+struct ListenTile: View {
+    let initial: String?
+    var size: CGFloat = 56
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+            .fill(LinearGradient(colors: [Color.brand, Color(red: 0.49, green: 0.23, blue: 0.93)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: size, height: size)
+            .overlay {
+                if let initial {
+                    Text(initial).font(.system(size: size * 0.45, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                } else {
+                    Image(systemName: "waveform").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }

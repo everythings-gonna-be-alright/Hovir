@@ -567,6 +567,17 @@ struct ListenView: View {
 
     private func reader(_ session: ReadingSession) -> some View {
         VStack(spacing: 0) {
+            // Now Playing: what's playing as a card (the site's initial, the title, where in it)
+            if model.recording == nil {
+                NowPlayingCard(initial: ListenFacts.initial(model), title: session.article.title.isEmpty ? title : session.article.title,
+                               subtitle: [model.url.flatMap(HistoryView.site),
+                                          String(format: "%lld / %lld".localized,
+                                                 min((scrubbing.map { session.line(at: $0) } ?? session.index) + 1, session.lines.count),
+                                                 session.lines.count)].compactMap { $0 }.joined(separator: " · "))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
+            }
             if session.voiceFailed {
                 // the voice couldn't play a line: stopped there, rather than racing on in silence
                 Label("Couldn't play this paragraph. Tap ▶ to try again.", systemImage: "speaker.slash")
@@ -615,11 +626,20 @@ struct ListenView: View {
                     if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
                 }
                 .softScrollEdge(.bottom)
-                .onChange(of: session.index) { _, i in withAnimation(.smooth) { proxy.scrollTo(i, anchor: .center) } }
+                // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
+                .onChange(of: session.index) { _, i in
+                    withAnimation(.smooth) { proxy.scrollTo(i, anchor: model.recording == nil ? UnitPoint(x: 0.5, y: 0.08) : .center) }
+                }
                 // dragging the slider: the text follows the finger, paragraph by paragraph
                 .onChange(of: scrubbing.map { session.line(at: $0) }) { _, line in
                     if let line { withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(line, anchor: .center) } }
                 }
+            }
+        }
+        .background(alignment: .top) {
+            if model.recording == nil {
+                LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
+                    .ignoresSafeArea()
             }
         }
     }
@@ -633,10 +653,14 @@ struct ListenView: View {
         let marked = current && (!recording || (session.lines.count > 1 && session.state == .playing))
         let translated = model.target == nil ? nil : session.translations[i]
         let shown = translated ?? original
+        // Now Playing (articles): the paragraph being read in large type, the rest quieter, read ones quietest
+        let font: Font = recording ? (i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body)
+                                   : current ? .title3.weight(.semibold) : .body
+        let colour: Color = recording ? .primary : current ? .primary : i < session.index ? Color(uiColor: .tertiaryLabel) : .secondary
         return VStack(alignment: .leading, spacing: 6) {
             Text(Self.marked(shown, range: mark.flatMap { session.sentenceRange($0, inLine: i, shown: shown) }))
-                .font(i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body)
-                .foregroundStyle(current || recording ? Color.primary : Color.secondary)
+                .font(font)
+                .foregroundStyle(colour)
             if translated != nil {
                 Text(original).font(.footnote).foregroundStyle(.tertiary)
             }
@@ -645,7 +669,7 @@ struct ListenView: View {
         // the paragraph being read sits on a soft brand-tinted card, easy to follow at a glance
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background((recording ? Color.primary.opacity(0.07) : Color.brand.opacity(0.12)).opacity(marked ? 1 : 0),
+        .background(Color.primary.opacity(0.07).opacity(marked && recording ? 1 : 0),
                     in: .rect(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, -12)
         .contentShape(.rect)
@@ -675,25 +699,25 @@ struct ListenView: View {
     }
 
     private func player(_ session: ReadingSession) -> some View {
-        VStack(spacing: 14) {
-            // where we are: a bar, and which paragraph of how many
+        VStack(spacing: 16) {
+            // where we are: the bar, the time gone and the time left (estimated from the words and the speed)
             VStack(spacing: 6) {
                 ReadingScrubber(session: session, scrubbing: $scrubbing)
-                HStack {
-                    // while dragging: the paragraph under the finger
-                    Text(String(format: "%lld / %lld".localized,
-                                 min((scrubbing.map { session.line(at: $0) } ?? session.index) + 1, session.lines.count),
-                                 session.lines.count))
-                    Spacer()
-                    // what the voice is doing when nothing is heard yet: loading its model, or generating the speech
-                    if let busy = voiceStatus(session) {
-                        HStack(spacing: 5) {
-                            ProgressView().controlSize(.mini)
-                            Text(busy)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let total = ListenFacts.duration(model, session)
+                    let gone = total * min(max(scrubbing ?? session.position(at: context.date), 0), 1)
+                    HStack {
+                        Text(ListenFacts.clock(gone))
+                        Spacer()
+                        // what the voice is doing when nothing is heard yet: loading its model, or generating speech
+                        if let busy = voiceStatus(session) {
+                            HStack(spacing: 5) { ProgressView().controlSize(.mini); Text(busy) }
+                                .transition(.opacity)
+                        } else {
+                            Label("On this iPhone", systemImage: "lock.fill")
                         }
-                        .transition(.opacity)
-                    } else {
-                        Label("On this iPhone", systemImage: "lock.fill")
+                        Spacer()
+                        Text("-" + ListenFacts.clock(total - gone))
                     }
                 }
                 .animation(.smooth, value: voiceStatus(session))
@@ -701,44 +725,38 @@ struct ListenView: View {
                 .foregroundStyle(.secondary)
             }
 
-            // the transport, centred: clear glass for previous/next, the one tinted button is play
-            GlassGroup(spacing: 24) {
-                HStack(spacing: 28) {
-                    Button { session.previous() } label: {
-                        Image(systemName: "backward.fill").font(.title3)
-                            .frame(width: 54, height: 54)
-                            .glass(in: Circle(), interactive: true)
-                            .contentShape(Circle())   // the whole circle takes the tap
-                    }
-                    .accessibilityLabel("Previous paragraph")
-                    Button {
-                        session.state == .playing ? session.pause() : session.play()
-                    } label: {
-                        Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 30, weight: .semibold))
-                            .contentTransition(.symbolEffect(.replace))
-                            .foregroundStyle(.white)
-                            .frame(width: 76, height: 76)
-                            .glass(in: Circle(), tint: Color.brand, interactive: true)
-                            .contentShape(Circle())   // the whole circle takes the tap
-                    }
-                    .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
-                    .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
-                    Button { session.next() } label: {
-                        Image(systemName: "forward.fill").font(.title3)
-                            .frame(width: 54, height: 54)
-                            .glass(in: Circle(), interactive: true)
-                            .contentShape(Circle())   // the whole circle takes the tap
-                    }
-                    .accessibilityLabel("Next paragraph")
+            // the transport, as Apple's players: plain previous/next, one solid play button between them
+            HStack(spacing: 44) {
+                Button { session.previous() } label: {
+                    Image(systemName: "backward.fill").font(.system(size: 26))
+                        .frame(width: 54, height: 54)
+                        .contentShape(Circle())
                 }
+                .accessibilityLabel("Previous paragraph")
+                Button {
+                    session.state == .playing ? session.pause() : session.play()
+                } label: {
+                    Image(systemName: session.state == .playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 30, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .frame(width: 74, height: 74)
+                        .background(Color.primary, in: Circle())
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
+                .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
+                Button { session.next() } label: {
+                    Image(systemName: "forward.fill").font(.system(size: 26))
+                        .frame(width: 54, height: 54)
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel("Next paragraph")
             }
+            .foregroundStyle(.primary)
 
-            // the settings of this reading, as glass chips: speed, voice, language, save (set apart from the
-            // transport above, so the two groups read as two)
-            Color.clear.frame(height: 0)   // one more gap: 28 pt here, 14 elsewhere
-            GlassGroup(spacing: 8) {
-            HStack(spacing: 8) {
+            // the reading's settings in one glass dock: speed, voice, language, save
+            HStack(spacing: 0) {
                 // 1× → 1.5× → 2× → 1×
                 Button {
                     session.speed = session.speed >= 2 ? 1 : session.speed + 0.5
@@ -751,15 +769,18 @@ struct ListenView: View {
                 .sensoryFeedback(.selection, trigger: session.speed)
                 // a recording is heard as it was said: no voice to pick, nothing to translate
                 if model.recording == nil {
+                    DockDivider()
                     voiceMenu(session)
+                    DockDivider()
                     languageMenu(session.article)
                 }
                 if model.canSave {
+                    DockDivider()
                     Button {
                         Task { await model.save() }
                     } label: {
                         if model.saving {
-                            ProgressView().frame(width: 52, height: 32)
+                            ProgressView().frame(width: 44, height: 40)
                         } else {
                             PlayerChip(symbol: model.saved ? "checkmark" : "square.and.arrow.down", text: nil, on: model.saved)
                         }
@@ -772,7 +793,10 @@ struct ListenView: View {
                     .sensoryFeedback(.success, trigger: model.saved)
                 }
             }
-            }
+            .environment(\.playerChipInDock, true)
+            .padding(.horizontal, 6)
+            .frame(height: 44)
+            .glass(in: Capsule())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)
@@ -781,11 +805,46 @@ struct ListenView: View {
     }
 }
 
+/// The player's card: what's playing, as a podcast app shows an episode.
+private struct NowPlayingCard: View {
+    let initial: String?
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ListenTile(initial: initial)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).lineLimit(2)
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A thin line between the dock's settings.
+private struct DockDivider: View {
+    var body: some View { Rectangle().fill(Color.primary.opacity(0.15)).frame(width: 1, height: 18) }
+}
+
+private struct PlayerChipInDockKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// inside the player's glass dock: chips without glass of their own
+    var playerChipInDock: Bool {
+        get { self[PlayerChipInDockKey.self] }
+        set { self[PlayerChipInDockKey.self] = newValue }
+    }
+}
+
 /// A small glass capsule in the player: a symbol and an optional value, tinted when it's not the default.
 private struct PlayerChip: View {
     let symbol: String
     let text: String?
     var on = false
+    @Environment(\.playerChipInDock) private var inDock
 
     var body: some View {
         HStack(spacing: 5) {
@@ -796,12 +855,20 @@ private struct PlayerChip: View {
             }
         }
         .padding(.horizontal, text == nil ? 0 : 12)
-        .frame(minWidth: text == nil ? 52 : 44)
-        .frame(height: 32)
-        .foregroundStyle(Color(uiColor: .label))
-        // glass, tinted only when it's changed from the default (a quiet "this is on")
-        .glass(in: Capsule(), tint: on ? Color.brand.opacity(0.35) : nil, interactive: true)
+        .frame(minWidth: text == nil ? (inDock ? 44 : 52) : 44)
+        .frame(height: inDock ? 40 : 32)
+        // in the dock: plain, its text blue when changed from the default; else its own glass, tinted then
+        .foregroundStyle(inDock && on ? Color.brand : Color(uiColor: .label))
+        .modifier(ChipGlass(inDock: inDock, on: on))
         .contentShape(.capsule)
+    }
+}
+
+private struct ChipGlass: ViewModifier {
+    let inDock: Bool
+    let on: Bool
+    func body(content: Content) -> some View {
+        if inDock { content } else { content.glass(in: Capsule(), tint: on ? Color.brand.opacity(0.35) : nil, interactive: true) }
     }
 }
 
