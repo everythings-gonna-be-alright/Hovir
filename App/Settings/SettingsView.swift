@@ -245,6 +245,8 @@ private struct DictationSettings: View {
 /// listed under it (swipe to delete). Whole words, any capitals; in the app and the keyboard.
 private struct WordReplacementsView: View {
     @State private var list = Bridge.replacements
+    /// rows swiped to delete, waiting for the confirmation
+    @State private var pendingDelete: IndexSet?
     @State private var heard = ""
     @State private var write = ""
     @FocusState private var focus: Field?
@@ -283,13 +285,22 @@ private struct WordReplacementsView: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
-                    .onDelete { list.remove(atOffsets: $0); Bridge.replacements = list }
+                    .onDelete { pendingDelete = $0 }
                 }
             }
         }
         .navigationTitle("Word Replacements")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if !list.isEmpty { EditButton() } }
+        .confirmationDialog("Delete this replacement?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let rows = pendingDelete { withAnimation { list.remove(atOffsets: rows) }; Bridge.replacements = list }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("You can add it again at any time.")
+        }
     }
 
     private func add() {
@@ -545,6 +556,8 @@ private struct CustomVoicesSection: View {
     @State private var picked: URL?
     @State private var name = ""
     @State private var problem: String?
+    /// a voice swiped to delete, waiting for the confirmation
+    @State private var pendingDelete: CustomVoices.Voice?
 
     var body: some View {
         Section {
@@ -561,7 +574,7 @@ private struct CustomVoicesSection: View {
                 }
                 .tint(.primary)
             }
-            .onDelete { $0.map { custom.list[$0] }.forEach(custom.remove) }
+            .onDelete { pendingDelete = $0.first.map { custom.list[$0] } }
             Button { importing = true } label: {
                 SettingsLabel("Add Voice…", symbol: "plus", color: .indigo)
             }
@@ -570,6 +583,12 @@ private struct CustomVoicesSection: View {
             Text("Your Voices")
         } footer: {
             Text("Add a Supertonic voice style (.json) from Files: a new speaker for the Natural Voice. It stays on this iPhone.")
+        }
+        .confirmationDialog("Delete this voice?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible, presenting: pendingDelete) { v in
+            Button("Delete", role: .destructive) { withAnimation { custom.remove(v) } }
+        } message: { _ in
+            Text("You can add it again from Files.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             if case .success(let url) = result {
@@ -711,6 +730,7 @@ private struct KeyboardSettings: View {
     @State private var autocorrect = Bridge.keyboardAutocorrect
     @State private var predictions = Bridge.keyboardPredictions
     @State private var forgotten = false
+    @State private var confirmForget = false
     @State private var keyHaptics = Bridge.keyboardHaptics
     @State private var micGrey = Bridge.keyboardMicGrey
 
@@ -748,11 +768,17 @@ private struct KeyboardSettings: View {
                         SettingsLabel("Predictive Text", symbol: "text.append", color: .teal)
                     }
                     if predictions {
-                        Button(forgotten ? "Learned Words Forgotten" : "Forget Learned Words") {
-                            NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
-                            forgotten = true
-                        }
-                        .disabled(forgotten)
+                        // as every destructive action: red, asked first, with what it means
+                        Button(forgotten ? "Learned Words Forgotten" : "Forget Learned Words", role: .destructive) { confirmForget = true }
+                            .disabled(forgotten)
+                            .confirmationDialog("Forget learned words?", isPresented: $confirmForget, titleVisibility: .visible) {
+                                Button("Forget", role: .destructive) {
+                                    NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
+                                    forgotten = true
+                                }
+                            } message: {
+                                Text("The keyboard forgets the words it learned from your typing. Its built-in suggestions stay.")
+                            }
                     }
                 }
             } footer: {

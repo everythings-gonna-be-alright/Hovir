@@ -10,6 +10,8 @@ struct HistoryView: View {
     /// Select mode (native): tick entries, then Copy, Share or Delete them together
     @State private var editMode: EditMode = .inactive
     @State private var selection = Set<UUID>()
+    /// an entry swiped to delete, waiting for the confirmation
+    @State private var pendingDelete: Entry?
     @State private var confirmDeleteSelected = false
     /// the Files picker for an audio file to transcribe
     @State private var importing = false
@@ -37,11 +39,8 @@ struct HistoryView: View {
         entryRow(entry)
             .historyCardRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive) {
-                    withAnimation(.smooth) {
-                        if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
-                    }
-                } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
+                // asked first, as from the entry's own screen (a full swipe deleted it with nothing to get it back)
+                Button(role: .destructive) { pendingDelete = entry } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
             }
             .swipeActions(edge: .leading) {
                 if !entry.isConversation {
@@ -293,6 +292,17 @@ struct HistoryView: View {
                                 isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { deleteSelected() }
             } message: {
+                Text("This can't be undone.")
+            }
+            .confirmationDialog(pendingDelete?.isConversation == true ? Text("Delete this conversation?") : Text("Delete this dictation?"),
+                                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                                titleVisibility: .visible, presenting: pendingDelete) { entry in
+                Button("Delete", role: .destructive) {
+                    withAnimation(.smooth) {
+                        if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
+                    }
+                }
+            } message: { _ in
                 Text("This can't be undone.")
             }
             .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
