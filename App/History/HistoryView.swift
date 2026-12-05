@@ -418,7 +418,8 @@ private struct HistoryRow: View {
                          detail: item.url.flatMap(HistoryView.site)
                             ?? (item.duration > 0  // text with no recording (shared text, an article): no "0s"
                                 ? Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
-                                : nil))
+                                : nil),
+                         recorded: item.recording != nil)
             }
         }
         .padding(.vertical, 6)
@@ -427,18 +428,28 @@ private struct HistoryRow: View {
     }
 }
 
-/// A row's quiet bottom line, identical in shape for every kind of entry: time · language · detail.
+/// A row's quiet bottom line, identical in shape for every kind of entry: time · language · detail. An entry that
+/// kept its recording (a voice memo, a keyboard recording) has a waveform before its length, so it's told apart
+/// from a dictation of the same kind without one.
 struct MetaLine: View {
     let date: Date
     let language: String?
     let detail: String?
+    var recorded = false
 
     var body: some View {
         // the time is on the first line (EntryHeadline); here only language and length
-        Text([language, detail].compactMap { $0 }.joined(separator: "  ·  "))
+        Self.line(language: language, detail: detail, recorded: recorded)
             .font(.footnote)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+    }
+
+    static func line(language: String?, detail: String?, recorded: Bool) -> Text {
+        let mark = Text(Image(systemName: "waveform")).accessibilityLabel("Recording".localized)
+        let tail = recorded ? (detail.map { mark + Text(" \($0)") } ?? mark) : detail.map { Text($0) }
+        return [language.map { Text($0) }, tail].compactMap { $0 }
+            .reduce(nil as Text?) { line, part in line.map { $0 + Text("  ·  ") + part } ?? part } ?? Text("")
     }
 }
 
