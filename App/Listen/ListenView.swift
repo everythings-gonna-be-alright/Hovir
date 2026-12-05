@@ -528,7 +528,7 @@ struct ListenView: View {
             .environment(\.playerChipInDock, true)
             .padding(.horizontal, 6)
             .frame(height: 44)
-            .glass(in: Capsule())
+            .glass(in: Capsule(), clear: true)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)
@@ -917,7 +917,7 @@ struct ListenView: View {
             .environment(\.playerChipInDock, true)
             .padding(.horizontal, 6)
             .frame(height: 44)
-            .glass(in: Capsule())
+            .glass(in: Capsule(), clear: true)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)
@@ -989,7 +989,7 @@ private struct ChipGlass: ViewModifier {
     let inDock: Bool
     let on: Bool
     func body(content: Content) -> some View {
-        if inDock { content } else { content.glass(in: Capsule(), tint: on ? Color.brand.opacity(0.35) : nil, interactive: true) }
+        if inDock { content } else { content.glass(in: Capsule(), tint: on ? Color.brand.opacity(0.35) : nil, interactive: true, clear: true) }
     }
 }
 
