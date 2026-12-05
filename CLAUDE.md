@@ -19,7 +19,8 @@ SwiftUI, iOS 18+ (Liquid Glass on iOS 26). Nothing leaves the phone: no analytic
 | `Shared/` | code in the app and the extensions: `Bridge` (App Group state), `Speaker`, theme, glass helpers, `SharedInbox` |
 | `Share/`, `Widgets/`, `Intents/`, `LiveActivity/` | share extension, widgets, App Intents, Live Activity |
 | `Tests/` | Swift Testing, hosted in the app (`HovirTests`); fixtures in `Tests/Fixtures/` |
-| `Tools/asr-bench/` | tinyasr decoder benchmark (greedy vs beam, noise) — see its README |
+| `Tools/asr-bench/` | tinyasr benchmarks: decoder (greedy vs beam, noise), punctuation at pauses (`punct.sh`), long sentences by kind of word (`quality.sh`, `corpus/`) — see its README |
+| `Tools/tts-bench/` | Ukrainian voice: question-like commas, the pitch cap the app applies (`CommaIntonation`) — see its README |
 | `Tools/appstore/` | App Store Connect through its API (key in `~/.appstoreconnect/`): tips, store listing, screenshots (`capture-shots.sh` → `frame-shots.py` → `asc_screenshots.py`), tip images |
 | `project.yml` | XcodeGen spec: the source of truth for the Xcode project |
 
