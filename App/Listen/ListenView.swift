@@ -721,11 +721,21 @@ struct ListenView: View {
                 // (no blur: the system's edge effect only blurred a short way up such tall controls)
                 // (on the text alone, before the controls go on: masked after, the controls would fade too)
                 // the waveform starts right at the controls' top: the fade ends there, not into them
-                .fadingEdges(fade: 44, reach: 0, under: 0.3)
-                // Liquid Glass: the controls float on the page as a bar over the text, dimmed to 30% under them and
+                .fadingEdges(fade: 44, reach: 0, under: 1)
+                // Liquid Glass: the controls float on the page as a bar over the text, blurred behind them (the full text under it),
                 // with no system edge effect, so their clear glass shows it through
                 .bottomBar {
-                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    Group {
+                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    }
+                    // the text under the controls blurred, the blur fading in from their top edge
+                    .background {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06)],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .ignoresSafeArea(edges: .bottom)
+                    }
                 }
                 .noScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
