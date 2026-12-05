@@ -219,6 +219,8 @@ enum ListenFacts {
 /// The square standing for what's playing: the site's initial on Hovir's blue-to-violet, or a waveform.
 struct ListenTile: View {
     let initial: String?
+    /// shown when there's no initial
+    var symbol = "waveform"
     var size: CGFloat = 56
 
     var body: some View {
@@ -230,7 +232,7 @@ struct ListenTile: View {
                 if let initial {
                     Text(initial).font(.system(size: size * 0.45, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                 } else {
-                    Image(systemName: "waveform").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: symbol).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
                 }
             }
             .accessibilityHidden(true)

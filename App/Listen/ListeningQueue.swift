@@ -36,8 +36,25 @@ final class ListeningQueue: ObservableObject {
             switch source {
             case .page: "doc.text.fill"
             case .text: "text.quote"
-            case .saved: "clock.arrow.circlepath"
+            case .saved(let d): d.recording != nil ? "waveform" : "clock.arrow.circlepath"
             }
+        }
+
+        /// What it is, under its title in the queue: the site, shared text, a voice memo and its length, from History.
+        var kind: String {
+            switch source {
+            case .page(let url): HistoryView.site(url) ?? "Web Page".localized
+            case .text: "Shared Text".localized
+            case .saved(let d) where d.recording != nil:
+                "Voice Memo".localized + (d.duration > 0 ? " · " + ListenFacts.clock(d.duration) : "")
+            case .saved: "From History".localized
+            }
+        }
+
+        /// the site's initial for a page (nil: the symbol)
+        var initial: String? {
+            guard case .page(let url) = source, let c = HistoryView.site(url)?.first else { return nil }
+            return String(c).uppercased()
         }
 
         private static func firstLine(_ text: String) -> String {
@@ -95,6 +112,15 @@ final class ListeningQueue: ObservableObject {
         }
         return Array(items[(i + 1)...])
     }
+
+    /// What came before: the items before the one playing (stopped: up to and with the last one read).
+    var earlier: [Item] {
+        guard let anchor = current?.id ?? lastPlayed, let i = items.firstIndex(where: { $0.id == anchor }) else { return [] }
+        return Array(items[..<(current == nil ? i + 1 : i)])
+    }
+
+    /// Heard to the end (else left halfway, or not played yet).
+    func heard(_ item: Item) -> Bool { done.contains(item.id) }
 
     private func listed(_ source: Source) -> Bool {
         current?.source == source || items.contains { $0.source == source }
@@ -221,38 +247,68 @@ final class ListeningQueue: ObservableObject {
     }
 }
 
-/// The queue, from the player: everything listed (the item playing shows a speaker). Tap to play, hold and drag to
-/// reorder, swipe left to remove; Clear empties the list. Nothing leaves it by itself.
+/// The queue, from the player, in its order: what was played (dimmed; ✓ heard to the end), what's playing now (its
+/// time left and a ring filling as it goes), and what's up next (numbered, the first marked Next), then what happens
+/// at the end (stops, starts over, or repeats this one). Tap to play, hold and drag to reorder, swipe left to remove;
+/// Clear empties the list. Nothing leaves it by itself. Opens scrolled to what's playing.
 struct UpNextView: View {
     /// play this item now (the player switches to it)
     var play: (ListeningQueue.Item) -> Void
     @ObservedObject private var queue = ListeningQueue.shared
+    @ObservedObject private var nowPlaying = NowPlaying.shared
     @Environment(\.dismiss) private var dismiss
     @State private var confirmRemoveAll = false
 
     var body: some View {
         NavigationStack {
-            List {
-                if let current = queue.current {
-                    Section("Now Playing") {
-                        UpNextRow(item: current, playing: true)
+            ScrollViewReader { proxy in
+                List {
+                    let earlier = queue.earlier, upNext = queue.upNext
+                    if !earlier.isEmpty {
+                        Section("Played") {
+                            ForEach(earlier) { item in
+                                Button { play(item) } label: { UpNextRow(item: item, state: .played(heard: queue.heard(item))) }
+                                    .tint(.primary)
+                            }
+                            .onMove { move(earlier, $0, $1) }
+                            .onDelete { remove(earlier, $0) }
+                        }
+                    }
+                    if let current = queue.current {
+                        Section {
+                            UpNextRow(item: current, state: .playing).id(current.id)
+                        } header: {
+                            Text("Now Playing")
+                        } footer: {
+                            if queue.repeatMode == .one { Label("Repeating this one.", systemImage: "repeat.1") }
+                        }
+                    }
+                    Section {
+                        ForEach(Array(upNext.enumerated()), id: \.element.id) { n, item in
+                            Button { play(item) } label: { UpNextRow(item: item, state: .upNext(n + 1)) }
+                                .tint(.primary)
+                        }
+                        .onMove { move(upNext, $0, $1) }
+                        .onDelete { remove(upNext, $0) }
+                    } header: {
+                        Text("Up Next")
+                    } footer: {
+                        if queue.items.isEmpty {
+                            Text("Share a web page or text to Hovir while it reads, or add an article from History, and it waits here.")
+                        } else {
+                            // what happens after the last item, then how to arrange the list
+                            VStack(alignment: .leading, spacing: 6) {
+                                switch queue.repeatMode {
+                                case .all: Label("Then the queue starts again from the top.", systemImage: "repeat")
+                                case .one: EmptyView()
+                                case .off: Label("Then playback stops.", systemImage: "stop.circle")
+                                }
+                                Text("Hold and drag to reorder, swipe left to remove.")
+                            }
+                        }
                     }
                 }
-                Section {
-                    // everything else on the list (played items stay until removed)
-                    ForEach(queue.items.filter { $0.id != queue.current?.id }) { item in
-                        Button { play(item) } label: { UpNextRow(item: item, playing: false) }
-                            .tint(.primary)
-                    }
-                    .onMove { moveVisible($0, $1) }
-                    .onDelete { removeVisible($0) }
-                } header: {
-                    Text("Queue")
-                } footer: {
-                    Text(queue.items.isEmpty
-                         ? "Share a web page or text to Hovir while it reads, or add an article from History, and it waits here."
-                         : "Plays on by itself, one after another. Hold and drag to reorder, swipe left to remove.")
-                }
+                .onAppear { if let id = queue.current?.id { proxy.scrollTo(id, anchor: .center) } }
             }
             .navigationTitle("Queue")
             .navigationBarTitleDisplayMode(.inline)
@@ -274,40 +330,90 @@ struct UpNextView: View {
             }
         }
     }
-}
 
-extension UpNextView {
-    /// The list without the playing item, as shown: offsets mapped back to the whole list.
-    private var visible: [ListeningQueue.Item] { queue.items.filter { $0.id != queue.current?.id } }
+    /// A section reordered: those items take their new order, in the places they had in the whole list.
+    private func move(_ shown: [ListeningQueue.Item], _ offsets: IndexSet, _ destination: Int) {
+        var order = shown
+        order.move(fromOffsets: offsets, toOffset: destination)
+        queue.reorder(order.map(\.id))
+    }
 
-    fileprivate func removeVisible(_ offsets: IndexSet) {
-        let ids = Set(offsets.map { visible[$0].id })
+    private func remove(_ shown: [ListeningQueue.Item], _ offsets: IndexSet) {
+        let ids = Set(offsets.map { shown[$0].id })
         queue.remove(at: IndexSet(queue.items.indices.filter { ids.contains(queue.items[$0].id) }))
     }
-
-    fileprivate func moveVisible(_ offsets: IndexSet, _ destination: Int) {
-        var shown = visible
-        shown.move(fromOffsets: offsets, toOffset: destination)
-        queue.reorder(shown.map(\.id))
-    }
 }
 
+/// A queue row: its place (played, playing, or its number up next), its tile, title and what it is.
 private struct UpNextRow: View {
+    enum State: Equatable { case played(heard: Bool), playing, upNext(Int) }
     let item: ListeningQueue.Item
-    let playing: Bool
+    let state: State
+    @ObservedObject private var nowPlaying = NowPlaying.shared
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: playing ? "speaker.wave.2.fill" : item.symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background((playing ? Color.brand : HistoryView.color(.article)).gradient,
-                            in: .rect(cornerRadius: Radius.chip - 2))
-            Text(item.title)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if case .upNext(let n) = state {
+                Text("\(n)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: 16)
+            }
+            ListenTile(initial: item.initial, symbol: state == .playing ? "waveform" : item.symbol, size: 40)
+                .symbolEffect(.variableColor.iterative, isActive: state == .playing && nowPlaying.model?.session?.state == .playing)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state == .playing ? nowPlaying.title : item.title)
+                    .font(state == .playing ? .body.weight(.semibold) : .body)
+                    .lineLimit(2)
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
         }
+        .opacity(isPlayed ? 0.55 : 1)
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var isPlayed: Bool { if case .played = state { return true }; return false }
+
+    private var subtitle: String {
+        if case .played(let heard) = state, !heard { return item.kind + " · " + "Not finished".localized }
+        return item.kind
+    }
+
+    @ViewBuilder private var trailing: some View {
+        switch state {
+        case .played(let heard):
+            if heard { Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary).accessibilityLabel("Played") }
+        case .playing:
+            if let model = nowPlaying.model, let session = model.session { NowPlayingRing(model: model, session: session) }
+        case .upNext(let n):
+            if n == 1 {
+                Text("Next").font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.brand.opacity(0.14), in: .capsule)
+            }
+        }
+    }
+}
+
+/// What's playing, in the queue: the time left and a ring that fills as it goes.
+private struct NowPlayingRing: View {
+    @ObservedObject var model: ListenModel
+    @ObservedObject var session: ReadingSession
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let progress = min(max(session.position(at: context.date), 0), 1)
+            HStack(spacing: 8) {
+                Text(String(format: "%@ left".localized, ListenFacts.clock(ListenFacts.duration(model, session) * (1 - progress))))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                ZStack {
+                    Circle().stroke(Color.primary.opacity(0.15), lineWidth: 3)
+                    Circle().trim(from: 0, to: progress)
+                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 22, height: 22)
+            }
+        }
     }
 }

@@ -286,6 +286,14 @@ struct ListenView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        #if DEBUG
+        // HOVIR_QUEUE=6: the queue list opens after that many seconds (simulator screenshots)
+        .task {
+            guard let s = ProcessInfo.processInfo.environment["HOVIR_QUEUE"].flatMap(Double.init) else { return }
+            try? await Task.sleep(for: .seconds(s))
+            showingUpNext = true
+        }
+        #endif
         // shared while this reads: queued, and said so for a moment
         .onChange(of: queue.lastQueued) { _, item in
             guard let item else { return }

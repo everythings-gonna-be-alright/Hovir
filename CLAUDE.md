@@ -45,6 +45,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_LISTEN=https://…` | opens the player on that page |
 | `HOVIR_LISTEN_TEXT="a|||b"` | plays text as if shared; several texts split by `|||` go to the queue |
 | `HOVIR_MINI=1` | then minimises the player (mini player above the tab bar) |
+| `HOVIR_QUEUE=6` | then opens the queue list after 6 s |
 | `HOVIR_LISTEN_MEMO=/path` (+ `HOVIR_MEMO_TEXT="…"`) | opens the player on that audio as a recording kept with its text |
 | `HOVIR_TOUR=1` | shows the welcome tour from its first page (and resets it) |
 | `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not, voice not yet downloaded |

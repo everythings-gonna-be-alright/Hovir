@@ -86,6 +86,23 @@ struct ListeningQueueTests {
         #expect(ListeningQueue(file: file).repeatMode == .one)
     }
 
+    /// The queue list's three parts: played (before the one playing), playing, up next; heard ones marked. Stopped,
+    /// the last one read counts as played.
+    @Test func playedPlayingAndUpNext() {
+        let q = ListeningQueue(file: file)
+        q.add(page1); q.add(page2); q.add(text)
+        q.finished(q.current!)
+        q.advance()
+        #expect(q.earlier.map(\.source) == [page1])
+        #expect(q.current?.source == page2)
+        #expect(q.upNext.map(\.source) == [text])
+        #expect(q.heard(q.earlier[0]))
+        #expect(!q.heard(q.current!))
+        q.stop()
+        #expect(q.earlier.map(\.source) == [page1, page2])
+        #expect(q.upNext.map(\.source) == [text])
+    }
+
     /// Picking any item plays it, earlier or later in the list; the list stays as it is.
     @Test func playAnyItem() {
         let q = ListeningQueue(file: file)
