@@ -26,6 +26,80 @@ function note(ev) {
   if (!heard && ev.some(e => e.type === "commit" && e.words && e.words.length)) { heard = true; kept = []; keptLen = 0; }
   return ev;
 }
+// Automatic (several languages of one model: Ukrainian and English): one language at a time, tinylid (spoken language
+// ID) picks it per sentence, as the app does (App/Dictation/LanguageWatch.swift: keep the two alike). tinyasr's own pick
+// between languages typed Ukrainian sentences with names or brands as English nonsense (Tools/asr-bench quality.sh).
+// The speech since the last committed sentence is kept; after 1, 2, 5 and 10 s of it tinylid hears it, and a sure
+// enough answer for the other language starts the session over in it, on that speech (and the next checkpoint checks
+// that again). Committed words stay.
+let LID = null, MODEL_LANGS = [], W = null, lastLang = "";
+const CHECKS = [[1, 0.85], [2, 0.75], [5, 0.6], [10, 0.6]], KEEP_SETTLED = 16000 * 5;
+const LOOKALIKES = { uk: ["ru", "be"], pt: ["gl"], es: ["ca"] };  // tinylid often hears Ukrainian as Russian
+function lidInit(wasm, model) {
+  const ex = new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports;
+  const b = new Uint8Array(model), p = ex.tinylid_alloc(b.length);
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  const h = ex.tinylid_load(p, b.length); ex.tinylid_dealloc(p, b.length);
+  if (!h) throw new Error("tinylid did not load");
+  const n = ex.tinylid_num_languages(h), langs = [];
+  for (let i = 0; i < n; i++) {
+    const c = new Uint8Array(ex.memory.buffer, ex.tinylid_language(h, i), 16);
+    langs.push(new TextDecoder().decode(c.subarray(0, c.indexOf(0))));
+  }
+  return { ex, h, n, langs };
+}
+function lidProbs(a) {
+  const { ex, h, n, langs } = LID, p = ex.tinylid_alloc(a.length * 4), o = ex.tinylid_alloc(n * 4);
+  new Float32Array(ex.memory.buffer, p, a.length).set(a);
+  const rc = ex.tinylid_predict(h, p, a.length, 16000, 0, o), v = new Float32Array(ex.memory.buffer, o, n), probs = {};
+  langs.forEach((l, i) => { probs[l] = v[i]; });
+  ex.tinylid_dealloc(p, a.length * 4); ex.tinylid_dealloc(o, n * 4);
+  return rc === 0 ? probs : null;
+}
+// the likeliest offered language (with its lookalikes not offered) and its share; null under 20 % together
+function verdict(probs, langs) {
+  const mass = langs.map(l => [l, ...(LOOKALIKES[l] || []).filter(k => !langs.includes(k))].reduce((t, k) => t + (probs[k] || 0), 0));
+  const total = mass.reduce((a, b) => a + b, 0);
+  if (total < 0.2) return null;
+  const best = mass.indexOf(Math.max(...mass));
+  return { side: langs[best], share: mass[best] / total };
+}
+function watchDrop(k) {
+  k = Math.min(k, W.len); W.start += k; W.len -= k;
+  while (k > 0) { const c = W.audio[0]; if (c.length <= k) { W.audio.shift(); k -= c.length; } else { W.audio[0] = c.subarray(k); k = 0; } }
+}
+function watchAll() { const a = new Float32Array(W.len); let o = 0; for (const c of W.audio) { a.set(c, o); o += c.length; } return a; }
+// a sentence was committed: the speech before its last word's end goes, the next sentence is checked anew
+function watchCommitted(ev) {
+  const c = ev.filter(e => e.type === "commit" && e.words && e.words.length).pop();
+  if (!c) return;
+  const end = W.sessionStart + Math.round(c.words[c.words.length - 1].end * 16000);
+  if (end > W.start) watchDrop(end - W.start);
+  W.next = 0; W.settled = false;
+}
+function watchCheck() {
+  if (W.settled || W.next >= CHECKS.length || W.len < CHECKS[W.next][0] * 16000) return;
+  const minShare = CHECKS[W.next++][1], all = watchAll();
+  const probs = lidProbs(all.subarray(Math.max(0, all.length - 16000 * 10)));
+  const v = probs && verdict(probs, W.langs);
+  if (!v || v.share < minShare) return;
+  if (v.side === W.lang) { W.settled = true; return; }  // a switch isn't settled: the next checkpoint may switch back
+  W.lang = lastLang = LANGS = v.side; W.sessionStart = W.start;
+  x.tinyasr_session_free(S); S = open(v.side);
+  postMessage({ type: "events", ev: [{ type: "language", lang: v.side }] });
+  for (let i = 0; i < all.length; i += 1600) {
+    const ev = push(all.subarray(i, Math.min(i + 1600, all.length)));
+    if (ev.length) postMessage({ type: "events", ev });
+    watchCommitted(ev);
+  }
+}
+function open(langs) {
+  const l = cstr(langs), s0 = cstr(langs.split(",")[0]);
+  const s = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 0, 0);  // beam 4 (the default); not low-CPU
+  free(l); free(s0);
+  return s;
+}
+function push(a) { return note(JSON.parse(str(withPcm(a, p => x.tinyasr_session_push(S, p, a.length))))); }
 function finish() {
   if (!S) return;
   const ev = note(JSON.parse(str(x.tinyasr_session_finish(S))));
@@ -55,17 +129,31 @@ onmessage = ev => {
       free(a); free(v);
       const e = str(err); x.tinyasr_dealloc(err, 256);
       if (!M) throw new Error(e || "model did not load");
+      MODEL_LANGS = [];
+      for (let i = 0; i < x.tinyasr_lang_count(M); i++) MODEL_LANGS.push(str(x.tinyasr_lang(M, i)));
+      if (m.lid && !LID) {
+        try { LID = lidInit(m.lid.wasm, m.lid.model); } catch (err) { postMessage({ type: "log", text: "tinylid: " + (err && err.message || err) }); }
+      }
       postMessage({ type: "ready" });
     } else if (m.type === "start") {
       finish();
-      const l = cstr(m.langs), s0 = cstr(m.langs.split(",")[0]);
-      S = x.tinyasr_session_new(M, l[0], s0[0], x.tinyasr_clock(), 0, 0);  // beam 4 (the default); not low-CPU
-      LANGS = m.langs; heard = false; kept = []; keptLen = 0;
-      free(l); free(s0);
+      const several = m.langs.split(",");
+      W = LID && several.length > 1 && several.every(l => MODEL_LANGS.includes(l))
+        ? { langs: several, lang: several.includes(lastLang) ? lastLang : several[0], audio: [], len: 0, start: 0, sessionStart: 0, next: 0, settled: false }
+        : null;
+      LANGS = W ? W.lang : m.langs; heard = false; kept = []; keptLen = 0;
+      S = open(LANGS);
+      if (W) postMessage({ type: "events", ev: [{ type: "language", lang: W.lang }] });
     } else if (m.type === "audio") {
       if (S) {
         if (!heard && keptLen < KEEP_MAX) { kept.push(m.x.slice()); keptLen += m.x.length; }
-        postMessage({ type: "events", ev: note(JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length))))) });
+        if (W) {
+          W.audio.push(m.x.slice()); W.len += m.x.length;
+          if (W.settled && W.len > KEEP_SETTLED) watchDrop(W.len - KEEP_SETTLED);  // settled: only a few seconds
+        }
+        const ev = push(m.x);
+        postMessage({ type: "events", ev });
+        if (W) { watchCommitted(ev); watchCheck(); }
       }
     } else if (m.type === "stop") {
       finish(); postMessage({ type: "stopped" });
@@ -123,9 +211,12 @@ const engine = {
       const relaxed = await get("tinyasr-relaxed.wasm").catch(() => null);
       const wasm = relaxed && WebAssembly.validate(relaxed) ? relaxed : await get("tinyasr.wasm");
       const [model, vad] = await Promise.all([get(modelFile), get("silero_vad.onnx")]);
+      // tinylid, for Automatic (4 MB): without it, tinyasr picks the language itself
+      const lid = await Promise.all([get("tinylid.wasm"), get("tinylid.bin")])
+        .then(([wasm, model]) => ({ wasm, model })).catch(() => null);
       worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("worker-src").textContent])));
       worker.onmessage = onWorker;
-      worker.postMessage({ type: "init", wasm, model, vad }, [wasm, model, vad]);
+      worker.postMessage({ type: "init", wasm, model, vad, lid }, [wasm, model, vad].concat(lid ? [lid.wasm, lid.model] : []));
     })().catch(err => { loading = null; native({ type: "error", text: "load: " + err.message }); });
     return loading;
   },

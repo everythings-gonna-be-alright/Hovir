@@ -37,4 +37,18 @@ enum LanguageDetection {
         guard total >= 0.2 else { return nil }
         return ma >= mb ? (l[0], ma / total) : (l[1], mb / total)
     }
+
+    /// languages tinylid often hears instead of one we offer (Ukrainian as Russian or Belarusian)
+    private static let lookalikes: [String: [String]] = ["uk": ["ru", "be"], "pt": ["gl"], "es": ["ca"]]
+
+    /// Languages of one model (Automatic: Ukrainian and English): the likeliest and its share of their total, each
+    /// with its lookalikes that aren't offered themselves; nil when together they are under 20 %.
+    static func verdict(probs: [String: Float], among langs: [String]) -> (side: String, share: Double)? {
+        let mass = langs.map { l in
+            Double(([l] + (lookalikes[l] ?? []).filter { !langs.contains($0) }).reduce(Float(0)) { $0 + (probs[$1] ?? 0) })
+        }
+        let total = mass.reduce(0, +)
+        guard total >= 0.2, let best = mass.indices.max(by: { mass[$0] < mass[$1] }) else { return nil }
+        return (langs[best], mass[best] / total)
+    }
 }

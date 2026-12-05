@@ -14,6 +14,11 @@ final class Recognizer {
         case endOfTurn(Double)
     }
 
+    /// The end-of-turn confidence at which tinyasr ends a sentence at a pause: 0.8 with Hovir's patch
+    /// (scripts/tinyasr-patches/eou-threshold.patch; upstream 0.5, which turned pauses at commas into "?" and ".").
+    /// The phrase feed closes a phrase at the same value. Keep the two equal.
+    static let sentenceEnd = 0.8
+
     private let models: OpaquePointer
     private var session: OpaquePointer?
     let languages: [String]
@@ -66,17 +71,21 @@ final class Recognizer {
         self.langs = langs
         heard = false
         kept = []
+        committedUntil = 0
     }
+
+    /// Where the last committed word ended, in seconds of this session's audio (0 before any).
+    private(set) var committedUntil = 0.0
 
     func push(_ pcm: [Float]) -> [Event] {
         guard let s = session else { return [] }
         if !heard && kept.count < Self.keepMax { kept += pcm }
-        return note(Self.parse(pcm.withUnsafeBufferPointer { tinyasr_session_push(s, $0.baseAddress, $0.count) }))
+        return note(parse(pcm.withUnsafeBufferPointer { tinyasr_session_push(s, $0.baseAddress, $0.count) }))
     }
 
     func finish() -> [Event] {
         guard let s = session else { return [] }
-        var events = note(Self.parse(tinyasr_session_finish(s)))
+        var events = note(parse(tinyasr_session_finish(s)))
         end()
         if !heard, !kept.isEmpty, let words = greedy(kept), !words.isEmpty { events.append(.commit(words)) }
         kept = []
@@ -117,7 +126,7 @@ final class Recognizer {
         return String(cString: p)
     }
 
-    private static func parse(_ json: UnsafePointer<CChar>?) -> [Event] {
+    private func parse(_ json: UnsafePointer<CChar>?) -> [Event] {
         guard let json,
               let data = String(cString: json).data(using: .utf8),
               let items = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
@@ -128,7 +137,9 @@ final class Recognizer {
         }
         return items.compactMap { e in
             switch e["type"] as? String {
-            case "commit": return .commit(words(e["words"]))
+            case "commit":
+                if let end = ((e["words"] as? [[String: Any]])?.last?["end"] as? Double) { committedUntil = end }
+                return .commit(words(e["words"]))
             case "partial": return .partial(words(e["open"]) + words(e["tail"]))
             case "language": return (e["lang"] as? String).map { .language($0) }
             case "eou": return .endOfTurn((e["p"] as? Double) ?? 0)

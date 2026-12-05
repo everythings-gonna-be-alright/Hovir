@@ -356,6 +356,16 @@ final class DictationService: ObservableObject {
             self.lidPair = LanguageDetection.isCrossModel(pair) ? pair : nil
             self.sideLang = Bridge.pairLangs(pair).first(where: { self.recognizer?.model.languages.contains($0) == true }) ?? ""
             if self.lidPair != nil { self.recognizer?.begin(langs: self.sideLang) }
+            // Automatic, or a pair inside one model (Ukrainian and English): one language at a time, tinylid picks it
+            let several = codes.split(separator: ",").map(String.init)
+            self.watch = nil
+            self.watchToken &+= 1
+            if self.lidPair == nil, several.count > 1, let r = self.recognizer, several.allSatisfy(r.model.languages.contains) {
+                let w = LanguageWatch(langs: several, start: UserDefaults.standard.string(forKey: Self.lastAutoLangKey) ?? "")
+                self.watch = w
+                r.begin(langs: w.lang)
+                DispatchQueue.main.async { LanguageID.shared.prepare() }
+            }
             self.silentFor = 0
             #if DEBUG
             NSLog("Hovir LID: recording, pair %@, side %@", self.lidPair ?? "-", self.sideLang)
@@ -374,6 +384,64 @@ final class DictationService: ObservableObject {
         }
         if !keyboard, LanguageDetection.isCrossModel(Bridge.translatePair) { MainActor.assumeIsolated { LanguageID.shared.prepare() } }
         publish()
+    }
+
+    // MARK: which language, inside one model (Automatic)
+
+    /// queue: tinylid's watch over the current sentence's language (nil: one language, or a cross-model pair), a
+    /// check is out, and a token bumped by each commit and recording so a late answer is ignored
+    private var watch: LanguageWatch?
+    private var watchBusy = false
+    private var watchToken = 0
+    /// the language Automatic last switched to: the next recording starts in it
+    static let lastAutoLangKey = "autoLastLanguage"
+
+    /// queue: after each chunk, with the events it gave.
+    private func watchLanguage(_ events: [Recognizer.Event]) {
+        guard var w = watch, let r = recognizer else { return }
+        if events.contains(where: { if case .commit(let words) = $0 { !words.isEmpty } else { false } }) {
+            w.committed(endingAt: r.committedUntil)
+            watchToken &+= 1
+        }
+        defer { watch = w }
+        guard !watchBusy, let check = w.due() else { return }
+        watchBusy = true
+        let token = watchToken
+        Task { @MainActor in
+            let probs = await LanguageID.shared.predict(check.clip)
+            #if DEBUG
+            let top = (probs ?? [:]).sorted { $0.value > $1.value }.prefix(4).map { "\($0.key) \(Int($0.value * 100))%" }
+            NSLog("Hovir LID auto @%.1fs: %@", Double(check.clip.count) / 16_000, top.joined(separator: ", "))
+            #endif
+            self.queue.async {
+                self.watchBusy = false
+                guard token == self.watchToken, self.recording, let probs, var w = self.watch else { return }
+                let replay = w.answer(probs, minShare: check.minShare)
+                self.watch = w
+                if let replay { self.switchLanguage(to: replay.lang, replaying: replay.audio) }
+            }
+        }
+    }
+
+    /// queue: the sentence so far is in the other language: the session starts over in it, on that speech.
+    private func switchLanguage(to lang: String, replaying audio: [Float]) {
+        guard let r = recognizer else { return }
+        UserDefaults.standard.set(lang, forKey: Self.lastAutoLangKey)
+        r.begin(langs: lang)
+        var events: [Recognizer.Event] = []
+        for i in stride(from: 0, to: audio.count, by: 1600) {
+            events += r.push(Array(audio[i..<min(i + 1600, audio.count)]))
+        }
+        if events.contains(where: { if case .commit = $0 { true } else { false } }), var w = watch {
+            w.committed(endingAt: r.committedUntil)
+            watch = w
+            watchToken &+= 1
+        }
+        DispatchQueue.main.async {
+            self.language = lang
+            self.apply(events)
+            self.publish()
+        }
     }
 
     // MARK: which side speaks (pairs across two speech models)
@@ -659,11 +727,33 @@ final class DictationService: ObservableObject {
                 if case .commit(let words) = e, !words.isEmpty { text = Self.join(text, words.joined(separator: " ")) }
             }
         }
-        r.begin(langs: langs)
+        // Automatic (Ukrainian and English): one language at a time, tinylid picks it per sentence, as when dictating
+        let several = langs.split(separator: ",").map(String.init)
+        var watch = several.count > 1 && several.allSatisfy(r.model.languages.contains)
+            ? LanguageWatch(langs: several, start: several[0]) : nil
+        r.begin(langs: watch?.lang ?? langs)
         defer { r.end() }
+        func pushed(_ events: [Recognizer.Event]) {
+            take(events)
+            if Self.commits(events) { watch?.committed(endingAt: r.committedUntil) }
+        }
+        func push(_ pcm: [Float]) {
+            watch?.heard(pcm)
+            pushed(r.push(pcm))
+            guard var w = watch, let check = w.due() else { return }
+            let probs = Self.predictWaiting(check.clip)
+            let replay = probs.flatMap { w.answer($0, minShare: check.minShare) }
+            watch = w
+            guard let replay else { return }
+            // the sentence so far is in the other language: decoded again in it
+            r.begin(langs: replay.lang)
+            for i in stride(from: 0, to: replay.audio.count, by: 1600) {
+                pushed(r.push(Array(replay.audio[i..<min(i + 1600, replay.audio.count)])))
+            }
+        }
         var lastReport = -1.0
         try media.forEachChunk { chunk, p in
-            for i in stride(from: 0, to: chunk.count, by: 1600) { take(r.push(Array(chunk[i..<min(i + 1600, chunk.count)]))) }
+            for i in stride(from: 0, to: chunk.count, by: 1600) { push(Array(chunk[i..<min(i + 1600, chunk.count)])) }
             if p - lastReport >= 0.01 { lastReport = p; progress(min(p, 0.99)) }
         }
         take(r.finish())
@@ -675,6 +765,21 @@ final class DictationService: ObservableObject {
         let lang = letters.isEmpty ? "" : !langs.contains(",") && !langs.isEmpty ? langs
             : cyrillic * 2 >= letters.count ? "uk" : "en"
         return FileTranscript(text: text, lang: lang, duration: media.duration)
+    }
+
+    private static func commits(_ events: [Recognizer.Event]) -> Bool {
+        events.contains { if case .commit(let words) = $0 { !words.isEmpty } else { false } }
+    }
+
+    /// queue (never the main thread): tinylid's answer for a file's sentence, waited for; nil if it doesn't come.
+    private static func predictWaiting(_ clip: [Float]) -> [String: Float]? {
+        final class Answer: @unchecked Sendable { var probs: [String: Float]? }
+        let answer = Answer(), done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            answer.probs = await LanguageID.shared.predict(clip)
+            done.signal()
+        }
+        return done.wait(timeout: .now() + 10) == .success ? answer.probs : nil
     }
 
     // MARK: plumbing
@@ -695,8 +800,10 @@ final class DictationService: ObservableObject {
             phraseAudio += pcm
         }
         guard let r = recognizer else { return }
+        if watch != nil { watch?.heard(pcm) }
         let events = closed + r.push(pcm)
         if lidPair != nil { checkLanguage() }
+        if watch != nil { watchLanguage(events) }
         guard !events.isEmpty else { return }
         let lang = r.currentLanguage
         DispatchQueue.main.async {

@@ -78,8 +78,8 @@ final class PhraseFeed: ObservableObject {
 
     func partial(_ words: String) { partial = words }
 
-    /// p > 0.5: the sentence ended.
-    func endOfTurn(_ p: Double) { if p > 0.5 { closeOpen() } }
+    /// Over Recognizer.sentenceEnd: the sentence ended (tinyasr ends it at the same confidence).
+    func endOfTurn(_ p: Double) { if p > Recognizer.sentenceEnd { closeOpen() } }
 
     /// Utterance `u` is over; returns its phrases once each is proofread and translated.
     func endUtterance(_ u: Int) async -> [Phrase] {

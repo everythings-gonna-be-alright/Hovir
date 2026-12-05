@@ -84,7 +84,12 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   background. Don't keep sessions open "for the keyboard".
 - Natural voice runs on the CPU (GPU work is refused in the background, and memory: the app is killed above
   ~1.6 GB). Long text is chunked (`Supertonic` chunks of ≤ 500 characters).
-- tinyasr 7 (commit pinned in `scripts/build-tinyasr.sh`, `SpeechModel.commit`: bump both). Decoding, app and keyboard alike: beam 4 for the final text, and when an utterance comes back with no
+- tinyasr 7 (commit pinned in `scripts/build-tinyasr.sh`, `SpeechModel.commit`: bump both), built with Hovir's patches
+  (`scripts/tinyasr-patches/`, applied to a copy; the keyboard's .wasm is built from it too, needs the
+  `wasm32-unknown-unknown` Rust target). `eou-threshold.patch`: a sentence ends at a pause only at end-of-turn
+  confidence > 0.8, not 0.5, live and in the whole-file pass (pauses at commas came out as "?" / ".";
+  `Tools/asr-bench/punct.sh`);
+  `Recognizer.sentenceEnd` must match. Re-check each patch applies when bumping tinyasr. Decoding, app and keyboard alike: beam 4 for the final text, and when an utterance comes back with no
   words, its audio decoded again greedily (`Recognizer`, `Keyboard/Web/engine.html`). Beam 4 alone loses whole
   phrases in heavy noise; this combination was best clean and in noise (`Tools/asr-bench`). Re-run the benchmark
   before changing it; `RecognizerTests` guards the fallback.
@@ -94,6 +99,11 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Build: ONNX Runtime by SHA-256 (`scripts/fetch-onnxruntime.sh`), tinyasr by commit + model and WebAssembly hashes
   (`scripts/build-tinyasr.sh`; tinyasr has no crate dependencies, so `--locked` has nothing else to pin); marisa,
   Readability and the models in `Resources/` are committed.
+- Automatic (and a translation pair inside one model) decodes in one language at a time; tinylid picks it per
+  sentence (`LanguageWatch`, wired in `DictationService`: the speech since the last commit, checked at 1/2/5/10 s,
+  decoded again on a switch), in dictation, file transcription (`transcribeOnQueue`) and the keyboard's WebKit engine
+  (the same logic in JavaScript in `Keyboard/Web/engine.html`: keep the two alike). tinyasr's own pick between
+  languages (higher average confidence) typed Ukrainian sentences as English nonsense (`Tools/asr-bench/quality.sh`).
 - Languages: Ukrainian + English come with the app (tinyasr's en-ru-uk model). Spanish / Italian / Portuguese
   (en-es-it-pt) and French / German (fr-de) are downloaded on request (`SpeechModel`, `SpeechModelStore`, Settings ›
   Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is

@@ -1,0 +1,53 @@
+--- a/src/file.rs	2026-12-03 01:29:55
++++ b/src/file.rs	2026-12-05 02:33:24
+@@ -120,7 +120,7 @@
+                         x.truncate(map.len() * FR as usize);
+                         let e = self.m.asr.encode_audio(&x, self.lang);
+                         let p = e.as_ref().and_then(|(enc, te)| self.m.asr.head_on(enc, *te, self.lang).1);
+-                        if p.is_some_and(|p| p > 0.5) {
++                        if p.is_some_and(|p| p > crate::session::EOU_END) {
+                             pre = e.map(|e| (map, e));
+                             heard = Some((b as i64 * FR) as f64 / SR as f64);
+                         }
+@@ -129,7 +129,7 @@
+                         let from = self.open0.max(b.saturating_sub(750));
+                         self.m.eou(&self.audio[from * FR as usize..b * FR as usize], self.lang)
+                     };
+-                    if p.is_some_and(|p| p > 0.5) {
++                    if p.is_some_and(|p| p > crate::session::EOU_END) {
+                         b = (b + 6).min(n);
+                         eou = true;
+                         break;
+--- a/src/session.rs	2026-12-03 01:29:55
++++ b/src/session.rs	2026-12-05 02:33:24
+@@ -22,6 +22,12 @@
+ use crate::{Event, Models, Options, Word, allowed};
+ 
+ pub(crate) const SR: i64 = 16000;
++/// Hovir: the end-of-turn confidence that ends a sentence at a pause (upstream: 0.5). A pause at a comma often scored
++/// just over 0.5 and closed the clause as a sentence ("Якщо буде час? Я..."); not ending it, the next part is decoded
++/// with what came before and gets its comma. Measured in Hovir's Tools/asr-bench/punct.sh: with 0.7 s pauses at
++/// commas, right commas 74% -> 89%, real sentence ends unchanged. The finish (close_last) keeps 0.5. The file pass
++/// (file.rs) ends its pieces at the same confidence.
++pub(crate) const EOU_END: f32 = 0.8;
+ /// 40 ms frames: the unit of all cuts and of the VAD flags.
+ pub(crate) const FR: i64 = 640;
+ /// Left context of every re-decode.
+@@ -528,7 +534,7 @@
+                 let from = self.aud0.max(self.turn0).max(self.pos - eou_win);
+                 if let Some(p) = self.m.eou(self.audio(from, self.pos), self.lang) {
+                     self.ev.push(Event::Eou { at: self.pos as f32 / SR as f32, p });
+-                    if p > 0.5 {
++                    if p > EOU_END {
+                         self.eou = true;
+                     } else {
+                         self.unfinished = true;
+@@ -551,7 +557,7 @@
+                             self.gap += 3.0 * secs * SR as f64;
+                         }
+                         self.ev.push(Event::Eou { at: self.pos as f32 / SR as f32, p });
+-                        end = p > 0.5;
++                        end = p > EOU_END;
+                         self.unfinished = !end;
+                     }
+                 }
