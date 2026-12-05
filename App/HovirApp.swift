@@ -153,6 +153,8 @@ struct HovirApp: App {
                     try? await Task.sleep(for: .seconds(1))  // after the pair change has retranslated the (empty) feed
                     PhraseFeed.shared.demo(plain: kind.hasPrefix("plain"), ukrainian: kind == "plain-uk", lang: lang ?? "en")
                 }
+                // HOVIR_AUDIO_RESET: iOS's audio service restart handled (App/Debug/AudioResetTest.swift)
+                .task { await AudioResetTest.run() }
                 .task {
                     guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
                     try? await Task.sleep(for: .seconds(2))
