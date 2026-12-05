@@ -14,6 +14,8 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var item: ListeningQueue.Item?
     /// the full player is open (false: minimised to the mini player)
     @Published var expanded = false
+    /// a screen's own bottom bar needs the mini player's place (History's Select mode: Copy, Share, Delete)
+    @Published var makingRoom = false
 
     private let queue = ListeningQueue.shared
     private var follow: AnyCancellable?
@@ -181,7 +183,7 @@ extension View {
     /// The mini player above the tab bar while something reads with the player closed: iOS's own Liquid Glass
     /// tab bar accessory (iOS 26.1+), else a glass capsule floating over the bar.
     @ViewBuilder func miniPlayer(_ nowPlaying: NowPlaying) -> some View {
-        let shown = nowPlaying.model != nil && !nowPlaying.expanded
+        let shown = nowPlaying.model != nil && !nowPlaying.expanded && !nowPlaying.makingRoom
         if #available(iOS 26.1, *) {
             tabViewBottomAccessory(isEnabled: shown) { MiniPlayer(nowPlaying: nowPlaying) }
         } else {

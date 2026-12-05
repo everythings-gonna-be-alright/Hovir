@@ -307,7 +307,7 @@ struct RootView: View {
         // a Siri / Shortcuts action (dictate, translate) wants the Dictate tab
         .onReceive(NotificationCenter.default.publisher(for: .hovirShowDictate)) { _ in tab = .dictate }
         .onReceive(NotificationCenter.default.publisher(for: .hovirShowHistory)) { _ in tab = .history }
-        .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate) {
+        .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate && !nowPlaying.makingRoom) {
             ListeningAccessory()
         }
         .fullScreenCover(isPresented: Binding(get: { !onboarded || Self.forceOnboarding },

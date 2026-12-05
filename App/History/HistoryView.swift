@@ -281,6 +281,10 @@ struct HistoryView: View {
                 }
             }
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+            // the mini player (a tab bar accessory) stays when the tab bar goes: out of the way of Delete
+            .onChange(of: selecting) { _, on in withAnimation(.smooth) { NowPlaying.shared.makingRoom = on } }
+            .onAppear { NowPlaying.shared.makingRoom = selecting }
+            .onDisappear { NowPlaying.shared.makingRoom = false }
             .fileImporter(isPresented: $importing, allowedContentTypes: FileTranscriber.types) { result in
                 if case .success(let url) = result { FileTranscriber.shared.open(url) }
             }
