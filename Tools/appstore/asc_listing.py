@@ -16,7 +16,7 @@ asc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asc)
 call = asc.call
 APPLY = "--apply" in sys.argv
-VERSION = next((a for a in sys.argv[1:] if not a.startswith("--")), "1.4.0")
+VERSION = next((a for a in sys.argv[1:] if not a.startswith("--")), "1.4.1")
 APP = "6840847847"
 SUPPORT = "https://github.com/everythings-gonna-be-alright/hovir"
 PRIVACY = "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md"
@@ -815,6 +815,101 @@ Wie bisher verlässt nichts dein Telefon. Danke, dass du Hovir nutzt. Wenn es di
 
 for _loc, _d in UPDATE_14.items():
     L[_loc].update(_d)
+
+# 1.4.1: the 1.4 store pages as they are, with its own What's New (the fixes and History changes)
+WHATSNEW_141 = {
+"en-US": """Dictation is more accurate in this update.
+
+With Automatic on, Hovir now listens for which language each sentence is in. Ukrainian sentences with names or brand names no longer come out as English, in the app, on the keyboard and when you transcribe a voice message. A pause in the middle of a sentence no longer ends it with a full stop or a question mark.
+
+The Ukrainian voice reads commas without lifting them into a question.
+
+In History, a keyboard dictation that kept its recording is now called a Keyboard Recording, and entries with a recording show a small waveform. Select mode keeps the categories and each entry's icon.
+
+Hovir also uses less memory in the background, picks itself up when iOS restarts its audio, and no longer loses keyboard entries on their way to History.
+
+Thanks for using Hovir.""",
+"uk": """У цьому оновленні диктування стало точнішим.
+
+В автоматичному режимі Hovir тепер визначає мову кожного речення. Українські речення з іменами чи назвами брендів більше не перетворюються на англійські ні в застосунку, ні на клавіатурі, ні під час розшифрування голосових повідомлень. Пауза посеред речення більше не ставить крапку чи знак питання.
+
+Український голос читає коми рівно, без питальної інтонації.
+
+В історії диктування з клавіатури, до якого збережено звук, тепер називається «Запис із клавіатури». Біля таких записів і голосових нотаток з'явилася маленька звукова хвиля. У режимі вибору видно категорії та значок кожного запису.
+
+Hovir також займає менше пам'яті у фоні, сам відновлюється, коли iOS перезапускає звук, і більше не губить диктування з клавіатури дорогою до історії.
+
+Дякуємо, що користуєтеся Hovir.""",
+"es-ES": """Esta actualización mejora el dictado.
+
+En modo automático, Hovir detecta ahora el idioma de cada frase. Las frases en ucraniano con nombres o marcas ya no salen en inglés, ni en la app, ni en el teclado, ni al transcribir un mensaje de voz. Una pausa en mitad de una frase ya no la cierra con un punto o un signo de interrogación.
+
+La voz ucraniana lee las comas sin convertirlas en una pregunta.
+
+En el historial, un dictado del teclado que conserva su grabación se llama ahora «Grabación del teclado», y las entradas con grabación muestran una pequeña onda. El modo de selección mantiene las categorías y el icono de cada entrada.
+
+Además, Hovir usa menos memoria en segundo plano, se recupera cuando iOS reinicia el audio y ya no pierde entradas del teclado camino del historial.
+
+Gracias por usar Hovir.""",
+"it": """Con questo aggiornamento la dettatura è più precisa.
+
+In modalità automatica Hovir riconosce ora la lingua di ogni frase. Le frasi in ucraino con nomi o marchi non vengono più trascritte in inglese, né nell'app, né sulla tastiera, né quando trascrivi un messaggio vocale. Una pausa a metà frase non la chiude più con un punto o un punto interrogativo.
+
+La voce ucraina legge le virgole senza trasformarle in una domanda.
+
+Nella cronologia, una dettatura dalla tastiera che conserva la registrazione si chiama ora «Registrazione dalla tastiera», e le voci con una registrazione mostrano una piccola forma d'onda. La modalità di selezione mantiene le categorie e l'icona di ogni voce.
+
+Hovir usa anche meno memoria in background, si riprende quando iOS riavvia l'audio e non perde più le dettature della tastiera prima che arrivino nella cronologia.
+
+Grazie per usare Hovir.""",
+"pt-BR": """Esta atualização deixa o ditado mais preciso.
+
+No modo automático, o Hovir agora identifica o idioma de cada frase. Frases em ucraniano com nomes ou marcas não são mais transcritas em inglês, nem no app, nem no teclado, nem ao transcrever uma mensagem de voz. Uma pausa no meio da frase não a encerra mais com ponto final ou ponto de interrogação.
+
+A voz em ucraniano lê as vírgulas sem transformá-las em pergunta.
+
+No histórico, um ditado do teclado que guardou a gravação agora se chama "Gravação do teclado", e os itens com gravação mostram uma pequena onda sonora. O modo de seleção mantém as categorias e o ícone de cada item.
+
+O Hovir também usa menos memória em segundo plano, se recupera quando o iOS reinicia o áudio e não perde mais ditados do teclado no caminho até o histórico.
+
+Obrigado por usar o Hovir.""",
+"pt-PT": """Esta atualização torna o ditado mais preciso.
+
+No modo automático, o Hovir passa a identificar o idioma de cada frase. As frases em ucraniano com nomes ou marcas já não aparecem em inglês, nem na app, nem no teclado, nem ao transcrever uma mensagem de voz. Uma pausa a meio da frase já não a termina com um ponto final ou um ponto de interrogação.
+
+A voz em ucraniano lê as vírgulas sem as transformar numa pergunta.
+
+No histórico, um ditado feito no teclado que guardou a gravação passa a chamar-se «Gravação do teclado», e os itens com gravação mostram uma pequena onda sonora. O modo de seleção mantém as categorias e o ícone de cada item.
+
+O Hovir também gasta menos memória em segundo plano, recupera sozinho quando o iOS reinicia o áudio e já não perde ditados do teclado a caminho do histórico.
+
+Obrigado por usar o Hovir.""",
+"fr-FR": """Cette mise à jour rend la dictée plus précise.
+
+En mode automatique, Hovir reconnaît désormais la langue de chaque phrase. Les phrases en ukrainien qui contiennent des noms ou des marques ne sont plus transcrites en anglais, ni dans l'app, ni sur le clavier, ni quand vous transcrivez un message vocal. Une pause au milieu d'une phrase ne la termine plus par un point ou un point d'interrogation.
+
+La voix ukrainienne lit les virgules sans les transformer en question.
+
+Dans l'historique, une dictée au clavier qui a gardé son enregistrement s'appelle désormais « Enregistrement du clavier », et les éléments avec un enregistrement affichent une petite onde. Le mode de sélection garde les catégories et l'icône de chaque élément.
+
+Hovir consomme aussi moins de mémoire en arrière-plan, se remet en route quand iOS redémarre l'audio et ne perd plus de dictées du clavier en route vers l'historique.
+
+Merci d'utiliser Hovir.""",
+"de-DE": """Mit diesem Update wird das Diktieren genauer.
+
+Im automatischen Modus erkennt Hovir jetzt die Sprache jedes Satzes. Ukrainische Sätze mit Namen oder Marken werden nicht mehr als Englisch erkannt, weder in der App noch auf der Tastatur noch beim Transkribieren einer Sprachnachricht. Eine Pause mitten im Satz beendet ihn nicht mehr mit einem Punkt oder Fragezeichen.
+
+Die ukrainische Stimme liest Kommas, ohne sie wie eine Frage klingen zu lassen.
+
+Im Verlauf heißt ein Tastaturdiktat, dessen Aufnahme behalten wurde, jetzt „Tastaturaufnahme“, und Einträge mit Aufnahme zeigen eine kleine Wellenform. Im Auswahlmodus bleiben die Kategorien und das Symbol jedes Eintrags sichtbar.
+
+Außerdem braucht Hovir im Hintergrund weniger Speicher, fängt sich wieder, wenn iOS den Ton neu startet, und verliert keine Tastaturdiktate mehr auf dem Weg in den Verlauf.
+
+Danke, dass du Hovir nutzt.""",
+}
+if VERSION == "1.4.1":
+    for _loc, _w in WHATSNEW_141.items():
+        L[_loc]["whatsnew"] = _w
 
 def check():
     for loc, d in L.items():

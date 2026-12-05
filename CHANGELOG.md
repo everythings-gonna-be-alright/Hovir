@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+
+- **Automatic picks the language of each sentence.** With Ukrainian and English both on, Hovir listens for which language each sentence is in (on-device language identification) and decodes it in that one. Ukrainian sentences with names or brands no longer come out as English nonsense, in the app, on the keyboard and when transcribing a file.
+- **Pauses no longer end sentences.** A pause in the middle of a sentence (at a comma) no longer types "." or "?"; a sentence ends only when the recognizer is fairly sure it's over.
+- **The Ukrainian voice's commas.** It no longer lifts the word before a comma into a question.
+- **History.** A keyboard dictation that kept its recording is a "Keyboard Recording", not a "Voice Memo"; entries with a recording show a small waveform; Select mode keeps the categories and each entry's type icon, and slides in smoothly.
+- **Steadier.** Less memory in the background and on memory warnings (the voices and the speech model are let go when unused); recovery when iOS restarts its audio service; keyboard entries are no longer lost on their way to History; language detection recovers if its web view stops; the voice no longer waits on the main thread between sentences.
+
 ## 1.4.0
 
 - **Seven languages.** Spanish, Italian, Portuguese, French and German join Ukrainian and English: download a language group once, then dictate offline in the app and the keyboard. The app itself is translated into all seven (Russian-language phones get Ukrainian).
