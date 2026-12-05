@@ -136,12 +136,14 @@ extension View {
 }
 
 /// Inside a vertical scroll view: the part of a view below `edge` (a height in the scroll view's visible area, e.g.
-/// its bottom, where floating controls start) blurred by `radius`, the rest sharp. A blur of a chosen strength:
+/// its bottom, where floating controls start) blurred by `radius`, the rest sharp, crossfading over `blend` above it. A blur of a chosen strength:
 /// iOS's materials only blur all the way (and paused UIKit blur animations no longer stop part way). Worked out
 /// as it's drawn (visualEffect), so scrolling doesn't redo the view.
 struct BlurredBelow: ViewModifier {
     var edge: CGFloat
     var radius: CGFloat
+    /// how far above the edge the sharp text fades into the blurred (no hard line between them)
+    var blend: CGFloat = 40
     private static let far: CGFloat = 100_000
 
     func body(content: Content) -> some View {
@@ -149,7 +151,12 @@ struct BlurredBelow: ViewModifier {
             // sharp above the edge: a mask reaching far up, its bottom at the edge (one only as tall as the view
             // hid short paragraphs higher up entirely)
             .mask(alignment: .top) {
-                Rectangle().frame(width: Self.far, height: Self.far).visualEffect { [edge] c, proxy in
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: blend)
+                }
+                .frame(width: Self.far, height: Self.far)
+                .visualEffect { [edge] c, proxy in
                     c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY - Self.far)
                 }
             }
@@ -157,9 +164,14 @@ struct BlurredBelow: ViewModifier {
             .overlay {
                 content
                     .blur(radius: radius)
-                    .mask {
-                        Rectangle().padding(EdgeInsets(top: 0, leading: -radius * 3, bottom: -radius * 3, trailing: -radius * 3)).visualEffect { [edge] c, proxy in
-                            c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY)
+                    .mask(alignment: .top) {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: blend)
+                            Rectangle()
+                        }
+                        .frame(width: Self.far, height: Self.far)
+                        .visualEffect { [edge, blend] c, proxy in
+                            c.offset(y: edge - proxy.frame(in: .scrollView(axis: .vertical)).minY - blend)
                         }
                     }
                     .allowsHitTesting(false)
