@@ -183,13 +183,12 @@ extension View {
 /// speed; a recording, its own length), and the tile standing for it (the site's initial; a waveform for a
 /// recording or plain text).
 enum ListenFacts {
-    /// a voice reads about this many words a second at 1× (the natural voices and Apple's alike, roughly)
-    static let wordsPerSecond = 2.5
-
+    /// from the characters at the reading's own pace (ReadingSession.charactersPerSecond, as the slider moves), so
+    /// the times and the slider agree
     @MainActor static func duration(_ model: ListenModel, _ session: ReadingSession) -> TimeInterval {
         if model.recording != nil, model.recordingDuration > 0 { return model.recordingDuration }
-        let words = session.lines.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
-        return Double(words) / (wordsPerSecond * Double(max(session.speed, 0.5)))
+        let characters = session.lines.reduce(0) { $0 + $1.count }
+        return Double(characters) / (ReadingSession.charactersPerSecond * Double(max(session.speed, 0.5)))
     }
 
     /// m:ss

@@ -207,6 +207,13 @@ struct ListenView: View {
     @ObservedObject private var speaker = Speaker.shared
     @ObservedObject private var queue = ListeningQueue.shared
     @State private var showingUpNext = false
+    /// the reading view's scroll position (following a long paragraph's sentences scrolls it by points)
+    @State private var scroll = ScrollPosition(idType: Int.self)
+    @State private var geo = ReaderGeometry()
+    @State private var resumeFollowing: Task<Void, Never>?
+    /// the sentence being spoken in the paragraph being read, estimated as the slider estimates it (the voice reads
+    /// a paragraph in one go, so the session itself only knows the sentence it started from)
+    @State private var spoken = 0
     /// the slider being dragged: where the finger is (0...1)
     @State private var scrubbing: Double?
     /// "Added to Up Next", shown for a moment when something is shared while this reads
@@ -382,7 +389,7 @@ struct ListenView: View {
             if heldWind { heldWind = false; return }
             skip(session, by: direction * 15)
         } label: {
-            Image(systemName: direction < 0 ? "gobackward.15" : "goforward.15").font(.system(size: 26))
+            Image(systemName: direction < 0 ? "backward.fill" : "forward.fill").font(.system(size: 26))
                 .frame(width: 54, height: 54)
                 .contentShape(Circle())   // the whole circle takes the tap
         }
@@ -631,9 +638,42 @@ struct ListenView: View {
                             line(session, i, original, mark: target?.line == i ? target?.sentence : nil)
                                 .id(i)
                                 .onTapGesture { session.jump(to: i); if session.state != .playing { session.play() } }
+                                // where the paragraph being read sits (for following its sentences)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { f in
+                                    if i == session.index { geo.lineTop = f.minY + geo.offset; geo.lineHeight = f.height }
+                                }
                         }
                     }
                     .padding(20)
+                }
+                .scrollPosition($scroll)
+                .onScrollGeometryChange(for: CGSize.self) { CGSize(width: $0.visibleRect.height, height: $0.contentOffset.y) } action: { _, g in
+                    geo.visible = g.width; geo.offset = g.height
+                }
+                // scrolled by hand: the reading isn't followed for a few seconds, then the view glides back to it
+                .onScrollPhaseChange { _, phase in
+                    guard model.recording == nil else { return }
+                    if phase == .interacting {
+                        geo.handScrolledAt = .now
+                        resumeFollowing?.cancel()
+                    } else if phase == .idle, Date().timeIntervalSince(geo.handScrolledAt) < 1 {
+                        resumeFollowing?.cancel()
+                        resumeFollowing = Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(ReaderGeometry.handPause))
+                            guard !Task.isCancelled, session.state == .playing else { return }
+                            withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(session.index, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+                            try? await Task.sleep(for: .seconds(0.7))
+                            followSentence(session)
+                        }
+                    }
+                }
+                // a long paragraph: the sentence being read kept near the top as reading goes down it (checked twice
+                // a second, from the same estimate as the slider)
+                .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in
+                    guard model.recording == nil, session.state == .playing else { return }
+                    let at = session.place(at: session.position(at: .now))
+                    let s = at.line == session.index ? at.sentence : spoken
+                    if s != spoken { spoken = s; followSentence(session) }
                 }
                 // Liquid Glass: the text runs on under the floating controls, softly faded at the edge;
                 // the controls are glass, the content never is
@@ -643,6 +683,8 @@ struct ListenView: View {
                 .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
                 .onChange(of: session.index) { _, i in
+                    spoken = session.sentence
+                    guard model.recording != nil || !geo.handHolding else { return }
                     withAnimation(.smooth) { proxy.scrollTo(i, anchor: model.recording == nil ? UnitPoint(x: 0.5, y: 0.08) : .center) }
                 }
                 // dragging the slider: the text follows the finger, paragraph by paragraph
@@ -655,6 +697,19 @@ struct ListenView: View {
             LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
                 .ignoresSafeArea()
         }
+    }
+
+    /// A paragraph taller than the view: the view scrolls to keep the sentence being read near its top (its place
+    /// estimated from where the sentence starts in the paragraph's text). Not while the user scrolls by hand or drags
+    /// the slider, nor for short paragraphs (they fit) or recordings (their text stays put).
+    private func followSentence(_ session: ReadingSession) {
+        guard model.recording == nil, scrubbing == nil, !geo.handHolding, geo.visible > 0,
+              geo.lineHeight > geo.visible * 0.55, session.lines.indices.contains(session.index) else { return }
+        let i = session.index
+        let shown = (model.target == nil ? nil : session.translations[i]) ?? session.lines[i]
+        guard !shown.isEmpty, let r = session.sentenceRange(spoken, inLine: i, shown: shown) else { return }
+        let y = geo.lineTop + geo.lineHeight * Double(r.lowerBound) / Double(shown.count) - geo.visible * 0.12
+        withAnimation(.smooth(duration: 0.6)) { scroll.scrollTo(y: max(0, y)) }
     }
 
     /// A line: the translation when reading translated (the original small under it), else the original.
@@ -670,8 +725,11 @@ struct ListenView: View {
         let font: Font = recording ? (i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body)
                                    : current ? .title3.weight(.semibold) : .body
         let colour: Color = recording ? .primary : current ? .primary : i < session.index ? Color(uiColor: .tertiaryLabel) : .secondary
+        let reading = current && !recording && mark == nil && ReadingSession.sentences(shown).count > 1
+            ? session.sentenceRange(spoken, inLine: i, shown: shown) : nil
         return VStack(alignment: .leading, spacing: 6) {
-            Text(Self.marked(shown, range: mark.flatMap { session.sentenceRange($0, inLine: i, shown: shown) }))
+            Text(reading.map { Self.reading(shown, sentence: $0) }
+                 ?? Self.marked(shown, range: mark.flatMap { session.sentenceRange($0, inLine: i, shown: shown) }))
                 .font(font)
                 .foregroundStyle(colour)
             if translated != nil {
@@ -687,6 +745,17 @@ struct ListenView: View {
         .padding(.horizontal, -12)
         .contentShape(.rect)
         .animation(.smooth, value: marked)
+    }
+
+    /// The paragraph being read: the sentence being spoken in full colour, the rest of the paragraph dimmer.
+    private static func reading(_ text: String, sentence range: Range<Int>) -> AttributedString {
+        var out = AttributedString(text)
+        out.foregroundColor = Color.primary.opacity(0.45)
+        guard range.lowerBound < text.count else { return out }
+        let start = out.index(out.startIndex, offsetByCharacters: range.lowerBound)
+        let end = out.index(out.startIndex, offsetByCharacters: min(range.upperBound, text.count))
+        out[start..<end].foregroundColor = Color.primary
+        return out
     }
 
     /// The text with one sentence marked (where the slider will start reading): brand-tinted, full colour.
@@ -927,4 +996,20 @@ private struct ReadingScrubber: View {
             }
         }
     }
+}
+
+
+/// The reading view's geometry, kept out of SwiftUI's state: it changes with every scrolled frame, and storing it
+/// as state would redraw the whole player each time.
+private final class ReaderGeometry {
+    /// the paragraph being read: its top in the scrolled content and its height
+    var lineTop: CGFloat = 0
+    var lineHeight: CGFloat = 0
+    /// how far the view is scrolled, and how tall what it shows is
+    var offset: CGFloat = 0
+    var visible: CGFloat = 0
+    /// when the user last scrolled by hand: the reading isn't followed for a few seconds after
+    var handScrolledAt = Date.distantPast
+    static let handPause: TimeInterval = 4
+    var handHolding: Bool { Date().timeIntervalSince(handScrolledAt) < Self.handPause }
 }
