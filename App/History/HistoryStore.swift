@@ -77,16 +77,23 @@ final class HistoryStore: ObservableObject {
     static let limit = 500
 
     @Published private(set) var items: [Dictation] = []
+    /// Entries just deleted from the list (History's Undo bar), their recordings kept until the deletion can no
+    /// longer be undone.
+    @Published private(set) var removed: [Dictation] = []
 
-    private let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("history.json")
+    private let url: URL
+    private let deleteAudio: (String) -> Void
 
-    private init() {
+    init(url: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("history.json"),
+         importKeyboard: Bool = true, deleteAudio: @escaping (String) -> Void = VoiceMemos.delete) {
+        self.url = url
+        self.deleteAudio = deleteAudio
         if let data = try? Data(contentsOf: url),
            let saved = try? JSONDecoder().decode([Dictation].self, from: data) {
             items = saved
         }
-        importFromKeyboard()
+        if importKeyboard { importFromKeyboard() }
     }
 
     func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
@@ -161,6 +168,30 @@ final class HistoryStore: ObservableObject {
         if changed { save() }
     }
 
+    /// Takes entries out of History at once, undoably: `undoRemoval` puts them back, `finishRemoval` (a few
+    /// seconds later, a new deletion, or the app going to the background) deletes their recordings for good.
+    func remove(_ ids: Set<UUID>) {
+        finishRemoval()
+        removed = items.filter { ids.contains($0.id) }
+        guard !removed.isEmpty else { return }
+        items.removeAll { ids.contains($0.id) }
+        save()
+    }
+
+    func undoRemoval() {
+        guard !removed.isEmpty else { return }
+        items += removed
+        items.sort { $0.date > $1.date }
+        removed = []
+        save()
+    }
+
+    func finishRemoval() {
+        guard !removed.isEmpty else { return }
+        for audio in removed.compactMap(\.audio) where !items.contains(where: { $0.audio == audio }) { deleteAudio(audio) }
+        removed = []
+    }
+
     func deleteSession(_ session: UUID) {
         items.removeAll { $0.session == session }
         save()
@@ -168,6 +199,7 @@ final class HistoryStore: ObservableObject {
 
     func clear() {
         items = []
+        removed = []
         VoiceMemos.deleteAll()
         save()
     }

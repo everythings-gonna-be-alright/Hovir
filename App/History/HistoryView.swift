@@ -10,7 +10,6 @@ struct HistoryView: View {
     /// Select mode (native): tick entries, then Copy, Share or Delete them together
     @State private var editMode: EditMode = .inactive
     @State private var selection = Set<UUID>()
-    @State private var confirmDeleteSelected = false
     /// the Files picker for an audio file to transcribe
     @State private var importing = false
     /// Listen's queue: swipe › Listen plays an entry, swipe › Up Next queues it; resumed from the toolbar
@@ -37,11 +36,7 @@ struct HistoryView: View {
         entryRow(entry)
             .historyCardRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive) {
-                    withAnimation(.smooth) {
-                        if entry.isConversation { history.deleteSession(entry.id) } else { history.delete(entry.items[0]) }
-                    }
-                } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
+                Button(role: .destructive) { remove([entry]) } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
             }
             .swipeActions(edge: .leading) {
                 if !entry.isConversation {
@@ -252,7 +247,7 @@ struct HistoryView: View {
                         }
                         .disabled(selection.isEmpty)
                         .tint(.primary)
-                        Button(role: .destructive) { confirmDeleteSelected = true } label: {
+                        Button(role: .destructive) { deleteSelected() } label: {
                             Label("Delete", systemImage: "trash").padding(.horizontal, 10)
                         }
                         .disabled(selection.isEmpty)
@@ -289,19 +284,54 @@ struct HistoryView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: FileTranscriber.types) { result in
                 if case .success(let url) = result { FileTranscriber.shared.open(url) }
             }
-            .confirmationDialog(String(format: "Delete %lld items?".localized, selection.count),
-                                isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { deleteSelected() }
-            } message: {
-                Text("This can't be undone.")
-            }
             .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Delete All", role: .destructive) { history.clear() }
             } message: {
                 Text("This can't be undone.")
             }
             .sensoryFeedback(.success, trigger: copied)
+            // deleted at once, no question asked: Undo for a few seconds, then the recordings go too
+            .safeAreaInset(edge: .bottom) {
+                if !history.removed.isEmpty { undoBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .task(id: history.removed.map(\.id)) {
+                guard !history.removed.isEmpty else { return }
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                withAnimation(.smooth) { history.finishRemoval() }
+            }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { history.finishRemoval() } }
+            .onDisappear { history.finishRemoval() }
         }
+    }
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var undoBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "trash").foregroundStyle(.secondary)
+            Text(history.removed.count == 1 && history.removed[0].session == nil
+                 ? "Entry deleted".localized
+                 : String(format: "Deleted: %lld".localized, removedEntries))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button("Undo") { withAnimation(.smooth) { history.undoRemoval() } }
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.brand)
+        }
+        .padding(.leading, 18).padding(.trailing, 20)
+        .frame(height: 50)
+        .glass(in: Capsule())
+        .padding(.horizontal, 16).padding(.bottom, 8)
+    }
+
+    /// what was deleted, counted as the list shows it (a conversation is one entry)
+    private var removedEntries: Int {
+        Set(history.removed.map { $0.session ?? $0.id }).count
+    }
+
+    private func remove(_ entries: [Entry]) {
+        withAnimation(.smooth) { history.remove(Set(entries.flatMap(\.items).map(\.id))) }
     }
 
     // MARK: selection
@@ -322,11 +352,7 @@ struct HistoryView: View {
     }
 
     private func deleteSelected() {
-        withAnimation(.smooth) {
-            for e in selectedEntries {
-                if e.isConversation { history.deleteSession(e.id) } else { history.delete(e.items[0]) }
-            }
-        }
+        remove(selectedEntries)
         endSelecting()
     }
 
