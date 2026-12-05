@@ -333,7 +333,7 @@ final class KeyboardModel: ObservableObject {
         UIDevice.current.playInputClick()
         KeyTouchSurface.debug("  type \(s) proxy:\(proxy == nil ? "nil" : "ok")")
         // punctuation ends a word: correct it first, as iOS does
-        if let c = s.first, s.count == 1, ".,!?;:".contains(c) { autocorrectWord(before: s) }
+        if let c = s.first, s.count == 1, ".,!?;:".contains(c) { autocorrectWord(before: s); rememberNext() }
         else { lastCorrection = nil }
         proxy?.insertText(smartQuote(s))
     }
@@ -359,6 +359,7 @@ final class KeyboardModel: ObservableObject {
             proxy.insertText(". ")
         } else {
             autocorrectWord(before: " ")
+            rememberNext()
             proxy.insertText(" ")
         }
     }
@@ -366,6 +367,7 @@ final class KeyboardModel: ObservableObject {
     func newline() {
         UIDevice.current.playInputClick()
         autocorrectWord(before: "\n")
+        rememberNext()
         proxy?.insertText("\n")
     }
 
@@ -468,7 +470,7 @@ final class KeyboardModel: ObservableObject {
     // MARK: suggestions (the strip above the keys)
 
     struct Suggestion: Equatable {
-        enum Kind { case verbatim, correction, completion }
+        enum Kind { case verbatim, correction, completion, prediction }
         let text: String
         let kind: Kind
     }
@@ -479,7 +481,9 @@ final class KeyboardModel: ObservableObject {
 
     func updateSuggestions() {
         guard let word = currentWord(), let language = checkerLanguage(for: word) else {
-            if !suggestions.isEmpty { suggestions = [] }
+            // no word in progress: the likeliest next words (after a finished word, or at a sentence's start)
+            let next = predictions()
+            if next != suggestions { suggestions = next }
             return
         }
         // left: as typed; center: the correction (what space will do) or the best completion; right: next
@@ -500,10 +504,74 @@ final class KeyboardModel: ObservableObject {
         guard let proxy else { return }
         if let word = currentWord() { for _ in 0..<word.count { proxy.deleteBackward() } }
         if s.kind == .verbatim && suggestions.contains(where: { $0.kind == .correction }) { learn(s.text) }
+        rememberNext(s.text)
         proxy.insertText(s.text + " ")
         lastCorrection = nil
         updateSuggestions()
         contextTick &+= 1
+    }
+
+    // MARK: next words (the strip when no word is being typed)
+
+    /// What the user typed after which words (both keyboards share it); loaded when the keyboard appears, so a
+    /// "forget" in the app's Settings is seen, and saved when it hides.
+    private var memory: NextWordMemory?
+    private var models: [String: NextWordModel] = [:]
+    private var missingModels: Set<String> = []
+
+    func loadMemory() { memory = NextWordMemory(url: Bridge.nextWordMemoryURL) }
+    func saveMemory() { memory?.save() }
+
+    /// Fields where suggesting or learning words would be wrong: passwords, addresses, codes and numbers, fields
+    /// that turn text help off; and when the user turned it off in Settings.
+    private var nextWordsAllowed: Bool {
+        guard Bridge.keyboardPredictions, let proxy, proxy.isSecureTextEntry != true,
+              proxy.autocorrectionType != .no else { return false }
+        let excluded: [UIKeyboardType] = [.URL, .emailAddress, .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad,
+                                          .numbersAndPunctuation, .twitter, .webSearch]
+        return !excluded.contains(proxy.keyboardType ?? .default)
+    }
+
+    /// The typing language's model, from the app's bundle (the keyboard sits inside it; one copy for both keyboards).
+    private func model(for lang: String) -> NextWordModel? {
+        if let m = models[lang] { return m }
+        guard !missingModels.contains(lang) else { return nil }
+        let own = Bundle.main.bundleURL
+        let app = own.deletingLastPathComponent().deletingLastPathComponent()  // Hovir.app/PlugIns/x.appex -> Hovir.app
+        let m = [own, app].lazy.compactMap { NextWordModel(url: $0.appendingPathComponent("NextWord/\(lang).ngram")) }.first
+        if let m { models[lang] = m } else { missingModels.insert(lang) }
+        return m
+    }
+
+    /// Up to three likely next words: the user's own (typed at least twice there) first, then the model's;
+    /// capitalized at a sentence's start.
+    private func predictions() -> [Suggestion] {
+        guard nextWordsAllowed, let tokens = NextWord.sentence(before: proxy?.documentContextBeforeInput ?? "") else { return [] }
+        // the sentence's language, as autocorrect's dictionary: Cyrillic is Ukrainian, Latin the typing language
+        // (English when the Ukrainian layout is showing); at a sentence's start, the layout's
+        let latin = tokens.last.map { w in !w.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } }
+        let lang = latin == nil ? typingLang : latin! ? (typingLang == "uk" ? "en" : typingLang) : "uk"
+        var words: [String] = []
+        for w in (memory?.next(after: tokens) ?? []) + (model(for: lang)?.next(after: tokens) ?? [])
+        where !words.contains(where: { $0.lowercased() == w.lowercased() }) {
+            words.append(w)
+        }
+        let capital = wantsCapital
+        return words.prefix(3).map { w in
+            Suggestion(text: capital ? w.prefix(1).uppercased() + w.dropFirst() : w, kind: .prediction)
+        }
+    }
+
+    /// The word just finished (before its space or punctuation, after any correction), or a tapped suggestion (the
+    /// word in progress already removed), is remembered after the sentence before it. A sentence's first word is
+    /// remembered without the capital it got for being first.
+    private func rememberNext(_ tapped: String? = nil) {
+        guard nextWordsAllowed, let memory, let word = tapped ?? currentWord() else { return }
+        let before = proxy?.documentContextBeforeInput ?? ""
+        guard let context = NextWord.sentence(before: String(tapped == nil ? before.dropLast(word.count) : Substring(before)) + " ")
+        else { return }
+        let first = context.isEmpty && word != "I" && word.dropFirst().allSatisfy { !$0.isUppercase }
+        memory.learn(first ? word.prefix(1).lowercased() + word.dropFirst() : word, after: context)
     }
 
     // MARK: capitals & plausibility (full layout)

@@ -709,6 +709,8 @@ private struct SettingsIcon: View {
 private struct KeyboardSettings: View {
     @State private var layout = Bridge.keyboardLayout
     @State private var autocorrect = Bridge.keyboardAutocorrect
+    @State private var predictions = Bridge.keyboardPredictions
+    @State private var forgotten = false
     @State private var keyHaptics = Bridge.keyboardHaptics
     @State private var micGrey = Bridge.keyboardMicGrey
 
@@ -740,6 +742,17 @@ private struct KeyboardSettings: View {
                     }
                     Toggle(isOn: Binding(get: { autocorrect }, set: { autocorrect = $0; Bridge.keyboardAutocorrect = $0 })) {
                         SettingsLabel("Autocorrect", symbol: "textformat.abc.dottedunderline", color: .red)
+                    }
+                    // next-word suggestions in the strip when no word is being typed (NextWord)
+                    Toggle(isOn: Binding(get: { predictions }, set: { predictions = $0; Bridge.keyboardPredictions = $0 })) {
+                        SettingsLabel("Predictive Text", symbol: "text.append", color: .teal)
+                    }
+                    if predictions {
+                        Button(forgotten ? "Learned Words Forgotten" : "Forget Learned Words") {
+                            NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
+                            forgotten = true
+                        }
+                        .disabled(forgotten)
                     }
                 }
             } footer: {
@@ -918,6 +931,9 @@ struct AcknowledgementsView: View {
         Credit(name: "YODAS v3", license: "CC BY 3.0",
                note: "Speech data the recognition models were trained on (ESPnet).",
                url: "https://huggingface.co/datasets/espnet/yodas3"),
+        Credit(name: "Tatoeba", license: "CC BY 2.0 FR",
+               note: "Everyday sentences the keyboard's next-word suggestions were built from.",
+               url: "https://tatoeba.org"),
         Credit(name: "Silero VAD", license: "MIT", note: "Voice activity detection.",
                url: "https://github.com/snakers4/silero-vad"),
         Credit(name: "Supertonic 3", license: "OpenRAIL-M (model) · MIT (code)",

@@ -42,6 +42,7 @@ Third-party components:
 | [tinyasr](https://github.com/dkaraush/tinyasr) (speech recognition library and models: Ukrainian/English in the app; Spanish/Italian/Portuguese and French/German downloaded on request) | GPL-3.0-or-later |
 | tinylid, part of tinyasr (spoken language identification, for translation between languages of different models) | GPL-3.0-or-later |
 | [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (training data of the speech models) | CC BY 3.0 |
+| [Tatoeba](https://tatoeba.org) (sentences the keyboard's next-word suggestions were built from, `Tools/predict`) | CC BY 2.0 FR |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (natural voice model, downloaded on request) | OpenRAIL-M; helper code MIT |

@@ -401,6 +401,20 @@ extension Bridge {
 
 extension Bridge {
     private static var autocorrectOffURL: URL { dir.appendingPathComponent("autocorrect-off") }
+    private static var predictionsOffURL: URL { dir.appendingPathComponent("predictions-off") }
+
+    /// The full keyboard's next-word suggestions (on unless turned off in the app's Settings).
+    static var keyboardPredictions: Bool {
+        get { !FileManager.default.fileExists(atPath: predictionsOffURL.path) }
+        set {
+            if newValue { try? FileManager.default.removeItem(at: predictionsOffURL) }
+            else { FileManager.default.createFile(atPath: predictionsOffURL.path, contents: Data()) }
+        }
+    }
+
+    /// What the keyboard learned about which words this user types after which (NextWordMemory): in the App Group,
+    /// so both Hovir keyboards share it and Settings can forget it. It never leaves the phone.
+    static var nextWordMemoryURL: URL { dir.appendingPathComponent("next-words.json") }
 
     /// The full keyboard's autocorrect (on unless turned off in the app's Settings).
     static var keyboardAutocorrect: Bool {

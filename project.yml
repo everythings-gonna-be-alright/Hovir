@@ -28,6 +28,11 @@ targets:
         buildPhase: resources
       - path: Resources/silero_vad.onnx
         buildPhase: resources
+      # next-word models for the keyboard's suggestion strip, one per language (Tools/predict/build.py, from
+      # Tatoeba's sentences, CC BY 2.0 FR); the keyboards read them from the app's bundle
+      - path: Resources/NextWord
+        type: folder
+        buildPhase: resources
       # tinylid (language ID, WebAssembly + model): which side of a translation pair is speaking
       - path: Resources/tinylid.wasm
         buildPhase: resources

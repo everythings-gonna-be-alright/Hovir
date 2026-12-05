@@ -20,6 +20,7 @@ SwiftUI, iOS 18+ (Liquid Glass on iOS 26). Nothing leaves the phone: no analytic
 | `Share/`, `Widgets/`, `Intents/`, `LiveActivity/` | share extension, widgets, App Intents, Live Activity |
 | `Tests/` | Swift Testing, hosted in the app (`HovirTests`); fixtures in `Tests/Fixtures/` |
 | `Tools/asr-bench/` | tinyasr benchmarks: decoder (greedy vs beam, noise), punctuation at pauses (`punct.sh`), long sentences by kind of word (`quality.sh`, `corpus/`) — see its README |
+| `Tools/predict/` | the keyboard's next-word models (`build.py`: from Tatoeba's sentences, CC BY 2.0 FR, into `Resources/NextWord/`; scores each on held-out sentences) |
 | `Tools/tts-bench/` | Ukrainian voice: question-like commas, the pitch cap the app applies (`CommaIntonation`) — see its README |
 | `Tools/appstore/` | App Store Connect through its API (key in `~/.appstoreconnect/`): tips, store listing, screenshots (`capture-shots.sh` → `frame-shots.py` → `asc_screenshots.py`), tip images |
 | `project.yml` | XcodeGen spec: the source of truth for the Xcode project |
@@ -110,6 +111,12 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   decoded again on a switch), in dictation, file transcription (`transcribeOnQueue`) and the keyboard's WebKit engine
   (the same logic in JavaScript in `Keyboard/Web/engine.html`: keep the two alike). tinyasr's own pick between
   languages (higher average confidence) typed Ukrainian sentences as English nonsense (`Tools/asr-bench/quality.sh`).
+- Next-word suggestions (the full keyboard's strip when no word is being typed): `Shared/NextWord.swift` reads
+  `Resources/NextWord/<lang>.ngram` (memory-mapped, from the app's bundle: one copy for both keyboards) and
+  `NextWordMemory` (what this user types after which words, `Bridge.nextWordMemoryURL` in the App Group; Settings ›
+  Keyboard › Forget Learned Words). Never in password, email, URL or number fields. The tokenizer, contexts and
+  keys must match `Tools/predict/build.py` (`NextWordTests` reads a model it built). Rebuild the models after
+  changing either: `python3 -I Tools/predict/build.py <tatoeba dir> Resources/NextWord`.
 - Languages: Ukrainian + English come with the app (tinyasr's en-ru-uk model). Spanish / Italian / Portuguese
   (en-es-it-pt) and French / German (fr-de) are downloaded on request (`SpeechModel`, `SpeechModelStore`, Settings ›
   Dictation › More Languages) into the App Group, where the keyboard's WebKit engine reads them too. One model is

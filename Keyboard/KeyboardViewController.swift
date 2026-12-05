@@ -75,6 +75,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         appearing = true
+        model.loadMemory()  // what the user types after which words (a reset in the app's Settings is seen here)
         // its language may have been changed in the app since
         keyboardFixedLanguage = slotLanguage()
         super.viewWillAppear(animated)
@@ -273,6 +274,7 @@ final class KeyboardViewController: UIInputViewController {
         UserDefaults.standard.set(doc, forKey: "lastDoc")
         KeyTouchSurface.debug("DISAPPEAR animated \(animated) doc \(doc)")
         #endif
+        model.saveMemory()
         model.touch.disconnect()  // the key callbacks hold the keyboard view (and through it the model): let go
         Self.lastDocument = currentDocument  // read on appear: on the way out the proxy can have none
         model.web.stop()  // never leave the mic open behind a hidden keyboard
