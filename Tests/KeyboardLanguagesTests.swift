@@ -44,6 +44,16 @@ struct KeyboardLanguagesTests {
         #expect(Bridge.downloadableLocalLanguage(preferred: ["ja-JP"]) == nil)
     }
 
+    /// The tour's Ukrainian voice (Holos) only for someone in Ukraine or with Ukrainian among the iPhone's languages.
+    @Test func whoIsOfferedTheUkrainianVoice() {
+        #expect(Bridge.offersUkrainianVoice(region: "UA", preferred: ["en-US"]))
+        #expect(Bridge.offersUkrainianVoice(region: "PL", preferred: ["uk-PL"]))
+        #expect(Bridge.offersUkrainianVoice(region: "DE", preferred: ["de-DE", "uk"]))
+        #expect(!Bridge.offersUkrainianVoice(region: "US", preferred: ["en-US"]))
+        #expect(!Bridge.offersUkrainianVoice(region: "FR", preferred: ["fr-FR", "en"]))
+        #expect(!Bridge.offersUkrainianVoice(region: nil, preferred: []))
+    }
+
     /// A download's languages don't all join the keyboard: only the iPhone's own (with English), when nothing
     /// was chosen yet. A Spanish iPhone getting Spanish, Italian, Portuguese: Spanish and English.
     @Test func aDownloadAddsOnlyTheLocalLanguage() {
