@@ -62,12 +62,17 @@ final class ListeningQueue: ObservableObject {
     /// Listen's reading speed, kept from one item to the next
     var speed: Float = 1
 
+    /// Off; the whole queue over again after its last item; or the item playing, over and over.
+    enum Repeat: String, Codable { case off, all, one }
+    @Published var repeatMode: Repeat = .off { didSet { save() } }
+
     private let file: URL
 
     private struct Saved: Codable {
         var items: [Item]
         var last: UUID?
         var done: [UUID]? = nil
+        var repeatMode: Repeat? = nil
     }
 
     init(file: URL) {
@@ -77,6 +82,7 @@ final class ListeningQueue: ObservableObject {
             items = saved.items
             lastPlayed = saved.last
             done = Set(saved.done ?? [])
+            repeatMode = saved.repeatMode ?? .off
         } else if let old = try? JSONDecoder().decode([Item].self, from: data) {
             items = old   // the first version kept only what was still to come
         }
@@ -143,8 +149,22 @@ final class ListeningQueue: ObservableObject {
         current = item
     }
 
-    /// What's playing is done: the next item (nil at the end of the list).
-    func advance() { current = upNext.first }
+    /// ⏩: the item after the one playing; after the last, the first again when the queue repeats (else nil).
+    var next: Item? {
+        if let n = upNext.first { return n }
+        guard repeatMode == .all, let first = items.first, first.id != current?.id else { return nil }
+        return first
+    }
+
+    /// ⏩, or what's playing is done: the next item (nil at the end of a queue that doesn't repeat).
+    func advance() { current = next }
+
+    /// Repeating the queue and everything heard: from the first item again, all of it unheard.
+    func loop() {
+        done = []
+        save()
+        current = items.first
+    }
 
     /// The item before the one playing (nil for the first, or with nothing playing).
     var previous: Item? {
@@ -196,7 +216,7 @@ final class ListeningQueue: ObservableObject {
     private func save() {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let ids = Set(items.map(\.id))
-        try? JSONEncoder().encode(Saved(items: items, last: current?.id ?? lastPlayed, done: Array(done.intersection(ids))))
+        try? JSONEncoder().encode(Saved(items: items, last: current?.id ?? lastPlayed, done: Array(done.intersection(ids)), repeatMode: repeatMode))
             .write(to: file, options: .atomic)
     }
 }

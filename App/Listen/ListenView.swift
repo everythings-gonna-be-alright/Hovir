@@ -383,22 +383,26 @@ struct ListenView: View {
         }
     }
 
-    /// ⏪ or ⏩, as a music player's: a tap moves through the queue (⏩ the next item; ⏪ back to this one's start
-    /// once it has played a few seconds, else the item before); held, it winds the recording (like a tape deck's keys).
-    private func windButton(_ session: ReadingSession, direction: Double) -> some View {
-        Button {
+    /// ⏪ or ⏩, the same in both players, as a music player's: a tap moves through the queue (⏩ the next item,
+    /// dimmed when there's none; ⏪ back to this item's start once it has played a few seconds, else the item before).
+    /// Held: a recording winds like tape; an article steps paragraph by paragraph until let go.
+    private func trackButton(_ session: ReadingSession, direction: Double) -> some View {
+        let ahead = direction > 0
+        let recording = model.recording != nil
+        return Button {
             if heldWind { heldWind = false; return }
-            if direction > 0 {
-                if !queue.upNext.isEmpty { NowPlaying.shared.playNext() }
-            } else if recordingPlace(session, at: .now) * model.recordingDuration > 3 || queue.previous == nil {
-                seekRecording(session, to: 0)
+            if ahead {
+                if queue.next != nil { NowPlaying.shared.playNext() }
+            } else if secondsIn(session) > 3 || queue.previous == nil {
+                if recording { seekRecording(session, to: 0) } else { session.jump(to: 0) }
             } else {
                 NowPlaying.shared.playPrevious()
             }
         } label: {
-            Image(systemName: direction < 0 ? "backward.fill" : "forward.fill").font(.system(size: 26))
+            Image(systemName: ahead ? "forward.fill" : "backward.fill").font(.system(size: 26))
                 .frame(width: 54, height: 54)
                 .contentShape(Circle())   // the whole circle takes the tap
+                .opacity(ahead && queue.next == nil ? 0.35 : 1)
         }
         .buttonStyle(HoldButtonStyle { down in
             windTimer?.cancel()
@@ -408,15 +412,43 @@ struct ListenView: View {
                     try? await Task.sleep(for: .seconds(0.3))
                     guard !Task.isCancelled else { return }
                     heldWind = true
-                    windStart(session, direction: direction)
+                    if recording { windStart(session, direction: direction); return }
+                    while !Task.isCancelled {
+                        ahead ? session.next() : session.previous()
+                        try? await Task.sleep(for: .seconds(0.6))
+                    }
                 }
-            } else if heldWind {
+            } else if heldWind, recording {
                 tapeEnd(session)
             }
         })
         .sensoryFeedback(.impact(weight: .light), trigger: heldWind) { _, now in now }
-        .accessibilityLabel(direction < 0 ? "Previous" : "Next")
-        .accessibilityHint("Touch and hold to wind")
+        .accessibilityLabel(ahead ? "Next" : "Previous")
+        .accessibilityHint(recording ? "Touch and hold to wind" : "Touch and hold to move by paragraph")
+    }
+
+    /// How far into the item playing, in seconds (a recording exactly; an article as the slider estimates it).
+    private func secondsIn(_ session: ReadingSession) -> TimeInterval {
+        model.recording != nil ? recordingPlace(session, at: .now) * model.recordingDuration
+            : ListenFacts.duration(model, session) * session.position(at: .now)
+    }
+
+    /// "2 of 4 in queue" (nil with one item, or one not in the list)
+    private var queuePosition: String? {
+        guard queue.items.count > 1, let id = queue.current?.id, let i = queue.items.firstIndex(where: { $0.id == id }) else { return nil }
+        return String(format: "%lld of %lld in queue".localized, i + 1, queue.items.count)
+    }
+
+    /// Repeat, in the dock: off → the queue → this one → off.
+    private var repeatChip: some View {
+        Button {
+            queue.repeatMode = switch queue.repeatMode { case .off: .all; case .all: .one; case .one: .off }
+        } label: {
+            PlayerChip(symbol: queue.repeatMode == .one ? "repeat.1" : "repeat", text: nil, on: queue.repeatMode != .off)
+        }
+        .accessibilityLabel("Repeat")
+        .accessibilityValue(Text(queue.repeatMode == .off ? "Off" : queue.repeatMode == .all ? "Queue" : "This One"))
+        .sensoryFeedback(.selection, trigger: queue.repeatMode)
     }
 
     private static func clock(_ t: TimeInterval) -> String {
@@ -450,7 +482,7 @@ struct ListenView: View {
 
             // as the text player's: plain ⏪ ⏩ (tap: 15 s; hold: wind) around one solid play button
             HStack(spacing: 44) {
-                windButton(session, direction: -1)
+                trackButton(session, direction: -1)
                 Button {
                     session.state == .playing ? session.pause() : session.play()
                 } label: {
@@ -464,7 +496,7 @@ struct ListenView: View {
                 }
                 .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
                 .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
-                windButton(session, direction: 1)
+                trackButton(session, direction: 1)
             }
             .foregroundStyle(.primary)
 
@@ -479,6 +511,8 @@ struct ListenView: View {
                 .accessibilityLabel("Speed")
                 .accessibilityValue(String(format: "%.1f×", session.speed))
                 .sensoryFeedback(.selection, trigger: session.speed)
+                DockDivider()
+                repeatChip
             }
             .environment(\.playerChipInDock, true)
             .padding(.horizontal, 6)
@@ -584,17 +618,14 @@ struct ListenView: View {
             if model.recording != nil {
                 NowPlayingCard(initial: nil, title: "Recording".localized,
                                subtitle: [model.recordedAt?.formatted(date: .abbreviated, time: .shortened),
-                                          model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil]
+                                          model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil, queuePosition]
                                    .compactMap { $0 }.joined(separator: " · "))
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 6)
             } else {
                 NowPlayingCard(initial: ListenFacts.initial(model), title: session.article.title.isEmpty ? title : session.article.title,
-                               subtitle: [model.url.flatMap(HistoryView.site),
-                                          String(format: "%lld / %lld".localized,
-                                                 min((scrubbing.map { session.line(at: $0) } ?? session.index) + 1, session.lines.count),
-                                                 session.lines.count)].compactMap { $0 }.joined(separator: " · "))
+                               subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 6)
@@ -808,12 +839,7 @@ struct ListenView: View {
 
             // the transport, as Apple's players: plain previous/next, one solid play button between them
             HStack(spacing: 44) {
-                Button { session.previous() } label: {
-                    Image(systemName: "backward.fill").font(.system(size: 26))
-                        .frame(width: 54, height: 54)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel("Previous paragraph")
+                trackButton(session, direction: -1)
                 Button {
                     session.state == .playing ? session.pause() : session.play()
                 } label: {
@@ -827,12 +853,7 @@ struct ListenView: View {
                 }
                 .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
                 .sensoryFeedback(.impact(weight: .light), trigger: session.state == .playing)
-                Button { session.next() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: 26))
-                        .frame(width: 54, height: 54)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel("Next paragraph")
+                trackButton(session, direction: 1)
             }
             .foregroundStyle(.primary)
 
@@ -848,6 +869,8 @@ struct ListenView: View {
                 .accessibilityLabel("Speed")
                 .accessibilityValue(String(format: "%.1f×", session.speed))
                 .sensoryFeedback(.selection, trigger: session.speed)
+                DockDivider()
+                repeatChip
                 // a recording is heard as it was said: no voice to pick, nothing to translate
                 if model.recording == nil {
                     DockDivider()

@@ -75,7 +75,15 @@ final class NowPlaying: ObservableObject {
                 // (after it, else one left halfway earlier in the list)
                 if m.session?.state == .finished, let item = self.item {
                     self.queue.finished(item)
-                    if self.queue.nextUnfinished != nil { self.queue.playOn() }
+                    switch self.queue.repeatMode {
+                    case .one:
+                        m.session?.play()   // the same item again, from its start
+                    case .all where self.queue.nextUnfinished == nil:
+                        // everything heard: the queue from its first item again (one item alone: it again)
+                        if self.queue.items.first?.id == item.id { self.queue.loop(); m.session?.play() } else { self.queue.loop() }
+                    default:
+                        if self.queue.nextUnfinished != nil { self.queue.playOn() }
+                    }
                 }
             }
         }
@@ -106,9 +114,10 @@ struct MiniPlayer: View {
 }
 
 /// The mini player, ring and skip: the tile, the title with the site and the time left, pause inside a ring that
-/// fills as the reading goes on, and a button to the next paragraph. A tap elsewhere opens the player.
+/// fills as the reading goes on, and the next item of the queue (as the player's ⏩). A tap elsewhere opens the player.
 private struct MiniPlayerRow: View {
     @ObservedObject var nowPlaying: NowPlaying
+    @ObservedObject private var queue = ListeningQueue.shared
     @ObservedObject var model: ListenModel
     @ObservedObject var session: ReadingSession
 
@@ -142,10 +151,12 @@ private struct MiniPlayerRow: View {
                 }
                 .accessibilityLabel(session.state == .playing ? "Pause" : "Play")
                 .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
-                Button { session.next() } label: {
+                Button { nowPlaying.playNext() } label: {
                     Image(systemName: "forward.fill").font(.body).frame(width: 32, height: 36)
                 }
-                .accessibilityLabel("Next paragraph")
+                .disabled(queue.next == nil)
+                .opacity(queue.next == nil ? 0.35 : 1)
+                .accessibilityLabel("Next")
             }
         }
         .buttonStyle(.plain)

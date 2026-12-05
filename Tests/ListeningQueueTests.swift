@@ -53,6 +53,39 @@ struct ListeningQueueTests {
         #expect(q.items.map(\.source) == [page1, page2, text])
     }
 
+    /// ⏩ at the last item: nothing, unless the queue repeats; then the first item again.
+    @Test func nextWrapsWhenTheQueueRepeats() {
+        let q = ListeningQueue(file: file)
+        q.add(page1); q.add(page2)
+        q.advance()
+        #expect(q.next == nil)
+        q.repeatMode = .all
+        #expect(q.next?.source == page1)
+        q.advance()
+        #expect(q.current?.source == page1)
+        q.repeatMode = .one   // repeating one item: ⏩ still moves on
+        #expect(q.next?.source == page2)
+    }
+
+    /// Repeating the queue, everything heard: it starts over from the first item, all of it unheard again.
+    @Test func loopStartsOverFromTheFirst() {
+        let q = ListeningQueue(file: file)
+        q.add(page1); q.add(page2)
+        q.finished(q.current!); q.advance(); q.finished(q.current!)
+        #expect(q.nextUnfinished == nil)
+        q.loop()
+        #expect(q.current?.source == page1)
+        #expect(q.nextUnfinished?.source == page2)
+    }
+
+    /// The repeat setting is kept across launches.
+    @Test func repeatIsKept() {
+        let q = ListeningQueue(file: file)
+        q.add(page1)
+        q.repeatMode = .one
+        #expect(ListeningQueue(file: file).repeatMode == .one)
+    }
+
     /// Picking any item plays it, earlier or later in the list; the list stays as it is.
     @Test func playAnyItem() {
         let q = ListeningQueue(file: file)
