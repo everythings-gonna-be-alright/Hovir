@@ -1,68 +1,166 @@
 import WebKit
 
 /// tinylid (tinyasr's spoken language ID: 60 languages, a 4 MB model) in a hidden web view: iOS runs WebAssembly
-/// only inside WebKit. Given a phrase's audio (16 kHz mono), the probability of each language. Used for
-/// translation pairs whose two languages are in different speech models (LanguageDetection). Files come from the
-/// app bundle through its own URL scheme: nothing is loaded from the network.
+/// only inside WebKit. Given a phrase's audio (16 kHz mono), the probability of each language. Used for Automatic
+/// (LanguageWatch) and for translation pairs whose two languages are in different speech models
+/// (LanguageDetection). Files come from the app bundle through its own URL scheme: nothing is loaded from the network.
+///
+/// Every request comes back, nil when there's no answer: the web view's process may be killed (memory), its page
+/// may fail to load or stop answering. Then the waiting requests get nil and the next one builds a new web view;
+/// after a few failures in a row it rests a while, and requests get nil at once.
 @MainActor
-final class LanguageID: NSObject, WKScriptMessageHandler {
+final class LanguageID: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let shared = LanguageID()
+
+    /// failures in a row (killed, not loaded, no answer in time) before it rests
+    static let maxFailures = 3
+
+    private let page: String
+    /// a request's time, loading included (the model loads in ~0.2 s; an answer takes a few ms)
+    private let timeout: Duration
+    /// seconds of rest after maxFailures
+    private let rest: TimeInterval
 
     private var webView: WKWebView?
     private var languages: [String] = []
     private var ready = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// requests made before the page was ready, sent once it is
+    private var queued: [(id: Int, b64: String)] = []
     private var pending: [Int: CheckedContinuation<[String: Float]?, Never>] = [:]
     private var seq = 0
+    private var failures = 0
+    private var restUntil = Date.distantPast
+    /// web views built so far (tests)
+    private(set) var builds = 0
+    #if DEBUG
+    /// the web view's process (tests kill it)
+    var processID: pid_t? { (webView?.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value }
+    #endif
+
+    init(page: String = LanguageID.page, timeout: Duration = .seconds(3), rest: TimeInterval = 60) {
+        self.page = page
+        self.timeout = timeout
+        self.rest = rest
+    }
 
     /// Builds the web view and loads the model (~0.2 s); predict does it too, this just does it ahead.
     func prepare() {
-        guard webView == nil else { return }
+        guard webView == nil, Date() >= restUntil else { return }
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleFiles(), forURLScheme: BundleFiles.scheme)
         config.userContentController.add(WeakHandler(self), name: "lid")
         let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
         webView = view
-        view.loadHTMLString(Self.page, baseURL: URL(string: "\(BundleFiles.scheme)://lid/"))
+        builds += 1
+        view.loadHTMLString(page, baseURL: URL(string: "\(BundleFiles.scheme)://lid/"))
     }
 
     /// Each language's probability for this audio (the last 10 s at most), or nil if tinylid isn't working.
     func predict(_ pcm: [Float]) async -> [String: Float]? {
+        guard Date() >= restUntil else { return nil }
         prepare()
-        if !ready { await withCheckedContinuation { waiting.append($0) } }
-        guard ready, let webView else { return nil }
         let clip = pcm.suffix(16_000 * 10)
         let b64 = clip.withUnsafeBufferPointer { Data(buffer: $0) }.base64EncodedString()
         seq += 1
-        let id = seq
+        let id = seq, timeout = timeout
         return await withCheckedContinuation { cont in
             pending[id] = cont
-            webView.evaluateJavaScript("lid.predict(\(id), '\(b64)')")
+            if ready { send(id, b64) } else { queued.append((id, b64)) }
+            Task { [weak self] in
+                try? await Task.sleep(for: timeout)
+                guard let self, self.pending[id] != nil else { return }
+                NSLog("Hovir tinylid: no answer in time")
+                self.failed()
+            }
         }
     }
 
+    /// Memory is short (MemoryRelief): the web view goes unless a request is waiting; the next request builds it
+    /// again. Returns whether it went.
+    @discardableResult
+    func release() -> Bool {
+        guard webView != nil, pending.isEmpty else { return false }
+        webView?.navigationDelegate = nil
+        webView = nil
+        ready = false
+        languages = []
+        queued = []
+        return true
+    }
+
+    /// The web view's process ended (WebKit tells the navigation delegate; tests call it directly).
+    func contentProcessEnded() {
+        NSLog("Hovir tinylid: web view's process ended")
+        failed()
+    }
+
+    private func send(_ id: Int, _ b64: String) {
+        webView?.evaluateJavaScript("lid.predict(\(id), '\(b64)')")
+    }
+
+    private func finish(_ id: Int, _ probs: [String: Float]?) {
+        pending.removeValue(forKey: id)?.resume(returning: probs)
+    }
+
+    /// The web view is gone or broken: waiting requests get nil, the next request builds a new one (or, after
+    /// maxFailures in a row, none for a while).
+    private func failed() {
+        webView?.navigationDelegate = nil
+        webView = nil
+        ready = false
+        languages = []
+        queued = []
+        let waiting = pending
+        pending = [:]
+        waiting.values.forEach { $0.resume(returning: nil) }
+        failures += 1
+        if failures >= Self.maxFailures {
+            failures = 0
+            restUntil = Date().addingTimeInterval(rest)
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === self.webView else { return }
+        contentProcessEnded()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard webView === self.webView else { return }
+        NSLog("Hovir tinylid: page failed: %@", error.localizedDescription)
+        failed()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        self.webView(webView, didFail: navigation, withError: error)
+    }
+
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let m = message.body as? [String: Any], let type = m["type"] as? String else { return }
+        guard message.webView === webView, let m = message.body as? [String: Any], let type = m["type"] as? String else { return }
         switch type {
         case "ready":
             languages = m["langs"] as? [String] ?? []
-            ready = !languages.isEmpty
-            waiting.forEach { $0.resume() }; waiting = []
+            guard !languages.isEmpty else { failed(); return }
+            ready = true
+            let waiting = queued
+            queued = []
+            waiting.forEach { send($0.id, $0.b64) }
         case "probs":
-            guard let id = m["id"] as? Int, let cont = pending.removeValue(forKey: id) else { return }
+            guard let id = m["id"] as? Int else { return }
             let values = (m["probs"] as? [NSNumber])?.map(\.floatValue)
-            cont.resume(returning: values.map { v in
-                Dictionary(uniqueKeysWithValues: zip(languages, v))
-            })
+            if values != nil { failures = 0 }
+            finish(id, values.map { v in Dictionary(uniqueKeysWithValues: zip(languages, v)) })
         case "error":
             NSLog("Hovir tinylid: %@", String(describing: m["text"]))
-            waiting.forEach { $0.resume() }; waiting = []
+            failed()
         default:
             break
         }
     }
 
-    private static let page = """
+    /// the page: tinylid.wasm and tinylid.bin loaded, then lid.predict(id, base64 PCM) posts each answer
+    static let page = """
     <!doctype html><meta charset="utf-8"><script>
     const post = m => webkit.messageHandlers.lid.postMessage(m);
     let ex, h, n;

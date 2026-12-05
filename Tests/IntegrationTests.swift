@@ -59,6 +59,20 @@ struct IntegrationTests {
         #expect(!next.text.isEmpty)
     }
 
+    /// Memory short (MemoryRelief): the speech model let go between two files, the second loads it again and reads
+    /// the same words.
+    @Test func recognizerLetGoLoadsAgain() async throws {
+        let first = try await automatic {
+            try await DictationService.shared.transcribeFile(Fixture.url("voice-en.ogg")) { _ in }
+        }
+        DictationService.shared.releaseRecognizer()
+        let second = try await automatic {
+            try await DictationService.shared.transcribeFile(Fixture.url("voice-en.ogg")) { _ in }
+        }
+        #expect(!first.text.isEmpty)
+        #expect(second.text == first.text)
+    }
+
     // MARK: a shared page, read aloud
 
     /// A link shared from Safari: fetched (through the network policy's checks), its article found among the

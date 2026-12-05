@@ -9,6 +9,7 @@ struct HovirApp: App {
 
     init() {
         AppLanguage.apply()  // Russian phone: Ukrainian, before the first string is read
+        MemoryRelief.start()  // memory short, or in the background: the speech model, voices and tinylid let go
         #if DEBUG
         // HOVIR_TOUR: show the welcome tour again from its first page (as Settings › Welcome Tour does)
         if ProcessInfo.processInfo.environment["HOVIR_TOUR"] != nil {
@@ -153,6 +154,8 @@ struct HovirApp: App {
                     try? await Task.sleep(for: .seconds(1))  // after the pair change has retranslated the (empty) feed
                     PhraseFeed.shared.demo(plain: kind.hasPrefix("plain"), ukrainian: kind == "plain-uk", lang: lang ?? "en")
                 }
+                // HOVIR_MEMORY_WARNING / HOVIR_MEMORY_TEST: MemoryRelief checked (App/Debug/MemoryTest.swift)
+                .task { await MemoryTest.run() }
                 .task {
                     guard ProcessInfo.processInfo.environment["HOVIR_TTS_TEST"] != nil else { return }
                     try? await Task.sleep(for: .seconds(2))

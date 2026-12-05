@@ -255,6 +255,15 @@ final class DictationService: ObservableObject {
         fail(String(format: "Audio: %@".localized, error.localizedDescription))
     }
 
+    /// Memory is short (MemoryRelief): the speech model goes unless it's recording or transcribing (a file holds the
+    /// queue until it's done). The next recording or file loads it again (startListening, loadRecognizer).
+    func releaseRecognizer() {
+        queue.async {
+            guard !self.recording, self.recognizer != nil else { return }
+            self.recognizer = nil
+        }
+    }
+
     private func sessionOpened() {
         queue.async {
             guard self.recognizer == nil else { return }
@@ -360,6 +369,10 @@ final class DictationService: ObservableObject {
             let several = codes.split(separator: ",").map(String.init)
             self.watch = nil
             self.watchToken &+= 1
+            // a check from the last recording may still be out: this one doesn't wait for it (its late answer is
+            // dropped by the token)
+            self.watchBusy = false
+            self.lidBusy = false
             if self.lidPair == nil, several.count > 1, let r = self.recognizer, several.allSatisfy(r.model.languages.contains) {
                 let w = LanguageWatch(langs: several, start: UserDefaults.standard.string(forKey: Self.lastAutoLangKey) ?? "")
                 self.watch = w
@@ -779,7 +792,8 @@ final class DictationService: ObservableObject {
             answer.probs = await LanguageID.shared.predict(clip)
             done.signal()
         }
-        return done.wait(timeout: .now() + 10) == .success ? answer.probs : nil
+        // LanguageID answers within its own time limit (3 s); this only guards against its never coming back
+        return done.wait(timeout: .now() + 6) == .success ? answer.probs : nil
     }
 
     // MARK: plumbing
