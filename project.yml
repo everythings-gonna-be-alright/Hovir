@@ -242,6 +242,7 @@ targets:
       - Intents
       - LiveActivity
       - path: Shared/Shared.swift
+      - path: Shared/HistoryQueue.swift  # Bridge's keyboard history queue
       - path: Shared/Theme.swift
       - path: Shared/AppLanguage.swift
       - path: Shared/SpeechModels.swift

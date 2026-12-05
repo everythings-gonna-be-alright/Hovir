@@ -301,6 +301,7 @@ enum RecordingScope: String, CaseIterable {
 
 extension Bridge {
     private static var dir: URL { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)! }
+    /// the old single-file queue (read once, for entries an older keyboard left)
     private static var queueURL: URL { dir.appendingPathComponent("history-queue.json") }
     private static var translateURL: URL { dir.appendingPathComponent("translate.txt") }
 
@@ -315,18 +316,15 @@ extension Bridge {
     /// The keyboard's recordings until the app files them (WAV, 16 kHz mono 16-bit).
     static var keyboardAudioDir: URL { dir.appendingPathComponent("kb-audio", isDirectory: true) }
 
-    static func queueHistory(_ item: QueuedDictation) {
-        var all = (try? JSONDecoder().decode([QueuedDictation].self, from: Data(contentsOf: queueURL))) ?? []
-        all.append(item)
-        try? JSONEncoder().encode(all).write(to: queueURL, options: .atomic)
+    /// the keyboard's dictations waiting for the app: one file each (HistoryQueue)
+    private static var historyQueue: HistoryQueue {
+        HistoryQueue(dir: dir.appendingPathComponent("history-queue", isDirectory: true), legacy: queueURL)
     }
 
+    static func queueHistory(_ item: QueuedDictation) { try? historyQueue.add(item) }
+
     /// Reads and clears the queue.
-    static func takeQueuedHistory() -> [QueuedDictation] {
-        guard let data = try? Data(contentsOf: queueURL) else { return [] }
-        try? FileManager.default.removeItem(at: queueURL)
-        return (try? JSONDecoder().decode([QueuedDictation].self, from: data)) ?? []
-    }
+    static func takeQueuedHistory() -> [QueuedDictation] { historyQueue.take() }
 
     /// Two-way live translation, shared by the app and the keyboard: "" = off, else a pair id ("uk-en").
     /// Each phrase is translated from the language it was spoken in to the other side of the pair.
