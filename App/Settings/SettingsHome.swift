@@ -266,7 +266,7 @@ private struct SettingsBackdropView: View {
     var body: some View {
         let from = SettingsBackdrop.colors(backdrop.from), to = SettingsBackdrop.colors(backdrop.tint)
         ZStack {
-            Color.page
+            Color(.systemGroupedBackground)  // under solid cards, as Apple's grouped lists
             // 1 at rest (and on a page that opens after the fade), 0 → 1 over each new fade
             Color.clear.keyframeAnimator(initialValue: 1.0, trigger: backdrop.fades) { _, p in
                 ButtonLight(fromBottom: 60, ambient: true,
@@ -296,7 +296,7 @@ private struct SettingsBackground: ViewModifier {
         } else {
             content.background {
                 ZStack {
-                    Color.page
+                    Color(.systemGroupedBackground)
                     ButtonLight(fromBottom: 60, ambient: true, tint: area.color)
                         .opacity(SettingsBackdrop.strength)
                 }
@@ -313,7 +313,8 @@ extension View {
         modifier(SettingsBackground(area: area))
     }
 
-    /// Settings' surface: Liquid Glass, blurring the page's coloured light behind it (a material before iOS 26).
+    /// Settings' surface: a solid card, as Apple's grouped lists. Content, so not Liquid Glass (Apple: glass is for the
+    /// controls floating above content, never the content layer); a tint is laid over it.
     func settingsSurface(cornerRadius: CGFloat = Radius.card + 4, tint: Color? = nil) -> some View {
         modifier(SettingsSurface(cornerRadius: cornerRadius, tint: tint))
     }
@@ -324,7 +325,11 @@ private struct SettingsSurface: ViewModifier {
     var tint: Color? = nil
 
     func body(content: Content) -> some View {
-        content.glass(in: .rect(cornerRadius: cornerRadius, style: .continuous), tint: tint)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content.background {
+            shape.fill(Color(.secondarySystemGroupedBackground))
+                .overlay { if let tint { shape.fill(tint) } }
+        }
     }
 }
 

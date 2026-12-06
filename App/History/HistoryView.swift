@@ -1058,22 +1058,20 @@ private extension View {
 
 }
 
-/// How History's list is drawn: `glass` (the shipping look). The others are design previews in Debug builds only
-/// (HOVIR_HISTORY_LOOK=grouped / plain / cards).
+/// How History's list is drawn: `grouped` (shipping: solid cards, as Apple's grouped lists; content is never Liquid
+/// Glass). The others are design previews in Debug builds only (HOVIR_HISTORY_LOOK=plain / cards).
 enum HistoryLook: String {
-    case glass, grouped, plain, cards
+    case grouped, plain, cards
     static let current: HistoryLook = {
         #if DEBUG
         if let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_LOOK"], let look = HistoryLook(rawValue: v) { return look }
         #endif
-        return .glass
+        return .grouped
     }()
 }
 
-/// A slice of a day's card. Not Liquid Glass itself: each glass element sets its own brightness from what's behind
-/// it, so the slices came out in steps of different shades with a notch in the rim at every join (a material's blur
-/// stopped at each row's edge too). A see-through fill lets the page's light through pixel by pixel, so the slices
-/// meet without a seam; a thin rim and a soft shadow give it glass's edge.
+/// A slice of a day's card: solid, so the slices meet without a seam (glass per row came out in steps of shade, and
+/// Apple keeps Liquid Glass off content anyway). Open: the entry shown beside the list (two panes), tinted.
 private struct DayCardSurface: View {
     let shape: UnevenRoundedRectangle
     let open: Bool
@@ -1081,28 +1079,14 @@ private struct DayCardSurface: View {
 
     var body: some View {
         switch HistoryLook.current {
-        case .grouped: shape.fill(Color(.secondarySystemGroupedBackground))
+        case .grouped:
+            shape.fill(Color(.secondarySystemGroupedBackground))
+                .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
         case .plain: Color.clear
         case .cards:
             shape.fill(.regularMaterial)
                 .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.06), radius: 8, y: 2)
-        case .glass: glassLike
         }
-    }
-
-    @ViewBuilder private var glassLike: some View {
-        let dark = scheme == .dark
-        // Settings' glass cards as measured on screen: grey 42 on black (dark), near-white (light)
-        shape.fill(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.82))
-            .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
-            .overlay {
-                // glass's rim: a hairline, lit from the top
-                shape.strokeBorder(
-                    LinearGradient(colors: dark ? [.white.opacity(0.2), .white.opacity(0.07)] : [.black.opacity(0.05), .black.opacity(0.09)],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(dark ? 0.3 : 0.06), radius: 10, y: 3)
     }
 }
 
