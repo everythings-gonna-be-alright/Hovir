@@ -68,18 +68,12 @@ struct OnboardingView: View {
             .padding(.horizontal, 20)
             .padding(.top, 8)
 
-            Group {
-                switch step {
-                case 0: welcome
-                // the microphone first, then everything about the keyboard in a row: pick it, add it, try it
-                case 1: microphone
-                case 2: keyboardChoice
-                case 3: addKeyboard
-                case 4: tryKeyboard
-                case 5: voices
-                case 6: sharing
-                default: done
-                }
+            // the page as it is where it fits (every phone); on a short screen (iPhone Duo's cover screen) it
+            // scrolls, so it doesn't push the top row and the button off the screen
+            ViewThatFits(in: .vertical) {
+                page
+                ScrollView { page.padding(.vertical, 8) }
+                    .scrollBounceBehavior(.basedOnSize)
             }
             .frame(maxHeight: .infinity)
             // forward: the new page comes in from the right; back: from the left
@@ -122,6 +116,20 @@ struct OnboardingView: View {
     }
 
     // MARK: steps
+
+    @ViewBuilder private var page: some View {
+        switch step {
+        case 0: welcome
+        // the microphone first, then everything about the keyboard in a row: pick it, add it, try it
+        case 1: microphone
+        case 2: keyboardChoice
+        case 3: addKeyboard
+        case 4: tryKeyboard
+        case 5: voices
+        case 6: sharing
+        default: done
+        }
+    }
 
     private var welcome: some View {
         StepLayout(symbol: "hovir.logo", tile: .brand, title: "Speak, translate, listen.",

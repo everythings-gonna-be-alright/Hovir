@@ -93,4 +93,29 @@ struct ReadableLayoutTests {
         let fold = CGRect(x: 40, y: 0, width: 20, height: 900)
         #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: [fold]) == .single)
     }
+
+    // MARK: the hang, half folded (layout must settle)
+
+    /// The width wobbling in its last digit (459.3333333333333 / 459.33333333333337, as layout reported it half
+    /// folded) must give the very same margins and split, or each new value lays out again, forever.
+    @Test func aWobbleInTheLastDigitChangesNothing() {
+        let fold = CGRect(x: 447.5, y: -82, width: 40, height: 669)
+        #expect(ReadableLayout.margins(width: 459.3333333333333, divisions: [fold])
+            == ReadableLayout.margins(width: 459.33333333333337, divisions: [fold]))
+        let wide = CGRect(x: 306.5000001, y: 0, width: 40, height: 669)
+        #expect(ReadableLayout.split(size: CGSize(width: 653.0000001, height: 600), divisions: [wide])
+            == ReadableLayout.split(size: CGSize(width: 652.9999999, height: 600), divisions: [CGRect(x: 306.4999999, y: 0, width: 40, height: 669)]))
+    }
+
+    /// A pane that only reaches into the fold's margin (not its middle) keeps its column: nothing moves.
+    @Test func reachingIntoTheFoldsMarginOnly() {
+        let fold = CGRect(x: 447.5, y: 0, width: 40, height: 669)   // its middle at 467.5
+        #expect(ReadableLayout.margins(width: 459.33, divisions: [fold]) == .init())
+    }
+
+    /// Margins come in whole points.
+    @Test func marginsAreWholePoints() {
+        let m = ReadableLayout.margins(width: 1000.6, divisions: [], maxWidth: 600)
+        #expect(m.leading == m.leading.rounded() && m.trailing == m.trailing.rounded())
+    }
 }

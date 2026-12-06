@@ -328,6 +328,7 @@ struct HistoryView: View {
                         Button("Transcribe Audio File", systemImage: "waveform.badge.plus") { importing = true }
                             .tint(.primary)
                     }
+                    .horizontalOnly()  // beside Select, not alone in iPhone Duo's side column
                 }
                 if !selecting && !history.items.isEmpty {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
@@ -566,6 +567,9 @@ private struct FilterChips: View {
             chips.padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) { chips.padding(.horizontal, 16) }
                 .scrollClipDisabled()
+                // cut at the list's sides (on a phone, the screen's), not above and below: on iPhone Duo's cover
+                // screen the chips ran on under the status column beside the list
+                .mask { Rectangle().padding(.vertical, -20) }
         }
         .sensoryFeedback(.selection, trigger: filter)
     }

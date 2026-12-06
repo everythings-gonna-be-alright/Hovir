@@ -706,6 +706,12 @@ struct ButtonLight: View {
             .opacity(ambient ? (scheme == .dark ? 0.5 : 0.6) : 1)
             .animation(.smooth(duration: 0.12), value: voice)
             .animation(.smooth(duration: 0.6), value: on)
+            // a new size or place (the screen turned, unfolded, a pane appeared): there at once. Swept into the
+            // breathing's slow ease, the lights glided across the screen for a second or two after a rotation.
+            .transaction(value: [g.size.width, g.size.height, fromBottom]) { t in
+                t.animation = nil
+                t.disablesAnimations = true
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

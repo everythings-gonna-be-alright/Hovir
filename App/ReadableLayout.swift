@@ -16,16 +16,24 @@ enum ReadableLayout {
     /// The column's margins in a container `width` wide. `divisions`: active fold regions in the container's
     /// coordinates, margins included. A fold running down (taller than wide) that the centred column would cross
     /// puts the column on its larger side; one running across leaves it: text scrolls past it.
+    /// Whole points throughout: layout reports sizes that wobble in their last digit (459.3333333333333, then
+    /// …37), and margins that followed would lay the view out again each time, forever (the player hung half folded).
     static func margins(width: CGFloat, divisions: [CGRect], maxWidth: CGFloat = maxWidth) -> Margins {
+        let width = whole(width)
         var lo: CGFloat = 0, hi = width
         let column = centred(lo, hi, maxWidth)
-        if let fold = divisions.first(where: { $0.height > $0.width && $0.maxX > column.lo && $0.minX < column.hi }) {
-            let left = max(0, fold.minX), right = min(width, fold.maxX)
+        // only a fold whose middle runs through the column (a pane reaching into its margin is fine)
+        if let fold = divisions.first(where: { $0.height > $0.width && $0.midX > column.lo && $0.midX < column.hi }) {
+            let left = max(0, whole(fold.minX)), right = min(width, whole(fold.maxX))
             if left >= width - right { hi = left } else { lo = right }
         }
         let c = centred(lo, hi, maxWidth)
-        return Margins(leading: c.lo, trailing: width - c.hi)
+        return Margins(leading: whole(c.lo), trailing: whole(width - c.hi))
     }
+
+    /// A whole point, the layout's noise in the last digits trimmed first (so 306.4999999 and 306.5000001, the
+    /// same edge, both come out 307).
+    static func whole(_ x: CGFloat) -> CGFloat { ((x * 1000).rounded() / 1000).rounded() }
 
     private static func centred(_ lo: CGFloat, _ hi: CGFloat, _ maxWidth: CGFloat) -> (lo: CGFloat, hi: CGFloat) {
         let extra = max(0, (hi - lo) - maxWidth) / 2
@@ -77,7 +85,10 @@ enum ReadableLayout {
     /// `share`: the first pane's part of a wide screen with no fold. `stacks`: whether this screen can go one
     /// above the other (a list can't: it scrolls across the fold instead).
     static func split(size: CGSize, divisions: [CGRect], share: CGFloat = 0.5, stacks: Bool = true) -> Split {
-        for fold in divisions {
+        // whole points, as the margins: a wobbling last digit mustn't lay the panes out again
+        let size = CGSize(width: whole(size.width), height: whole(size.height))
+        for f in divisions {
+            let fold = CGRect(x: whole(f.minX), y: whole(f.minY), width: whole(f.width), height: whole(f.height))
             if fold.height > fold.width {   // down the screen
                 let lead = max(0, fold.minX), rest = size.width - min(size.width, fold.maxX)
                 if lead >= minPane && rest >= minPane { return .sideBySide(lead: lead, gap: fold.maxX - lead) }

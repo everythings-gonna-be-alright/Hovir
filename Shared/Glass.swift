@@ -117,3 +117,11 @@ extension View {
         modifier(FadingEdges(fade: fade, reach: reach, under: under))
     }
 }
+
+extension ToolbarContent {
+    /// iOS 27.1: kept in the navigation bar, never moved into the side column (iPhone Duo's vertical bar).
+    @ToolbarContentBuilder
+    func horizontalOnly() -> some ToolbarContent {
+        if #available(iOS 27.1, *) { self.axisBehavior(.horizontalOnly) } else { self }
+    }
+}
