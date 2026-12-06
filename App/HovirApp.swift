@@ -198,7 +198,7 @@ struct HovirApp: App {
     }
 }
 
-enum AppTab: Hashable { case dictate, history, settings }
+enum AppTab: Int, Hashable { case dictate, history, settings }
 
 struct RootView: View {
     @EnvironmentObject private var service: DictationService
@@ -220,6 +220,8 @@ struct RootView: View {
         false
         #endif
     }
+    /// the tab left last: the new one slides in from its side
+    @State private var tabFrom: AppTab = .dictate
     @State private var tab: AppTab = {
         #if DEBUG
         // HOVIR_TAB=settings|history: open on that tab (simulator screenshots)
@@ -245,18 +247,27 @@ struct RootView: View {
         #endif
     }
 
+    private func go(_ new: AppTab) {
+        guard new != tab else { return }
+        tabFrom = tab
+        tab = new
+    }
+
+    /// the side a tab's screen comes in from: the right when the tab left was to its left, and the other way
+    private func edge(_ t: AppTab) -> CGFloat { tabFrom.rawValue < t.rawValue ? 1 : -1 }
+
     private var tabs: some View {
-        TabView(selection: $tab) {
+        TabView(selection: Binding(get: { tab }, set: go)) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
-                DictateView(openSettings: { tab = .settings }).tint(Color("AccentColor")).tabEntrance(tab == .dictate)
+                DictateView(openSettings: { go(.settings) }).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history)
+                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history))
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings)
+                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings))
             }
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
@@ -269,7 +280,7 @@ struct RootView: View {
         .task {
             guard let later = ProcessInfo.processInfo.environment["HOVIR_TAB_LATER"] else { return }
             try? await Task.sleep(for: .seconds(4))
-            tab = later == "history" ? .history : .settings
+            go(later == "history" ? .history : .settings)
         }
         #endif
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
@@ -322,8 +333,8 @@ struct RootView: View {
             MemoRecorderSheet().presentationDetents([.medium])
         }
         // a Siri / Shortcuts action (dictate, translate) wants the Dictate tab
-        .onReceive(NotificationCenter.default.publisher(for: .hovirShowDictate)) { _ in tab = .dictate }
-        .onReceive(NotificationCenter.default.publisher(for: .hovirShowHistory)) { _ in tab = .history }
+        .onReceive(NotificationCenter.default.publisher(for: .hovirShowDictate)) { _ in go(.dictate) }
+        .onReceive(NotificationCenter.default.publisher(for: .hovirShowHistory)) { _ in go(.history) }
         .bottomAccessory(isEnabled: service.state == .listening && tab != .dictate && !nowPlaying.makingRoom) {
             ListeningAccessory()
         }
@@ -549,17 +560,19 @@ enum DemoArticle {
 }
 #endif
 
-/// A tab's screen coming in when its tab is picked: a quick fade from a touch smaller, instead of the system's
-/// instant swap (only the fade with Reduce Motion on).
+/// A tab's screen coming in when its tab is picked: it slides in from the side of the tab left (from the right
+/// when going right), fading in, instead of the system's instant swap (only the fade with Reduce Motion on).
 private struct TabEntrance: ViewModifier {
     let selected: Bool
+    /// 1: in from the right, -1: from the left
+    let from: CGFloat
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            .offset(x: shown || reduceMotion ? 0 : from * 70)
             // a tab's first visit: its screen is made already picked, so no change comes
             .onAppear { if selected && !shown { comeIn() } }
             .onChange(of: selected) {
@@ -571,10 +584,10 @@ private struct TabEntrance: ViewModifier {
     }
 
     private func comeIn() {
-        DispatchQueue.main.async { withAnimation(.smooth(duration: 0.3)) { shown = true } }
+        DispatchQueue.main.async { withAnimation(.smooth(duration: 0.34)) { shown = true } }
     }
 }
 
 private extension View {
-    func tabEntrance(_ selected: Bool) -> some View { modifier(TabEntrance(selected: selected)) }
+    func tabEntrance(_ selected: Bool, from: CGFloat) -> some View { modifier(TabEntrance(selected: selected, from: from)) }
 }
