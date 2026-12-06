@@ -224,6 +224,8 @@ final class NaturalVoice: NSObject, ObservableObject {
     // MARK: speaking
 
     /// false: not available, the caller falls back to Apple's voice.
+    /// In order: the enhanced voice for the language (Holos for Ukrainian, Kokoro for English), else the natural
+    /// voice, else (false) Apple's; an enhanced voice that fails to load falls back the same way (fallBack).
     /// Sentence by sentence: the first one plays while the rest are synthesized, so speech starts after one
     /// sentence's synthesis rather than the whole text's.
     func speak(_ text: String, lang: String) -> Bool {
@@ -231,7 +233,17 @@ final class NaturalVoice: NSObject, ObservableObject {
         if lang == "uk", HolosVoice.shared.usable { return speakHolos(text) }
         // English goes to Kokoro the same way
         if lang == "en", KokoroVoice.shared.usable { return speakKokoro(text) }
-        guard ready else { return false }
+        return speakNatural(text, lang: lang)
+    }
+
+    /// An enhanced voice couldn't speak (its model failed to load or to run): the natural voice, else Apple's.
+    private func fallBack(_ text: String, lang: String) {
+        if !speakNatural(text, lang: lang) { Speaker.shared.speakSystem(text, lang: lang) }
+    }
+
+    /// The natural voice (Supertonic), in any of its languages. false: not installed, off, or not its language.
+    private func speakNatural(_ text: String, lang: String) -> Bool {
+        guard ready, Supertonic.languages.contains(lang) else { return false }
         preload()
         let mine = requests.next(), voice = self.voice
         let key = Self.preparedKey("st", voice, lang, text)
@@ -347,7 +359,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                 defer { DispatchQueue.main.async { HolosVoice.shared.loading = false } }
                 do { self.holos = try HolosEngine(dir: HolosVoice.dir) } catch {
                     NSLog("Hovir HolosTTS: %@", error.localizedDescription)
-                    DispatchQueue.main.async { if self.requests.isCurrent(mine) { Speaker.shared.speakSystem(text, lang: "uk") } }
+                    DispatchQueue.main.async { if self.requests.isCurrent(mine) { self.fallBack(text, lang: "uk") } }
                     return
                 }
             }
@@ -375,7 +387,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                     case .success: break
                     case .failure(let error):
                         NSLog("Hovir HolosTTS: %@", error.localizedDescription)
-                        if isFirst { Speaker.shared.speakSystem(text, lang: "uk") }
+                        if isFirst { self.fallBack(text, lang: "uk") }
                     }
                 }
             }
@@ -404,7 +416,7 @@ final class NaturalVoice: NSObject, ObservableObject {
             guard let self else { return }
             if self.playPrepared(key, request: mine) { return }
             guard let kokoro = self.loadKokoro() else {
-                DispatchQueue.main.async { if self.requests.isCurrent(mine) { Speaker.shared.speakSystem(text, lang: "en") } }
+                DispatchQueue.main.async { if self.requests.isCurrent(mine) { self.fallBack(text, lang: "en") } }
                 return
             }
             var first = true
@@ -430,7 +442,7 @@ final class NaturalVoice: NSObject, ObservableObject {
                     case .success: break
                     case .failure(let error):
                         NSLog("Hovir Kokoro: %@", error.localizedDescription)
-                        if isFirst { Speaker.shared.speakSystem(text, lang: "en") }
+                        if isFirst { self.fallBack(text, lang: "en") }
                     }
                 }
             }

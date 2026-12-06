@@ -64,8 +64,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let code = lang ?? (text.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } ? "uk" : "en")
         current = text
         phase = .preparing
-        // the natural voice speaks Ukrainian and English; any other language goes to Apple's voice for it
-        if ["uk", "en"].contains(code), engine?(text, code) == true { naturalPlaying = true; return }
+        // the app's voices first (an enhanced one for Ukrainian / English, else the natural voice, in any of its
+        // languages); Apple's voice only when none of them can (the engine says false; none in the extensions)
+        if engine?(text, code) == true { naturalPlaying = true; return }
         speakSystem(text, lang: code)
     }
 
