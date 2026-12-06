@@ -57,7 +57,8 @@ Rules:
 - **Main page.** One row per area, each with a `detail` line saying what it holds and its current value. Then
   Support, then About. About's first row is the setup status (`SetupStatusRow`): one row only. It shows ready (a
   green seal), or what's left with the next step's button.
-- **Name: "Settings".** The look is what has to differ from iOS Settings, not the name.
+- **Names.** The tab is "Settings"; the main page's title is "Hovir Settings" (whose settings these are). Above all, the
+  look must differ from iOS Settings.
 - **Every row explains itself.** Use the `detail` line or the section footer, not a separate help screen.
 - **List items are deleted** with a visible bin on the row (confirmed first), not by swiping (cards aren't lists).
 - **Every new string** gets all its translations in `Localizable.xcstrings`.

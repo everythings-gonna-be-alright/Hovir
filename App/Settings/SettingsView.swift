@@ -104,7 +104,8 @@ struct SettingsView: View {
             #endif
             .readableColumn()
             .background(Color.page.ignoresSafeArea())
-            .navigationTitle("Settings")
+            // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
+            .navigationTitle("Hovir Settings")
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
