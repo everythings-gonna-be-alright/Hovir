@@ -7,8 +7,6 @@ var languageOptions: [(code: String, short: String, name: String)] { Bridge.offe
 /// it holds and its current value, opening its own page), support, and about (is Hovir set up, the tour, licences).
 struct SettingsView: View {
     @EnvironmentObject private var service: DictationService
-    /// the light all Settings' pages share, faded between their colours
-    @StateObject private var backdrop = SettingsBackdrop()
     @AppStorage("saveHistory") private var saveHistory = true
     @AppStorage("onboarded") private var onboarded = true
     @ObservedObject private var natural = NaturalVoice.shared
@@ -129,7 +127,6 @@ struct SettingsView: View {
             #endif
             .onChange(of: scenePhase) { if scenePhase == .active { keyboardReady = Bridge.keyboardReady } }
         }
-        .environment(\.settingsBackdrop, backdrop)
     }
 
     /// A row opening its page.

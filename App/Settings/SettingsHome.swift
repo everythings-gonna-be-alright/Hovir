@@ -231,15 +231,9 @@ final class SettingsBackdrop: ObservableObject {
         fades += 1
     }
 
-    /// Settings' main page came into view. From another tab: start at the main screen's blue and fade to grey;
-    /// back from one of its pages: fade from that page's colour to grey.
-    func enterMain() {
-        if tint == .grey {
-            from = .rest
-            tint = .rest
-        }
-        DispatchQueue.main.async { self.show(.grey) }
-    }
+    /// Settings' main page came into view: fade from where the light was (the tab left, or the page come back from)
+    /// to grey.
+    func enterMain() { show(.grey) }
 
     /// a colour's light (the main screen's blue for `.rest`)
     static func colors(_ t: Tint) -> ButtonLight.Colors { t.color.map(ButtonLight.colors) ?? ButtonLight.rest }
@@ -261,13 +255,15 @@ extension EnvironmentValues {
 /// bottom. A new colour is mixed in from the old one over a second: the colour itself turns, one light, never two
 /// fading across each other (which dimmed through the dark between them). Nothing but the colour is animated: a
 /// fade carried in the transaction also animated the light's first layout, sliding it in from the top-left corner.
-private struct SettingsBackdropView: View {
+struct SettingsBackdropView: View {
     @ObservedObject var backdrop: SettingsBackdrop
+    /// History's solid cards: on the grouped grey
+    var solid = false
 
     var body: some View {
         let from = SettingsBackdrop.colors(backdrop.from), to = SettingsBackdrop.colors(backdrop.tint)
         ZStack {
-            Color.page
+            solid ? Color(.systemGroupedBackground) : Color.page
             // 1 at rest (and on a page that opens after the fade), 0 → 1 over each new fade
             Color.clear.keyframeAnimator(initialValue: 1.0, trigger: backdrop.fades) { _, p in
                 ButtonLight(fromBottom: 60, ambient: true,
@@ -295,7 +291,7 @@ private struct SettingsBackground: ViewModifier {
         if let backdrop {
             content
                 // held in place while the tab's screen slides in over it
-                .background { SettingsBackdropView(backdrop: backdrop).offset(x: -slide) }
+                .background { SettingsBackdropView(backdrop: backdrop, solid: solid).offset(x: -slide.width, y: -slide.height) }
                 .onAppear { area == .grey ? backdrop.enterMain() : backdrop.show(area) }
         } else {
             content.background {
@@ -306,7 +302,7 @@ private struct SettingsBackground: ViewModifier {
                         .opacity(SettingsBackdrop.strength)
                 }
                 .ignoresSafeArea()
-                .offset(x: -slide)
+                .offset(x: -slide.width, y: -slide.height)
             }
         }
     }

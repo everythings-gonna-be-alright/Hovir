@@ -70,7 +70,7 @@ struct HistoryView: View {
     /// How far a day's nth card sits up while tucked: a short way toward the top card, not all the way under it (the
     /// cards are see-through: travelling the whole way, they showed through each other, texts overlapped).
     private func tuckOffset(_ n: Int, in entries: [Entry]) -> CGFloat {
-        let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 4 }
+        let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 8 }
         return -min(above, 36)
     }
 
@@ -1175,7 +1175,7 @@ private extension View {
     /// air between cards.
     @ViewBuilder func historyCardRow() -> some View {
         let row = self
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: HistoryLook.current == .cards ? 4 : 0, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: HistoryLook.current == .cards ? 8 : 0, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }

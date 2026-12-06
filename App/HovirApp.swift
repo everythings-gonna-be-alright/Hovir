@@ -207,6 +207,8 @@ struct RootView: View {
     @ObservedObject private var queue = ListeningQueue.shared
     @ObservedObject private var nowPlaying = NowPlaying.shared
     @ObservedObject private var memo = MemoRecorder.shared
+    /// the light the tabs and Settings' pages share, its colour faded (1 s) to each one's as it comes into view
+    @StateObject private var backdrop = SettingsBackdrop()
     #if DEBUG
     @State private var debugRewrite: String?
     #endif
@@ -221,7 +223,7 @@ struct RootView: View {
         #endif
     }
     /// the tab left last: the new one slides in from its side
-    @State private var tabFrom: AppTab = .dictate
+    @State private var tabFrom: AppTab?
     @State private var tab: AppTab = {
         #if DEBUG
         // HOVIR_TAB=settings|history: open on that tab (simulator screenshots)
@@ -254,7 +256,11 @@ struct RootView: View {
     }
 
     /// the side a tab's screen comes in from: the right when the tab left was to its left, and the other way
-    private func edge(_ t: AppTab) -> CGFloat { tabFrom.rawValue < t.rawValue ? 1 : -1 }
+    /// (0: no tab left yet, the app opening: down from above)
+    private func edge(_ t: AppTab) -> CGFloat {
+        guard let tabFrom else { return 0 }
+        return tabFrom.rawValue < t.rawValue ? 1 : -1
+    }
 
     private var tabs: some View {
         TabView(selection: Binding(get: { tab }, set: go)) {
@@ -270,6 +276,7 @@ struct RootView: View {
                 SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings))
             }
         }
+        .environment(\.settingsBackdrop, backdrop)
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
         // something reading with its player swiped down: a Liquid Glass mini player above the tab bar
@@ -562,19 +569,21 @@ enum DemoArticle {
 
 /// A tab's screen coming in when its tab is picked: it slides in from the side of the tab left (from the right
 /// when going right), drawn whole all the way (no fade), instead of the system's instant swap (still with Reduce Motion on).
+/// The app opening, the first screen comes down from above.
 private struct TabEntrance: ViewModifier {
     let selected: Bool
-    /// 1: in from the right, -1: from the left
+    /// 1: in from the right, -1: from the left, 0: down from above (the app opening)
     let from: CGFloat
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let x: CGFloat = shown || reduceMotion ? 0 : from * 70
+        let away = from == 0 ? CGSize(width: 0, height: -44) : CGSize(width: from * 70, height: 0)
+        let shift = shown || reduceMotion ? .zero : away
         content
             // the screen's light stays put, as if shared by the tabs: only what's on it slides
-            .environment(\.tabSlide, x)
-            .offset(x: x)
+            .environment(\.tabSlide, shift)
+            .offset(shift)
             // a tab's first visit: its screen is made already picked, so no change comes
             .onAppear { if selected && !shown { comeIn() } }
             .onChange(of: selected) {
@@ -586,13 +595,13 @@ private struct TabEntrance: ViewModifier {
     }
 
     private func comeIn() {
-        DispatchQueue.main.async { withAnimation(.smooth(duration: 0.34)) { shown = true } }
+        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.5) : .smooth(duration: 0.34)) { shown = true } }
     }
 }
 
 extension EnvironmentValues {
     /// how far the tab's screen is slid in (`TabEntrance`): its background moves back by as much, staying put
-    @Entry var tabSlide: CGFloat = 0
+    @Entry var tabSlide: CGSize = .zero
 }
 
 private extension View {

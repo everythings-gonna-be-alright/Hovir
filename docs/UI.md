@@ -140,7 +140,7 @@ grouped grey under it; seamless when drawn in slices, unlike real glass): the da
 a conversation's bubbles. Glass stays on its controls (chips, toolbar and action buttons, the Undo bar) and on the
 header cards (`SettingsIntro`, always tinted glass).
 
-- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 4 pt between). A day of
+- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 8 pt between: the system's standard spacing). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step
   lower and narrower, hanging into the gap before the next day), "4 more"; a tap opens it into a card each, Show
@@ -160,7 +160,10 @@ header cards (`SettingsIntro`, always tinted glass).
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
   switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). The screen's light stays put, as if shared:
   only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
-  much). A new screen's own background must do the same.
+  much). A new screen's own background must do the same. The app opening, the first screen comes down from above
+  instead. The light's colour fades over 1 s from the tab left to the new one's, as between Settings' pages: one
+  `SettingsBackdrop` for the whole app (`RootView`), History's pages on it too; Dictate lays the tab left's light
+  over its own and fades it away (`arriveFromTab`).
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the

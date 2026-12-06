@@ -31,6 +31,9 @@ struct DictateView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabSlide) private var tabSlide
+    /// the tabs' shared light: coming from another tab, its colour laid over this screen's light and faded away
+    @Environment(\.settingsBackdrop) private var backdrop
+    @State private var veil = 0.0
     @State private var dayPart = DayPart.now
     @State private var bloom = 1.0
     @State private var openings = 0
@@ -83,7 +86,9 @@ struct DictateView: View {
                         ButtonLight(active: listening, level: service.level, warm: warm, shades: true,
                                     dayPart: dayPart, bloom: bloom)
                             .ignoresSafeArea()
-                            .offset(x: -tabSlide)  // held in place while the tab's screen slides in
+                            .overlay { if let backdrop, veil > 0 { SettingsBackdropView(backdrop: backdrop).opacity(veil) } }
+                            .offset(x: -tabSlide.width, y: -tabSlide.height)  // held in place while the tab's screen slides in
+                            .onAppear { arriveFromTab() }
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
@@ -183,6 +188,17 @@ struct DictateView: View {
         }
         #endif
         return HomeFacts.pick(turn: turn, from: facts)?.text()
+    }
+
+    /// Come from another tab: its light laid over this one, turning blue and fading away over a second, as
+    /// Settings' pages fade between their colours.
+    private func arriveFromTab() {
+        guard let backdrop, backdrop.tint != .rest else { return }
+        veil = 1
+        backdrop.show(.rest)
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: SettingsBackdrop.fadeSeconds)) { veil = 0 }
+        }
     }
 
     /// A split screen's other pane: the controls in its middle, the light behind them centred on the mic.
