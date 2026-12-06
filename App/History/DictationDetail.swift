@@ -13,7 +13,6 @@ struct DictationDetail: View {
     @State private var copied = false
     @State private var confirmDelete = false
     @State private var rewriting = false
-    @Environment(\.colorScheme) private var scheme
     /// the scroll view's height: the page fills at least that, so the text's card reaches the bottom
     @State private var visibleHeight: CGFloat = 0
     @ObservedObject private var nowPlaying = NowPlaying.shared
@@ -29,10 +28,18 @@ struct DictationDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                overview
+                SettingsIntro(title: kindName, symbol: HistoryView.icon(item.kind), color: HistoryView.tint(item.kind),
+                              text: item.date.formatted(date: .long, time: .shortened))
+                info
                 actions
                 VStack(alignment: .leading, spacing: 20) {
-                    SavedText(text: item.text, headline: item.kind == .article)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        // what this card is: the saved text (as the translation below has its own heading)
+                        Label("Text", systemImage: "text.alignleft")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HistoryView.tint(item.kind))
+                        SavedText(text: item.text, headline: item.kind == .article)
+                    }
                     if let t = item.translation {
                         TranslationCard(text: t)
                     }
@@ -72,30 +79,10 @@ struct DictationDetail: View {
         .sheet(isPresented: $rewriting) { RewriteView(original: item.text) }
     }
 
-    /// What it is and its facts, one card: on top, tinted in its kind's colour, the kind's icon, name, date and time
-    /// (as Settings' intro blocks); under it, clear glass, a Settings row per fact (Language, Length or Source, Words).
-    private var overview: some View {
-        let tint = HistoryView.tint(item.kind)
-        return VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: HistoryView.icon(item.kind))
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(tint.gradient, in: .circle)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(kindName)
-                        .font(.title2.weight(.bold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(item.date.formatted(date: .long, time: .shortened))
-                        .font(.subheadline)
-                        .foregroundStyle(.primary.opacity(0.75))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(16)
-            .background(tint.opacity(scheme == .dark ? 0.30 : 0.18))
+    /// Its facts, one a row as Settings' rows (a grey icon, the name, the value): language, length or source, words.
+    /// What it is and when are in the intro above.
+    private var info: some View {
+        SettingsCard {
             if !item.lang.isEmpty {
                 fact("Language", Bridge.languageName(item.lang), symbol: "globe")
                 SettingsDivider()
@@ -110,8 +97,6 @@ struct DictationDetail: View {
             }
             fact("Words", "\(words)", symbol: "textformat.size")
         }
-        .clipShape(.rect(cornerRadius: Radius.card + 4, style: .continuous))
-        .settingsSurface()
     }
 
     private func fact(_ label: String, _ value: String, symbol: String) -> some View {
