@@ -64,6 +64,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_FAKE_FOLD=1` (`=across`) | a pretend fold down the middle (across the screen), drawn in orange: what keeps off it on iPhone Duo's inner screen, which the simulator can't unfold; try it on an iPad simulator with `TARGETED_DEVICE_FAMILY=1,2` passed to xcodebuild (not committed) |
 | `HOVIR_MEMORY_WARNING=5`, `HOVIR_MEMORY_TEST=1` | a real UIKit memory warning after 5 s / reads a line, warns, reads again, logs the footprint ("Hovir memtest") |
 | `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
+| `HOVIR_HISTORY_RANGE=today` / `week` / `month` / `custom` | History's date filter on (`custom`: its sheet open) |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B, the main screen's blue drift off (to measure its cost) |
 

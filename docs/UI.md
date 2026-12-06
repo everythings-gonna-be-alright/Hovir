@@ -135,6 +135,9 @@ History uses Settings' look and parts; the player (`ListenView`) keeps its own.
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.
 - **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid.
+- **Date filter.** The toolbar's filter button (filled while on): Any Time, Today, Last 7 Days, Last 30 Days, or
+  Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
+  tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).
 - **An open entry** (`DictationDetail`): the light in its kind's colour (`HistoryView.area`); its intro block
   (`SettingsIntro`: the kind's icon and name, the date and time), the name in the bar once it has scrolled away
   (`settingsTitle(_, inIntro: true)`); its facts in a separate card of Settings rows with grey icons (Language,

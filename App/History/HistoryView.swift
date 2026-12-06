@@ -10,8 +10,9 @@ struct HistoryView: View {
     /// Select mode (native): tick entries, then Copy, Share or Delete them together
     @State private var editMode: EditMode = .inactive
     @State private var selection = Set<UUID>()
-    /// the Files picker for an audio file to transcribe
-    @State private var importing = false
+    /// which days to show (nil: all); the custom range's sheet
+    @State private var range: HistoryDateRange?
+    @State private var pickingRange = false
     /// Listen's queue: swipe › Listen plays an entry, swipe › Up Next queues it; resumed from the toolbar
     @ObservedObject private var queue = ListeningQueue.shared
     private var selecting: Bool { editMode.isEditing }
@@ -178,10 +179,21 @@ struct HistoryView: View {
             }
         }
         if let filter { out = out.filter { $0.kind == filter } }
+        if let range { out = out.filter { range.contains($0.date) } }
         return query.isEmpty ? out : out.filter { $0.matches(query) }
     }
 
     #if DEBUG
+    private func debugRange() async {
+        switch ProcessInfo.processInfo.environment["HOVIR_HISTORY_RANGE"] {
+        case "today": range = .today
+        case "week": range = .week
+        case "month": range = .month
+        case "custom": try? await Task.sleep(for: .seconds(1)); pickingRange = true
+        default: break
+        }
+    }
+
     /// HOVIR_HISTORY_OPEN=conversation: the first conversation; recording: the first entry with its recording; anything
     /// else: the first translated entry
     private func debugOpen() async {
@@ -216,6 +228,13 @@ struct HistoryView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
+                // the days shown, while the date filter is on: tap to change, × to show every day again
+                if let range {
+                    RangeChip(range: range, change: { pickingRange = true }, clear: { withAnimation(.snappy) { self.range = nil } })
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 ForEach(days, id: \.day) { group in
                     Section {
                         ForEach(group.entries) { entry in
@@ -245,6 +264,7 @@ struct HistoryView: View {
             .onChange(of: history.items) { rebuild() }  // in the change's own transaction: deletes still animate
             .onChange(of: query) { rebuild() }
             .onChange(of: filter) { rebuild() }
+            .onChange(of: range) { rebuild() }
             .navigationDestination(for: Route.self) { destination($0) }
             .overlay {
                 if history.items.isEmpty {
@@ -255,6 +275,12 @@ struct HistoryView: View {
                     }
                 } else if entries.isEmpty && !query.isEmpty {
                     ContentUnavailableView.search(text: query)
+                } else if entries.isEmpty, let range {
+                    ContentUnavailableView {
+                        Label("No Entries", systemImage: "calendar")
+                    } description: {
+                        Text(String(format: "Nothing from %@.".localized, range.label()))
+                    }
                 } else if entries.isEmpty, let filter {
                     ContentUnavailableView {
                         Label(Self.emptyTitle(filter), systemImage: Self.icon(filter))
@@ -270,6 +296,8 @@ struct HistoryView: View {
             #if DEBUG
             // HOVIR_HISTORY_OPEN=conversation|article: open the first such entry (simulator screenshots)
             .task { await debugOpen() }
+            // HOVIR_HISTORY_RANGE=today|week|month: the date filter on; =custom: its sheet open
+            .task { await debugRange() }
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
                 // =6: after 6 s (the mini player in place first, with HOVIR_MINI)
@@ -326,10 +354,10 @@ struct HistoryView: View {
                             .tint(.primary)
                         }
                     }
-                    // transcribe a voice message or recording from Files
+                    // which days: today, the last 7 or 30, or a range picked by hand (filled while on)
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Transcribe Audio File", systemImage: "waveform.badge.plus") { importing = true }
-                            .tint(.primary)
+                        dateMenu
+                        .tint(.primary)
                     }
                     .horizontalOnly()  // beside Select, not alone in iPhone Duo's side column
                 }
@@ -347,8 +375,8 @@ struct HistoryView: View {
             // setSelecting, the same animation: a second one after it moved the bottom rows again, late)
             .onAppear { NowPlaying.shared.makingRoom = selecting }
             .onDisappear { NowPlaying.shared.makingRoom = false }
-            .fileImporter(isPresented: $importing, allowedContentTypes: FileTranscriber.types) { result in
-                if case .success(let url) = result { FileTranscriber.shared.open(url) }
+            .sheet(isPresented: $pickingRange) {
+                RangeSheet(range: range) { picked in withAnimation(.snappy) { range = picked } }
             }
             .confirmationDialog("Delete all dictations?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Delete All", role: .destructive) { history.clear() }
@@ -372,6 +400,48 @@ struct HistoryView: View {
     }
 
     @Environment(\.scenePhase) private var scenePhase
+
+    /// The date filter's menu: any time, today, the last 7 or 30 days, or a range picked by hand.
+    private var dateMenu: some View {
+                Menu {
+                    Picker("Filter by Date", selection: Binding(get: { range.map(RangeKind.init) ?? .any },
+                                                                set: { pick($0) })) {
+                        Text("Any Time").tag(RangeKind.any)
+                        Text("Today").tag(RangeKind.today)
+                        Text("Last 7 Days").tag(RangeKind.week)
+                        Text("Last 30 Days").tag(RangeKind.month)
+                    }
+                    Button("Custom Range…", systemImage: "calendar") { pickingRange = true }
+                } label: {
+                    Label("Filter by Date", systemImage: range == nil ? "line.3.horizontal.decrease.circle"
+                                                                       : "line.3.horizontal.decrease.circle.fill")
+                }
+    }
+
+    /// the date menu's choices (a custom range is its own sheet)
+    private enum RangeKind: Hashable {
+        case any, today, week, month, custom
+        init(_ r: HistoryDateRange) {
+            switch r {
+            case .today: self = .today
+            case .week: self = .week
+            case .month: self = .month
+            case .custom: self = .custom
+            }
+        }
+    }
+
+    private func pick(_ k: RangeKind) {
+        withAnimation(.snappy) {
+            switch k {
+            case .any: range = nil
+            case .today: range = .today
+            case .week: range = .week
+            case .month: range = .month
+            case .custom: pickingRange = true
+            }
+        }
+    }
 
     private var undoBar: some View {
         HStack(spacing: 12) {
@@ -765,5 +835,86 @@ struct SwipeIcon: View {
         Label(title.localized, systemImage: symbol)
             .labelStyle(.iconOnly)
             .font(.title.weight(.semibold))
+    }
+}
+
+/// The date filter while it's on, above the list: the days, a tap to change them, × to show every day again.
+private struct RangeChip: View {
+    let range: HistoryDateRange
+    let change: () -> Void
+    let clear: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: change) {
+                Label(range.label(), systemImage: "calendar")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(uiColor: .label))
+            }
+            .buttonStyle(.plain)
+            Button(action: clear) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Clear")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .frame(height: 32)
+        .glass(in: Capsule(), tint: Color.brand.opacity(0.2))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Two days picked by hand, from and to, in Settings' look (a card of rows); Apply shows the entries between them.
+private struct RangeSheet: View {
+    let apply: (HistoryDateRange) -> Void
+    @State private var from: Date
+    @State private var to: Date
+    @Environment(\.dismiss) private var dismiss
+
+    init(range: HistoryDateRange?, apply: @escaping (HistoryDateRange) -> Void) {
+        self.apply = apply
+        let i = (range ?? .week).interval()
+        _from = State(initialValue: i.start)
+        _to = State(initialValue: i.end.addingTimeInterval(-1))
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: Space.l) {
+                SettingsCard {
+                    row("From", symbol: "calendar", date: $from)
+                    SettingsDivider()
+                    row("To", symbol: "calendar", date: $to)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Space.l)
+            .navigationTitle("Filter by Date")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") { apply(.custom(from: from, to: to)); dismiss() }.fontWeight(.semibold)
+                }
+            }
+        }
+        .tint(.primary)
+        .presentationDetents([.height(260)])
+    }
+
+    private func row(_ title: String, symbol: String, date: Binding<Date>) -> some View {
+        HStack(spacing: 14) {
+            SettingsRowLabel(title: title, symbol: symbol, color: SettingsTint.grey)
+            Spacer(minLength: Space.s)
+            DatePicker(title.localized, selection: date, in: ...Date(), displayedComponents: .date)
+                .labelsHidden()
+        }
+        .settingsRow()
     }
 }
