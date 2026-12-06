@@ -90,6 +90,8 @@ private struct OrbStyle: ButtonStyle {
         ZStack {
             if glow {
                 RecordingLight(level: level, size: size, on: listening, animate: animate)
+                    // drawn wider than the button, laid out as the button: the waveforms beside it stay close
+                    .frame(width: size, height: size)
             } else {
                 Circle()
                     .fill(Color.live.opacity(0.22))

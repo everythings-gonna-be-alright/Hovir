@@ -62,6 +62,8 @@ struct VoiceKeyboard: View {
     private static let hold: TimeInterval = 0.3
     /// each side's waveform: wide, most of the room beside the mic (two of them + the 84 pt mic fit a 375 pt screen)
     static let waveWidth: CGFloat = 128
+    /// the language tag's and delete key's distance from the keyboard's sides (its corners are well rounded)
+    static let corner: CGFloat = 18
 
     var body: some View {
         VStack(spacing: 10) {
@@ -132,8 +134,9 @@ struct VoiceKeyboard: View {
                 VoiceLanguageTag(glass: model.glassKeys)
             }
             .frame(height: 40)
-            .padding(.leading, model.needsGlobe ? 4 : 10)
-            .padding(.bottom, 10)
+            // clear of the keyboard's rounded corners
+            .padding(.leading, model.needsGlobe ? 8 : Self.corner)
+            .padding(.bottom, Self.corner - 4)
         }
         .overlay(alignment: .bottom) {
             // stopped, the words still coming: said under the mic, level with the language tag and delete key
@@ -147,7 +150,8 @@ struct VoiceKeyboard: View {
         .animation(.smooth(duration: 0.2), value: model.finishing)
         .overlay(alignment: .bottomTrailing) {
             DeleteKey(width: 52, height: 40, capsule: true, glass: model.glassKeys, action: model.backspace)
-                .padding(10)
+                .padding(.trailing, Self.corner)
+                .padding(.bottom, Self.corner - 4)
         }
     }
 }
