@@ -27,6 +27,16 @@ struct DictateView: View {
     /// set by the welcome tour as it closes from its orange last page
     @AppStorage("tourWarm") private var tourWarm = false
     @State private var warm: Double = 0
+    // the app opening: the light blooms, the greeting types in; the time of day's colours
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dayPart = DayPart.now
+    @State private var bloom = 1.0
+    @State private var openings = 0
+    /// gone to the background since the last opening (a tab switch isn't an opening)
+    @State private var away = true
+    /// the main screen on screen (the fireflies' clock stops when it isn't)
+    @State private var fliesOn = false
 
     /// the download island's tap: Settings, where each voice shows its own progress
     var openSettings: () -> Void = {}
@@ -67,7 +77,11 @@ struct DictateView: View {
                 }
                 .background {
                     if split == .single {
-                        ButtonLight(active: listening, level: service.level, warm: warm, shades: true)
+                        ButtonLight(active: listening, level: service.level, warm: warm, shades: true,
+                                    dayPart: dayPart, bloom: bloom)
+                            .ignoresSafeArea()
+                        Fireflies(color: dayPart.firefly, active: !listening && fliesOn)
+                            .opacity(bloom)
                             .ignoresSafeArea()
                     }
                 }
@@ -85,6 +99,14 @@ struct DictateView: View {
                 withAnimation(.easeInOut(duration: 1.6).delay(0.25)) { warm = 0 }
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
+            // each opening of the app (not a tab switch): the time of day's colours, the light blooming up from
+            // the button, the greeting typing itself in
+            .onAppear { fliesOn = true; if away { opened() } }
+            .onDisappear { fliesOn = false }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { away = true }
+                if phase == .active && away { opened() }
+            }
             .modifier(LiveTranslation())
             .onAppear {
                 if translating && speakTranslation { NaturalVoice.shared.preload() }
@@ -128,6 +150,19 @@ struct DictateView: View {
         .animation(.smooth, value: feed.lastRemoved?.phrase.id)
     }
 
+    /// The app opened (or came back from the background): this moment's colours, then the light blooms up from the
+    /// button and the greeting types in.
+    private func opened() {
+        away = false
+        dayPart = .now
+        openings += 1
+        guard !reduceMotion else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { bloom = 0 }
+        withAnimation(.smooth(duration: 1.6).delay(0.05)) { bloom = 1 }
+    }
+
     /// A split screen's other pane: the controls in its middle, the light behind them centred on the mic.
     private var micPane: some View {
         GeometryReader { g in
@@ -137,7 +172,11 @@ struct DictateView: View {
                     // the light's centre from the pane's bottom edge (it reaches past the safe area): about the mic
                     ButtonLight(active: listening, level: service.level,
                                 fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm,
-                                shades: true)
+                                shades: true, dayPart: dayPart, bloom: bloom)
+                        .ignoresSafeArea()
+                    Fireflies(color: dayPart.firefly, active: !listening && fliesOn,
+                              fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l)
+                        .opacity(bloom)
                         .ignoresSafeArea()
                 }
         }
@@ -207,6 +246,13 @@ struct DictateView: View {
                         .font(.label)
                         .foregroundStyle(Color.brand)
                         .padding(.bottom, Space.xs)
+                }
+                if !listening {
+                    // "Good evening · Saturday, 6 December", typed in as the app opens
+                    TypedLine(text: DayPart.greetingLine(dayPart), trigger: openings)
+                        .font(.label)
+                        .foregroundStyle(.secondary)
+                        .transition(.opacity)
                 }
                 Text((listening ? "Listening…" : "Say something.").localized)
                     .font(.display)
@@ -671,6 +717,10 @@ struct ButtonLight: View {
     var colors: Colors? = nil
     /// at rest, the blue drifts slowly through its shades (the main screen): azure, indigo, sky, round again
     var shades = false
+    /// the main screen's colour for the time of day (in place of the blue at rest; nil: the blue)
+    var dayPart: DayPart? = nil
+    /// 0 → 1 as the app opens: the light blooms up from the button
+    var bloom: Double = 1
 
     /// HOVIR_SHADES=0 (Debug): the drift off, to measure what it costs
     static let shadesAllowed: Bool = {
@@ -721,9 +771,10 @@ struct ButtonLight: View {
                     } else if let tint {
                         light(deep: tint, core: tint.mix(with: .white, by: 0.45), w: w, t: t)
                     } else if shades && !reduceMotion && !ambient && Self.shadesAllowed {
-                        restShades(w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
+                        restShades(w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet) * (dayPart?.lightStrength ?? 1))
                     } else {
-                        light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
+                        light(deep: rest.deep, core: rest.core, w: w, t: t)
+                            .opacity(on ? 0 : max(0, 1 - warm - violet) * (dayPart?.lightStrength ?? 1))
                     }
                     if violet > 0 {
                         light(deep: .violetDeep, core: .violetCore, w: w, t: t).opacity(on ? 0 : violet)
@@ -732,6 +783,9 @@ struct ButtonLight: View {
                     light(deep: .liveDeep, core: .liveCore, w: w, t: t).opacity(on ? 1 : 0)
                 }
             }
+            // opening: it grows up out of the button and brightens
+            .scaleEffect(0.55 + 0.45 * bloom)
+            .opacity(bloom)
             .position(centre)
             .opacity(ambient ? (scheme == .dark ? 0.5 : 0.6) : 1)
             .animation(.smooth(duration: 0.12), value: voice)
@@ -747,11 +801,14 @@ struct ButtonLight: View {
         .accessibilityHidden(true)
     }
 
+    /// the light at rest: the time of day's colour on the main screen, else Hovir's blue
+    private var rest: Colors { dayPart?.light ?? Self.rest }
+
     /// The rest light drifting through blues: one light, its hue turned slowly (a colour filter, nothing redrawn),
     /// azure → indigo → sky → round again, 7 s each. Three lights cross-faded by opacity cost a third of a core and
     /// more (each frame redrew their gradients); this costs next to nothing.
     private func restShades(w: CGFloat, t: Double) -> some View {
-        light(deep: .restDeep, core: .restCore, w: w, t: t)
+        light(deep: rest.deep, core: rest.core, w: w, t: t)
             .phaseAnimator([0.0, 12.0, -14.0]) { v, degrees in
                 v.hueRotation(.degrees(degrees))
             } animation: { _ in .easeInOut(duration: 7) }
