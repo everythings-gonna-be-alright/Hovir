@@ -560,19 +560,20 @@ private struct CustomVoicesSection: View {
     }
 }
 
-/// Settings › Voice › Enhanced Ukrainian Voice (beta): HolosTTS, a voice made for Ukrainian, downloaded on request.
-/// One row tells what it is and what it costs; installed, it's a switch with its voice, a preview and storage.
+/// Settings › Voice › Enhanced Voices (beta): voices made for one language each, downloaded on request; a row per
+/// language. Ukrainian: HolosTTS. Not installed, its row tells what it is and what it costs; installed, it's a switch
+/// with its voice and a preview.
 private struct UkrainianVoiceSection: View {
     @ObservedObject private var holos = HolosVoice.shared
 
     private static let icon = "waveform.badge.mic"
 
     var body: some View {
-        SettingsSection("Enhanced Ukrainian Voice", beta: true) {
+        SettingsSection("Enhanced Voices", beta: true) {
             switch holos.status {
             case .notInstalled, .failed:
                 Button { holos.download() } label: {
-                    SettingsRow(title: "Download Voice", detail: "Made for Ukrainian", symbol: Self.icon, color: SettingsTint.amber, chevron: false) {
+                    SettingsRow(title: "Ukrainian", detail: "A voice made for it", symbol: Self.icon, color: SettingsTint.amber, chevron: false) {
                         Text(holos.status == .notInstalled ? "Get · \(HolosVoice.downloadMB) MB" : "Try Again")
                             .foregroundStyle(Color.brand)
                     }
@@ -585,7 +586,7 @@ private struct UkrainianVoiceSection: View {
                 SettingsProgressRow(title: "Downloading Enhanced Ukrainian Voice…", progress: p,
                                     note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), HolosVoice.downloadMB))
             case .installed:
-                SettingsToggle("Ukrainian Voice", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
+                SettingsToggle("Ukrainian", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
                     .onChange(of: holos.enabled) { _, on in if !on { NaturalVoice.shared.dropHolos() } }
                 if holos.enabled {
                     SettingsDivider()
