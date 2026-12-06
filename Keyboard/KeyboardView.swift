@@ -48,10 +48,7 @@ private func statusText(_ model: KeyboardModel) -> String {
 
 // MARK: - voice only
 
-/// The app's main screen in the keyboard: its white mic with Hovir's blue light behind it (breathing at rest,
-/// swelling with the voice while recording), what's happening in a line above (Tap and speak, the live words,
-/// Finishing…); the language and delete as glass capsules in the bottom corners; a globe only where the system bar
-/// doesn't have one.
+/// One big mic, the live words under it; a globe only where the system bar doesn't have one.
 struct VoiceKeyboard: View {
     @ObservedObject var model: KeyboardModel
     /// held after a dictated message: ↺ Again (left) and ✦ Rewrite (right) beside the mic, picked by sliding
@@ -62,40 +59,22 @@ struct VoiceKeyboard: View {
     @State private var touching = false
     /// the hold opened the menu: the button's tap on lift is not a tap
     @State private var swallowTap = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let hold: TimeInterval = 0.3
     /// each side's waveform: wide, most of the room beside the mic (two of them + the 84 pt mic fit a 375 pt screen)
     static let waveWidth: CGFloat = 128
 
-    /// the light's slow breath at rest
-    @State private var breathe = false
-    /// the mic's size: a little smaller than the old 84 pt, to leave the line above it room
-    private static let orb: CGFloat = 76
-
     var body: some View {
-        VStack(spacing: 8) {
-            // what's happening, above the mic: Tap and speak, the live words, Finishing… (what needs doing, Full
-            // Access or an error, goes under the mic instead)
-            if !(model.phase == .noAccess || model.webStateFailed) {
-                let line = model.showsRecording ? (model.partial.isEmpty ? "Listening…".localized : model.partial)
-                    : model.finishing ? "Finishing…".localized : statusText(model)
-                Text(line)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(model.listening ? .primary : .secondary)
-                    .lineLimit(1)
-                    .truncationMode(.head)  // the live words: the newest stay in view
-                    .padding(.horizontal, 110)
-                    .contentTransition(.opacity)
-                    .animation(.smooth(duration: 0.15), value: line)
-            }
+        VStack(spacing: 10) {
             HStack(spacing: 12) {
                 // recording is shown from the press (showsRecording), not when the engine confirms it ~0.5 s later:
                 // the button reacts at once, like the full layout's mic key
-                // beside the mic: nothing (the light carries the voice), or, held after a message, Again / Rewrite
-                side(0) { Color.clear }
+                side(0) {
+                    SmoothWaveform(levels: model.levels, active: model.showsRecording, tint: .mic)
+                        .scaleEffect(x: -1)
+                }
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
                        working: (model.finishing && !model.showsRecording) || model.rewriting,
-                       level: model.level, size: Self.orb) {
+                       level: model.level, size: OrbSize.keyboard) {
                     if swallowTap { swallowTap = false; return }
                     model.micTapped()
                 }
@@ -116,7 +95,9 @@ struct VoiceKeyboard: View {
                             }
                             .onEnded { _ in touchUp() }
                     )
-                side(1) { Color.clear }
+                side(1) {
+                    SmoothWaveform(levels: model.levels, active: model.showsRecording, tint: .mic)
+                }
             }
             .opacity(model.hasFullAccess ? 1 : 0.4)
             .animation(.smooth(duration: 0.2), value: model.showsRecording)
@@ -151,19 +132,18 @@ struct VoiceKeyboard: View {
             .padding(.leading, model.needsGlobe ? 4 : 10)
             .padding(.bottom, 10)
         }
-        .background {
-            // Hovir's light behind the mic, as on the main screen
-            let voice = CGFloat(min(1, (model.levels.last ?? 0) * 1.6))
-            MicLight(strength: model.showsRecording ? (model.listening ? voice : 0.2) : (breathe ? 0.35 : 0.1))
-                .animation(model.showsRecording ? .easeOut(duration: 0.12)
-                           : reduceMotion ? nil : .easeInOut(duration: 2.6).repeatForever(),
-                           value: model.showsRecording ? voice : (breathe ? 1 : 0))
-                .offset(y: model.phase == .noAccess || model.webStateFailed ? -14 : 8)  // behind the mic
-                .onAppear { breathe = true }
+        .overlay(alignment: .bottom) {
+            // stopped, the words still coming: said under the mic, level with the language tag and delete key
+            if model.finishing && !model.showsRecording && model.phase != .noAccess {
+                FinishingLabel()
+                    .frame(height: 24)
+                    .padding(.bottom, 4)  // low, clear of the mic above it
+                    .transition(.blurReplace)
+            }
         }
+        .animation(.smooth(duration: 0.2), value: model.finishing)
         .overlay(alignment: .bottomTrailing) {
-            DeleteKey(width: 52, height: 40, plain: true, action: model.backspace)
-                .glass(in: Capsule())
+            DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
                 .padding(10)
         }
     }
@@ -174,7 +154,7 @@ extension VoiceKeyboard {
     @ViewBuilder private func side<W: View>(_ i: Int, @ViewBuilder waveform: () -> W) -> some View {
         ZStack {
             waveform()
-                .frame(width: Self.waveWidth, height: 26)
+                .frame(width: Self.waveWidth, height: 34)
                 // pressed, the mic not live yet: faint (when they turn full, speak)
                 .opacity(model.showsRecording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
             if redoMenu, i == 0 || model.canRewrite {
@@ -245,40 +225,16 @@ struct VoiceLanguageTag: View {
     var body: some View {
         let (code, name) = keyboardFixedLanguage.map { (Bridge.shortName($0), Bridge.languageName($0)) }
             ?? ("MULTI", "Multilingual".localized)  // Multilang: its languages, detected as you speak
-        // the delete key's size, glass as it is: a label, not a key (no symbol, nothing to press)
+        // the delete key's size, but an outline with no fill: a label, not a key
         Text(verbatim: code)
             .font(.system(size: 14, weight: .semibold))
             .tracking(0.6)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .frame(minWidth: 52, minHeight: 40)
-            .glass(in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
-    }
-}
-
-/// Hovir's light around the voice keyboard's mic, as the main screen's (ButtonLight's rest colours): its deep blue
-/// wide, its lighter core close, wide and low, fading out well inside the keyboard's edges (a light cut by the
-/// keyboard's bottom looked like a band). Two gradients, scaled: nothing redrawn as it breathes.
-struct MicLight: View {
-    /// 0…1: how strongly it shines (the voice while recording)
-    let strength: CGFloat
-    var body: some View {
-        ZStack {
-            RadialGradient(colors: [Color(red: 0.05, green: 0.30, blue: 0.85).opacity(0.75),
-                                    Color(red: 0.05, green: 0.30, blue: 0.85).opacity(0.25), .clear],
-                           center: .center, startRadius: 0, endRadius: 150)
-                .frame(width: 300, height: 300)
-            RadialGradient(colors: [Color(red: 0.35, green: 0.68, blue: 1.0).opacity(0.6), .clear],
-                           center: .center, startRadius: 0, endRadius: 70)
-                .frame(width: 140, height: 140)
-        }
-        .scaleEffect(x: 1.6, y: 0.4)
-        .opacity(0.55 + 0.45 * strength)
-        .scaleEffect(1 + 0.18 * strength)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 

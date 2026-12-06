@@ -63,6 +63,27 @@ private struct GlassDelete: View {
     }
 }
 
+/// The main screen's light around the mic: its deep blue wide, its lighter core close (ButtonLight's rest colours),
+/// fading out well inside the keyboard's edges (a light cut by the keyboard's bottom looked like a band)
+private struct RisingLight: View {
+    /// 0…1: how strongly it shines (the voice while recording)
+    let strength: CGFloat
+    var body: some View {
+        ZStack {
+            RadialGradient(colors: [Color(red: 0.05, green: 0.30, blue: 0.85).opacity(0.75), Color(red: 0.05, green: 0.30, blue: 0.85).opacity(0.25), .clear],
+                           center: .center, startRadius: 0, endRadius: 150)
+                .frame(width: 300, height: 300)
+            RadialGradient(colors: [Color(red: 0.35, green: 0.68, blue: 1.0).opacity(0.6), .clear],
+                           center: .center, startRadius: 0, endRadius: 70)
+                .frame(width: 140, height: 140)
+        }
+        .scaleEffect(x: 1.6, y: 0.5)  // wide and low, as the main screen's
+        .opacity(0.55 + 0.45 * strength)
+        .scaleEffect(1 + 0.18 * strength)
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - A: glow
 
 private struct GlowLook: View {
@@ -85,7 +106,7 @@ private struct GlowLook: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            MicLight(strength: model.recording ? model.voice : (breathe ? 0.35 : 0.1))
+            RisingLight(strength: model.recording ? model.voice : (breathe ? 0.35 : 0.1))
                 .animation(model.recording ? .easeOut(duration: 0.12) : .easeInOut(duration: 2.6).repeatForever(), value: model.recording ? model.voice : (breathe ? 1 : 0))
                 .offset(y: 12)  // behind the mic (under the line above it)
                 .onAppear { breathe = true }
