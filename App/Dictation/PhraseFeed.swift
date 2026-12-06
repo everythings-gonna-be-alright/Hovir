@@ -131,7 +131,9 @@ final class PhraseFeed: ObservableObject {
     func forgetRemoved() { commitRemoval() }
 
     private func commitRemoval() {
-        if let r = lastRemoved { HistoryStore.shared.removePhrase(r.phrase.id) }
+        // nothing to forget: no change (setting nil again still told every observer, redrawing the main screen)
+        guard let r = lastRemoved else { return }
+        HistoryStore.shared.removePhrase(r.phrase.id)
         lastRemoved = nil
     }
 

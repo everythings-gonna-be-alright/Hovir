@@ -212,7 +212,9 @@ struct RootView: View {
     @ObservedObject private var nowPlaying = NowPlaying.shared
     @ObservedObject private var memo = MemoRecorder.shared
     /// the light the tabs and Settings' pages share, its colour faded (1 s) to each one's as it comes into view
-    @StateObject private var backdrop = SettingsBackdrop()
+    // held, not observed: the root reads nothing of it, and observed, each of its changes (three at every tab switch:
+    // its colour, its fade, the main screen's light laid over) re-ran the root and every screen with it
+    @State private var backdrop = SettingsBackdrop()
     /// switches tabs for the screens (the main screen's download island opens Settings)
     @State private var router = TabRouter()
     #if DEBUG
@@ -273,14 +275,14 @@ struct RootView: View {
         TabView(selection: Binding(get: { tab }, set: go)) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
-                DictateView(tabs: router).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
+                DictateView(tabs: router).equatable().tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true)
+                HistoryView().equatable().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), light: true)
+                SettingsView().equatable().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), light: true)
             }
         }
         .environment(\.settingsBackdrop, backdrop)
@@ -596,7 +598,7 @@ private struct TabEntrance: ViewModifier {
     @Environment(\.settingsBackdrop) private var backdrop
 
     func body(content: Content) -> some View {
-        let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 70, height: 0)
+        let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 56, height: 0)
         let shift = shown || reduceMotion ? .zero : away
         content
             // the screen's light stays put, as if shared by the tabs: only what's on it slides
@@ -616,13 +618,26 @@ private struct TabEntrance: ViewModifier {
     }
 
     private func comeIn() {
-        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.6) : .smooth(duration: 0.34)) { shown = true } }
+        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.6) : .smooth(duration: 0.28)) { shown = true } }
     }
 }
 
 extension EnvironmentValues {
     /// how far the tab's screen is slid in (`TabEntrance`): its background moves back by as much, staying put
     @Entry var tabSlide: CGSize = .zero
+}
+
+// The tabs' screens take nothing from the root (or one object that stays the same): equal from one of its updates
+// to the next, so a tab switch doesn't redraw them all. SwiftUI couldn't tell on its own (each was "@self changed"
+// at every update of the root); their own state, observed objects and environment still update them.
+extension DictateView: Equatable {
+    nonisolated static func == (a: Self, b: Self) -> Bool { true }  // its one input, the router, is the same for the app's life
+}
+extension HistoryView: Equatable {
+    nonisolated static func == (a: Self, b: Self) -> Bool { true }
+}
+extension SettingsView: Equatable {
+    nonisolated static func == (a: Self, b: Self) -> Bool { true }
 }
 
 /// Lets a screen switch tabs. One object for the app's life, so a screen holding it compares equal from one update of

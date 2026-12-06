@@ -548,8 +548,10 @@ struct HistoryView: View {
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
             // the mini player (a tab bar accessory) stays when the tab bar goes: out of the way of Delete (in
             // setSelecting, the same animation: a second one after it moved the bottom rows again, late)
-            .onAppear { NowPlaying.shared.makingRoom = selecting }
-            .onDisappear { NowPlaying.shared.makingRoom = false }
+            // only when it changes: each setting is a change to the player's state, which redrew the root at every
+            // visit of the tab
+            .onAppear { if NowPlaying.shared.makingRoom != selecting { NowPlaying.shared.makingRoom = selecting } }
+            .onDisappear { if NowPlaying.shared.makingRoom { NowPlaying.shared.makingRoom = false } }
             .modifier(GroupSheets(owner: self))
             .sheet(isPresented: $pickingRange) {
                 RangeSheet(range: range) { picked in withAnimation(.snappy) { range = picked } }
