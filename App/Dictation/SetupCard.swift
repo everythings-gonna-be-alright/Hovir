@@ -101,46 +101,47 @@ struct KeyboardCheckBanner: View {
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
-                // the keyboard, with a small orange "!" on its corner: something to check about it
-                Image(systemName: "keyboard")
-                    .font(.title3)
-                    .foregroundStyle(.primary)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "exclamationmark")
-                            .font(.system(size: 9, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .frame(width: 16, height: 16)
-                            .background(SettingsTint.amber.gradient, in: .circle)
-                            .offset(x: 8, y: -7)
-                    }
-                    .padding(.trailing, 4)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Check the Hovir Keyboard").font(.subheadline.weight(.semibold))
+                // the keyboard as Settings draws it: a white symbol on a bright circle, amber (something to check;
+                // no badge on it)
+                SettingsGlyph(symbol: "keyboard.fill", color: SettingsTint.amber)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Check the Hovir Keyboard")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.trailing, 24)  // clear of the ×
+                        .frame(minHeight: SettingsGlyph.size)  // its middle level with the circle's
                     Text("After an update iOS can turn off its Full Access. If the keyboard's mic doesn't work, turn Allow Full Access off and on.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // the one thing to do, as the setup card's buttons: Hovir's blue, on glass
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.borderless)
-                    .tint(.primary)
-                    .padding(.top, 4)   // set apart from the text above
+                    .font(.subheadline.weight(.semibold))
+                    .glassButtonStyle(prominent: true)
+                    .tint(Color.brand)
+                    .controlSize(.small)
+                    .padding(.top, 10)
                 }
                 Spacer(minLength: 0)
+            }
+            .overlay(alignment: .topTrailing) {
+                // the ×: a small grey circle (as iOS's close buttons), a finger-sized target around it
                 Button(action: closeLeft) {
-                    // a finger-sized target around the small ×
                     // plain grey (in a button, .secondary is a shade of its tint: it came out blue)
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Color(.secondaryLabel))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .frame(width: 26, height: 26)
+                        .background(Color.primary.opacity(0.08), in: .circle)
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .padding(.top, -14)
-                .padding(.trailing, -14)
+                .offset(x: 9, y: -7)
                 .accessibilityLabel("Dismiss")
             }
-            .padding(14)
+            .padding(16)
             // Liquid Glass over the main screen's light, as Settings' cards
             .glass(in: .rect(cornerRadius: Radius.card, style: .continuous))
             // swipe it away, either side, as a notification
