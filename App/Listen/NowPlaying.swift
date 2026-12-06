@@ -101,11 +101,40 @@ final class NowPlaying: ObservableObject {
     }
 }
 
-/// The mini player: what's reading, play/pause and skip; a tap opens the full player.
+/// The mini player: what's reading, play/pause and skip; a tap opens the full player; swiped to the left, it stops
+/// (the content follows the finger and fades; far enough or flicked, the reading stops and the island goes).
 struct MiniPlayer: View {
     @ObservedObject var nowPlaying: NowPlaying
+    @State private var drag: CGFloat = 0
+    @State private var stopped = 0
 
     var body: some View {
+        content
+            .offset(x: drag)
+            .opacity(1 - min(Double(-drag) / 220, 0.7))
+            .gesture(DragGesture(minimumDistance: 14)
+                .onChanged { v in
+                    // left only, and only when the swipe is sideways
+                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                    drag = min(0, v.translation.width)
+                }
+                .onEnded { v in
+                    if drag < -90 || v.predictedEndTranslation.width < -220 {
+                        stopped += 1
+                        withAnimation(.smooth(duration: 0.2)) { drag = -400 }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                            nowPlaying.stop()
+                            drag = 0
+                        }
+                    } else {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { drag = 0 }
+                    }
+                })
+            .sensoryFeedback(.impact(weight: .medium), trigger: stopped)
+            .accessibilityAction(named: "Stop") { nowPlaying.stop() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let model = nowPlaying.model {
             if let session = model.session {
                 MiniPlayerRow(nowPlaying: nowPlaying, model: model, session: session)
