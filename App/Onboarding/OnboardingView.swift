@@ -861,8 +861,7 @@ private struct LayoutCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                KeyboardSketch(layout: layout)
-                    .frame(width: 80, height: 58)
+                KeyboardPicture(layout: layout)
                 VStack(alignment: .leading, spacing: 3) {
                     if recommended {
                         Text("Recommended")
@@ -897,42 +896,18 @@ private struct LayoutCard: View {
     }
 }
 
-/// A small, plain drawing of each keyboard: a soft deck; for Full Keyboard a few rounded keys over a space bar with
-/// Hovir's blue mic beside it, for Voice Only the one blue mic. Only the mic in colour, nothing drawn that the eye
-/// would have to count.
-private struct KeyboardSketch: View {
+/// Each keyboard's picture, as Settings' icons draw them (larger): a white symbol on a bright circle, the keyboard
+/// in its amber (Settings › Keyboard), the mic in blue.
+private struct KeyboardPicture: View {
     let layout: KeyboardLayout
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.07))
-            if layout == .full { keys } else { voice }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var key: some View {
-        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.primary.opacity(0.22)).frame(width: 9, height: 9)
-    }
-
-    private var keys: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 4) { ForEach(0..<6, id: \.self) { _ in key } }
-            HStack(spacing: 4) { ForEach(0..<5, id: \.self) { _ in key } }
-            HStack(spacing: 4) {
-                Circle().fill(Color.brand).frame(width: 9, height: 9)
-                Capsule().fill(Color.primary.opacity(0.22)).frame(width: 9 * 4 + 4 * 3, height: 9)
-                key
-            }
-        }
-    }
-
-    private var voice: some View {
-        Circle()
-            .fill(Color.brand)
-            .frame(width: 30, height: 30)
-            .overlay { Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white) }
-            .background { Circle().fill(Color.brand.opacity(0.18)).frame(width: 42, height: 42) }
+        Image(systemName: layout == .full ? "keyboard.fill" : "mic.fill")
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 52, height: 52)
+            .background((layout == .full ? SettingsTint.amber : SettingsTint.blue).gradient, in: .circle)
+            .accessibilityHidden(true)
     }
 }
 
