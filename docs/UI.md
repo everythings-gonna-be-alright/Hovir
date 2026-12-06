@@ -57,6 +57,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
 - **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
   row's text says what it is.
 - The tip card's heart uses the same style, larger (42 pt, pink).
+- **The welcome tour** uses circles too: each page's large icon (96 pt), the feature and voice rows (32 pt), the start tiles.
 
 ## Settings pages
 
@@ -66,7 +67,7 @@ these, not `Form` or `List`:
 | Part | Use |
 |---|---|
 | `SettingsPage(title, area:, intro:) { … }` | a sub-page: scroll view, page colour, readable column. Its name is in the intro block, which stands where a large title would (content starts at the main page's height); the bar shows the name only once the block has scrolled away. Pages without an intro get a large title. |
-| `SettingsPage(title, area:)` / `.settingsBackground(area)` | one light for all of Settings (`SettingsBackdrop`): the main screen's light (`ButtonLight`, still and dimmed) rising from the bottom, **grey** on the main page and the area's colour on each sub-page (Dictation blue, Recordings red, Translation green, Voice violet, Keyboard amber, History teal). The colour changes by a 0.7 s cross-fade, never a cut: the new colour fades in over the old one, which stays at full strength under it (never dimming through the dark between), animated only on the light (`.animation(value:)`, never `withAnimation`, which would animate the page's first layout too): opening Settings fades the main screen's blue to grey, and opening or leaving a page fades between colours. Pages don't bring a light of their own, so nothing slides in. |
+| `SettingsPage(title, area:)` / `.settingsBackground(area)` | one light for all of Settings (`SettingsBackdrop`): the main screen's light (`ButtonLight`, still and dimmed) rising from the bottom, **grey** on the main page and the area's colour on each sub-page (Dictation blue, Recordings red, Translation green, Voice violet, Keyboard amber, History teal). The colour changes by a 0.55 s cross-fade that starts at once (ease-out), never a cut: the new colour fades in over the old one, which stays at full strength under it (never dimming through the dark between), animated only on the light (`.animation(value:)`, never `withAnimation`, which would animate the page's first layout too): opening Settings fades the main screen's blue to grey, and opening or leaving a page fades between colours. Pages don't bring a light of their own, so nothing slides in. |
 | `SettingsIntro` (made by `SettingsPage`'s `intro: .init(symbol:text:)`; the main page's status block is `SetupStatusIntro`) | the block at the top of every sub-page: the area's icon (44 pt), the page's name (title 2, bold) and one sentence on what the page is for, on glass tinted with the area's colour (18 % light, 30 % dark) |
 | `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a glass card of rows, a one-sentence footer (only when needed) |
 | `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |

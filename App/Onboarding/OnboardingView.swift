@@ -69,11 +69,20 @@ struct OnboardingView: View {
             .padding(.top, 8)
 
             // the page as it is where it fits (every phone); on a short screen (iPhone Duo's cover screen) it
-            // scrolls, so it doesn't push the top row and the button off the screen
-            ViewThatFits(in: .vertical) {
-                page
-                ScrollView { page.padding(.vertical, 8) }
-                    .scrollBounceBehavior(.basedOnSize)
+            // scrolls, so it doesn't push the top row and the button off the screen. Not the try page: the keyboard
+            // coming up made it not fit, the scrolling copy took its place with a new text field (the keyboard went
+            // down, it fitted again, the keyboard came up again…: the keyboard reloading over and over). It's built
+            // to fit above the keyboard as it is.
+            Group {
+                if step == Self.tryStep {
+                    page
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        page
+                        ScrollView { page.padding(.vertical, 8) }
+                            .scrollBounceBehavior(.basedOnSize)
+                    }
+                }
             }
             .frame(maxHeight: .infinity)
             // forward: the new page comes in from the right; back: from the left
@@ -564,7 +573,7 @@ private struct StepLayout<Extra: View>: View {
                 }
             }
                 .frame(width: 96, height: 96)
-                .background(tile.gradient, in: .rect(cornerRadius: 26, style: .continuous))
+                .background(tile.gradient, in: .circle)   // Apple-style circles, as Settings' icons
                 .shadow(color: tile.opacity(0.35), radius: 18, y: 8)
                 .animation(.smooth, value: tile)
             VStack(spacing: 10) {
@@ -707,12 +716,12 @@ private struct Feature: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            // a coloured tile, as in History and Settings
+            // a coloured circle, as in Settings
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
-                .background(color.gradient, in: .rect(cornerRadius: Radius.chip - 1, style: .continuous))
+                .background(color.gradient, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.localized).font(.headline)
                 StepLayout<EmptyView>.withSymbols(text.localized)
@@ -744,7 +753,7 @@ private struct VoiceRow: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
-                .background(color.gradient, in: .rect(cornerRadius: Radius.chip - 1, style: .continuous))
+                .background(color.gradient, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.localized).font(.headline)
                 Text(text.localized)
