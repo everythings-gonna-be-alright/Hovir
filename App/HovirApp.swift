@@ -494,6 +494,8 @@ private struct KeyboardPreviewField: View {
         let v = ProcessInfo.processInfo.environment["HOVIR_KB_PREVIEW"] ?? ""
         // HOVIR_KB_STATE=recording / finishing: the keyboard drawn in that state (its mic key, the space bar), to
         // look at in the simulator; without it, drawn as it really is
+        // HOVIR_KEYS=classic / glass: Settings › Keyboard › Key Style set so (to compare them)
+        if let keys = ProcessInfo.processInfo.environment["HOVIR_KEYS"] { Bridge.keyboardClassicKeys = keys == "classic" }
         // HOVIR_KB_LOOK=glow / capsule / words: a design study for the voice keyboard (Keyboard/VoiceLooks.swift)
         if let url = Bridge.groupURL?.appendingPathComponent("kb-voice-look") {
             if let look = ProcessInfo.processInfo.environment["HOVIR_KB_LOOK"] {

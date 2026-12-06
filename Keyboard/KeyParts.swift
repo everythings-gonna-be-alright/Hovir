@@ -37,10 +37,13 @@ struct KeyFace: View {
     let fill: Color
     /// the sheen and rim (off for a key drawn with its own face, such as the mic's)
     var rim = true
+    /// a capsule (the voice keyboard's delete key and language) rather than a key's rounded square
+    var capsule = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: FullKeyboard.keyRadius, style: .continuous)
+        // a corner radius beyond half the height is drawn as a capsule
+        let shape = RoundedRectangle(cornerRadius: capsule ? 999 : FullKeyboard.keyRadius, style: .continuous)
         let dark = scheme == .dark
         shape.fill(fill)
             .overlay {
@@ -229,6 +232,8 @@ struct DeleteKey: View {
     var capsule = false
     /// no key face, just the icon (the emoji page's bottom bar, like its category icons)
     var plain = false
+    /// Settings › Key Style: the Liquid Glass face (sheen and rim) on its capsule
+    var glass = false
     var action: () -> Void
     @State private var timer: Timer?
     @State private var pressed = false
@@ -238,8 +243,15 @@ struct DeleteKey: View {
             .font(.system(size: 18, weight: .medium))
             .foregroundStyle(.primary)
             .frame(width: width, height: height)
-            .background(plain ? Color.clear : pressed ? Color.keyPressed : Color.keyGlass,
-                        in: .rect(cornerRadius: capsule ? height / 2 : 8.5))
+            .background {
+                if plain {
+                    Color.clear
+                } else if glass {
+                    KeyFace(fill: pressed ? Color.keyPressed : Color.keyGlass, capsule: capsule)
+                } else {
+                    (pressed ? Color.keyPressed : Color.keyGlass).clipShape(.rect(cornerRadius: capsule ? height / 2 : 8.5))
+                }
+            }
             .opacity(plain && pressed ? 0.5 : 1)  // plain: dims while held instead
             .contentShape(.rect)
             .gesture(

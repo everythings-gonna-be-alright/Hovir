@@ -127,7 +127,7 @@ struct VoiceKeyboard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Next keyboard")
                 }
-                VoiceLanguageTag()
+                VoiceLanguageTag(glass: model.glassKeys)
             }
             .frame(height: 40)
             .padding(.leading, model.needsGlobe ? 4 : 10)
@@ -144,7 +144,7 @@ struct VoiceKeyboard: View {
         }
         .animation(.smooth(duration: 0.2), value: model.finishing)
         .overlay(alignment: .bottomTrailing) {
-            DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
+            DeleteKey(width: 52, height: 40, capsule: true, glass: model.glassKeys, action: model.backspace)
                 .padding(10)
         }
     }
@@ -223,6 +223,10 @@ extension VoiceKeyboard {
 
 /// The language this keyboard dictates in: its one language, or MULTI for a keyboard set to Multilang (detected as you speak).
 struct VoiceLanguageTag: View {
+    /// Settings › Key Style: a clear glass capsule (only its sheen and rim: a label, not a key) for the outline
+    var glass = false
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         let (code, name) = keyboardFixedLanguage.map { (Bridge.shortName($0), Bridge.languageName($0)) }
             ?? ("MULTI", "Multilingual".localized)  // Multilang: its languages, detected as you speak
@@ -233,7 +237,8 @@ struct VoiceLanguageTag: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .frame(minWidth: 52, minHeight: 40)
-            .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
+            .background { if glass { KeyFace(fill: .white.opacity(scheme == .dark ? 0.04 : 0.25), capsule: true) } }
+            .overlay { if !glass { Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1) } }
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
     }

@@ -707,19 +707,19 @@ private struct KeyboardSettings: View {
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
                     ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
+                SettingsDivider()
+                // both layouts: Liquid Glass keys (a sheen, a light rim) or flat ones, as iOS's own keyboard
+                SettingsPicker("Key Style", symbol: "square.on.square", color: SettingsTint.grey,
+                               selection: Binding(get: { classicKeys }, set: { classicKeys = $0; Bridge.keyboardClassicKeys = $0 })) {
+                    Text("Glass").tag(false)
+                    Text("Classic").tag(true)
+                }
             }
 
             if layout == .full {
                 KeyboardLanguagesSection()
 
                 SettingsSection {
-                    // Liquid Glass keys (a sheen, a light rim) or flat ones, as iOS's own keyboard
-                    SettingsPicker("Key Style", symbol: "square.on.square", color: SettingsTint.grey,
-                                   selection: Binding(get: { classicKeys }, set: { classicKeys = $0; Bridge.keyboardClassicKeys = $0 })) {
-                        Text("Glass").tag(false)
-                        Text("Classic").tag(true)
-                    }
-                    SettingsDivider()
                     SettingsPicker("Mic Key Color", symbol: "paintpalette.fill", color: SettingsTint.grey,
                                    selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
                         Text("Blue").tag(false)
