@@ -94,6 +94,9 @@ struct SmoothWaveform: View {
     var tint: Color = .live
     var barWidth: CGFloat = 2
     var gap: CGFloat = 2
+    /// lit as the voice keyboard's recording button: a soft light of its own colour around the bars, deeper by the
+    /// mic and lighter towards the far end
+    var glow = false
 
     @State private var loudness = Loudness()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -106,6 +109,7 @@ struct SmoothWaveform: View {
                 let pitch = barWidth + gap
                 let count = max(1, Int((size.width + gap) / pitch))
                 let mid = size.height / 2
+                if glow { g.addFilter(.shadow(color: tint.opacity(0.55), radius: 3)) }
                 for i in 0..<count {
                     // 0 by the mic, 1 at the far end
                     let x = Double(i) / Double(max(1, count - 1))
@@ -117,12 +121,17 @@ struct SmoothWaveform: View {
                     let h = max(barWidth, CGFloat(v) * size.height)
                     let rect = CGRect(x: CGFloat(i) * pitch, y: mid - h / 2, width: barWidth, height: h)
                     g.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                           with: .color(tint.opacity(1 - 0.55 * x)))
+                           with: .color(glow ? Self.lit(tint, x).opacity(1 - 0.5 * x) : tint.opacity(1 - 0.55 * x)))
                 }
             }
         }
         .onChange(of: active) { _, on in if on { loudness.reset() } }
         .accessibilityHidden(true)
+    }
+
+    /// the tint by the mic, mixed towards a lighter coral along the bars (the button's face: lighter at its top)
+    private static func lit(_ tint: Color, _ x: Double) -> Color {
+        tint.mix(with: Color(red: 1.0, green: 0.55, blue: 0.50), by: 0.6 * x)
     }
 }
 

@@ -70,7 +70,8 @@ struct VoiceKeyboard: View {
                 // the button reacts at once, like the full layout's mic key
                 side(0) {
                     // mirrored: by the mic at its right edge
-                    SmoothWaveform(levels: model.levels, active: model.showsRecording, tint: .mic)
+                    SmoothWaveform(levels: model.levels, active: model.showsRecording,
+                                   tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
                         .scaleEffect(x: -1)
                 }
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
@@ -97,7 +98,8 @@ struct VoiceKeyboard: View {
                             .onEnded { _ in touchUp() }
                     )
                 side(1) {
-                    SmoothWaveform(levels: model.levels, active: model.showsRecording, tint: .mic)
+                    SmoothWaveform(levels: model.levels, active: model.showsRecording,
+                                   tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
                 }
             }
             .opacity(model.hasFullAccess ? 1 : 0.4)
