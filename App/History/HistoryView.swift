@@ -932,6 +932,9 @@ private struct FilterChips: View {
     @State private var mids: [Dictation.Kind: CGFloat] = [:]
     /// a chip was just held: its button's tap on letting go doesn't choose it
     @State private var justHeld = false
+    /// the hold under way: back to false when it ends or is cancelled (its onEnded isn't called then), which lets
+    /// the chip go: a cancelled hold left it lifted and every chip ignoring taps
+    @GestureState private var holding = false
 
     var body: some View {
         // one line: when it doesn't fit, it scrolls sideways (every chip keeps its name)
@@ -943,8 +946,6 @@ private struct FilterChips: View {
             .padding(.horizontal, 16)
             .fixedSize()
         }
-        // a chip held and slid: the row stays put under it
-        .scrollDisabled(held != nil)
         .scrollClipDisabled()
         // cut at the list's sides (on a phone, the screen's), not above and below: on iPhone Duo's cover
         // screen the chips ran on under the status column beside the list
@@ -961,6 +962,7 @@ private struct FilterChips: View {
             }
         }
         .coordinateSpace(.named("kindChips"))
+        .onChange(of: holding) { _, now in if !now { drop() } }
         .sensoryFeedback(.impact(weight: .medium), trigger: held) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: liveOrder)
     }
@@ -995,6 +997,7 @@ private struct FilterChips: View {
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.35)
                     .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("kindChips")))
+                    .updating($holding) { v, state, _ in if case .second(true, _) = v { state = true } }
                     .onChanged { v in
                         guard case .second(true, let drag) = v else { return }
                         if held == nil {

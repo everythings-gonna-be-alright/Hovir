@@ -61,10 +61,12 @@ struct TabSwipe: UIViewRepresentable {
             return true
         }
 
-        /// the edge's swipe first: what's under it (a row's actions, a scroll) waits until it isn't one
-        func gestureRecognizer(_ g: UIGestureRecognizer,
-                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            !(other is UIScreenEdgePanGestureRecognizer)
+        /// Only touches that start at the very edge: any other is never looked at, so nothing else waits on these.
+        /// (Made to wait for them, every hold and scroll in the app could hang on a touch away from the edges.)
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let window, let pan = g as? UIScreenEdgePanGestureRecognizer else { return false }
+            let x = touch.location(in: window).x
+            return pan.edges == .left ? x < 24 : x > window.bounds.width - 24
         }
 
         /// a navigation stack in view with a page pushed on it

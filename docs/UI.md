@@ -159,7 +159,7 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
   switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). A swipe in from the screen's right edge goes to the next tab, from its left edge
-  to the one before (`TabSwipe`: edge swipes on the window, first in line; not while a sheet is up, and the left
+  to the one before (`TabSwipe`: edge swipes on the window, looking only at touches that start within 24 pt of an edge, so nothing else waits on them; not while a sheet is up, and the left
   edge stays Back while a page is pushed). From the edges only: across the screen, swipes are the rows' and the chips'. The screen's light stays put, as if shared:
   only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
   much). A new screen's own background must do the same. The app opening, the first screen comes from in front
@@ -179,7 +179,7 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.
-- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid. The kinds after All are in the user's order: held, a chip lifts (larger, a shadow); slid sideways, it passes the chips whose middle the finger crosses, they making room; let go, the order is kept (`KindChipOrder`, saved as `historyKindOrder`; VoiceOver: Move Left / Right). Not SwiftUI's drag and drop: it never started inside the list.
+- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid. The kinds after All are in the user's order: held, a chip lifts (larger, a shadow); slid sideways, it passes the chips whose middle the finger crosses, they making room; let go, the order is kept (`KindChipOrder`, saved as `historyKindOrder`; VoiceOver: Move Left / Right). Not SwiftUI's drag and drop: it never started inside the list. A hold that's cancelled (its `onEnded` never comes) still lets the chip go (`@GestureState holding`): left lifted, every chip ignored taps.
 - **Date filter.** The toolbar's filter button (filled while on): Any Time, Today, Last 7 Days, Last 30 Days, or
   Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
   tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).
