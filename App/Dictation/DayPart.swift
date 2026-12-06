@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The part of the day the main screen is opened in: its light's colour and the greeting change with it, so the screen feels a little different morning to night. Morning a warm sunrise, the day Hovir's blue, the
-/// evening violet, the night a dim indigo.
+/// The part of the day the main screen is opened in: its light's colour and the greeting change with it, so the screen
+/// feels a little different morning to night. Always blue, light to deep: the morning a light sky blue, the day
+/// Hovir's blue, the evening a deeper blue, the night a dim navy (the owner's rule: blues only, no violet or orange).
 enum DayPart: String, CaseIterable {
     case morning, day, evening, night
 
@@ -39,10 +40,10 @@ enum DayPart: String, CaseIterable {
     /// The light rising from the mic button at rest.
     var light: ButtonLight.Colors {
         switch self {
-        case .morning: .init(deep: Color(red: 0.93, green: 0.40, blue: 0.22), core: Color(red: 1.0, green: 0.74, blue: 0.48))
+        case .morning: .init(deep: Color(red: 0.16, green: 0.52, blue: 0.95), core: Color(red: 0.60, green: 0.86, blue: 1.0))
         case .day: ButtonLight.rest
-        case .evening: .init(deep: Color(red: 0.44, green: 0.20, blue: 0.86), core: Color(red: 0.76, green: 0.56, blue: 1.0))
-        case .night: .init(deep: Color(red: 0.12, green: 0.15, blue: 0.56), core: Color(red: 0.42, green: 0.47, blue: 0.96))
+        case .evening: .init(deep: Color(red: 0.03, green: 0.20, blue: 0.70), core: Color(red: 0.26, green: 0.54, blue: 0.98))
+        case .night: .init(deep: Color(red: 0.02, green: 0.10, blue: 0.46), core: Color(red: 0.20, green: 0.38, blue: 0.88))
         }
     }
 

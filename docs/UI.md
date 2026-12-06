@@ -5,15 +5,16 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 
 ## Foundations
 
-- **The time of day** (`DayPart`): the main screen's light at rest is a warm sunrise in the morning (5–11), Hovir's
-  blue by day (11–17), violet in the evening (17–22) and a dimmer indigo at night. Each opening of the app (not a tab
+- **The time of day** (`DayPart`): the main screen's light at rest is always blue, light to deep: a light sky blue in the
+  morning (5–11), Hovir's blue by day (11–17), a deeper blue in the evening (17–22) and a dimmer navy at night (the
+  owner's rule: the main screen in blues only, no violet or orange). Each opening of the app (not a tab
   switch) the light blooms up out of the mic button (`bloom`, 1.6 s) and a greeting types itself in above the
   headline ("Good evening", `TypedLine`). All subtle: the text holds the eye.
 - **Facts from History** (`HomeFacts`): every other opening, in the greeting's place, one fact from the user's own
   History, taking turns: words dictated today / this week, messages typed by voice, phrases translated, articles
   listened to, typing time saved (36 words a minute against the speaking time), days in a row. Small numbers are
   left out (nothing worth telling: the greeting). Counted on the phone when the app opens; plurals in the catalog.
-- **The main screen's light** drifts slowly through its shades at rest (azure, indigo, sky; 7 s each) by turning one light's hue (`ButtonLight(shades: true)`, `hueRotation`: a colour filter, nothing redrawn). Never animate by cross-fading copies of the light: three of them cost 15–50 % of a core.
+- **The main screen's light** drifts slowly through its shades at rest (azure, a deeper blue, sky; 7 s each; +4° / −12°: further and the blue turns violet) by turning one light's hue (`ButtonLight(shades: true)`, `hueRotation`: a colour filter, nothing redrawn). Never animate by cross-fading copies of the light: three of them cost 15–50 % of a core.
 - **Colours.** `Color.brand` (blue) for actions and anything chosen; `Color.accent` (yellow) for highlights and the
   Beta badge; `Color.live` (red) for recording and destructive actions; History's kind colours
   (`HistoryView.color`: blue voice note, amber keyboard, green conversation, violet article). Text, values and
@@ -158,8 +159,12 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), interactive.
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
-  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). No swipe between tabs (tried from the
-  screen's edges: unreliable, and across the screen swipes are the rows' and the chips'). The screen's light stays put, as if shared:
+  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). A sideways swipe goes to the tab beside (left: the next, right: the one before; `TabSwipe`: one pan on the window). The
+  screen follows the finger, eased (`TabDrag`, added to `TabEntrance`'s offset; barely at the first and last tab); let
+  go past 70 pt or flicked, the next tab slides in, else it springs back. From anywhere, except what moves sideways itself:
+  a row that scrolls sideways (the chips), sliders and switches, and a list's rows (swipe actions) away from the
+  screen's sides (28 pt). Only clearly sideways moves start it (a scroll stays a scroll); not while a sheet is up or a
+  page is pushed. The screen's light stays put, as if shared:
   only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
   much). A new screen's own background must do the same. The app opening, the first screen comes from in front
   instead: 8 % larger and a little higher, settling into place. The light's colour fades over 1 s from the tab left

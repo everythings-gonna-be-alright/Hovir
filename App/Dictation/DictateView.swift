@@ -756,7 +756,7 @@ struct ButtonLight: View {
     var tint: Color? = nil
     /// its two colours given outright (Settings mixes them from one page's colour to the next)
     var colors: Colors? = nil
-    /// at rest, the blue drifts slowly through its shades (the main screen): azure, indigo, sky, round again
+    /// at rest, the blue drifts slowly through its shades (the main screen): azure, a deeper blue, sky, round again (never as far as violet)
     var shades = false
     /// the main screen's colour for the time of day (in place of the blue at rest; nil: the blue)
     var dayPart: DayPart? = nil
@@ -851,11 +851,11 @@ struct ButtonLight: View {
     private var rest: Colors { dayPart?.light ?? Self.rest }
 
     /// The rest light drifting through blues: one light, its hue turned slowly (a colour filter, nothing redrawn),
-    /// azure → indigo → sky → round again, 7 s each. Three lights cross-faded by opacity cost a third of a core and
+    /// azure → a deeper blue → sky → round again, 7 s each (+4° / −12°: further up the wheel the blue turned violet). Three lights cross-faded by opacity cost a third of a core and
     /// more (each frame redrew their gradients); this costs next to nothing.
     private func restShades(w: CGFloat, t: Double) -> some View {
         light(deep: rest.deep, core: rest.core, w: w, t: t)
-            .phaseAnimator([0.0, 12.0, -14.0]) { v, degrees in
+            .phaseAnimator([0.0, 4.0, -12.0]) { v, degrees in
                 v.hueRotation(.degrees(degrees))
             } animation: { _ in .easeInOut(duration: 7) }
     }
