@@ -141,15 +141,15 @@ a conversation's bubbles. Glass stays on its controls (chips, toolbar and action
 header cards (`SettingsIntro`, always tinted glass).
 
 - **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, a gap between). A day of
-  several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
-  more whole cards under it (`StackedCardBehind`, each a step lower and narrower, hanging into the gap before the
-  next day), "4 more"; a tap opens it into a card each, Show Less in the day's heading folds it back. Searching and
+  several entries is a stack until tapped, as notifications': its newest entry on top with "4 more" (no edges of cards
+  drawn under it: they read as stray thin lines); a tap opens it into a card each, Show Less in the day's heading folds it back. Searching and
   Select mode show every day open (nothing hidden). Opened days are kept for the visit. The stack is drawn on its
   top entry's own row (`DayStack`), never a row of its own, and adds no height: a swapped or resized row is
   crossfaded by the List (doubled text). Opening changes the list at once, unanimated, then the cards slide down
   out from under the top one (`openStack`, `tucked`, each moved by the measured heights above it); folding back
   slides them up under it, then the List animates the days below up into the room (`closeStack`: what it fades out
-  is already out of sight). Never animate the List through the opening: it fades the new rows in over the days
+  is already out of sight). The rows' separators are hidden outermost too (`.listRowSeparator(.hidden)` after
+  the tuck's offset, `.listSectionSeparator(.hidden)`), or the List draws lines where tucked cards' rows are. Never animate the List through the opening: it fades the new rows in over the days
   below as they move. (Rows folded to nothing don't work either: a List row won't shrink below its minimum height.)
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between

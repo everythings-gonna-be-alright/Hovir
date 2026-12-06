@@ -61,11 +61,10 @@ struct HistoryView: View {
         DispatchQueue.main.async { withAnimation(.snappy(duration: 0.42)) { tucked = nil } }
     }
 
-    /// How far a day's nth card moves up to lie under its top card: past the cards above it (and the air between),
-    /// less the edge a stack shows of it.
+    /// How far a day's nth card moves up to lie under its top card: past the cards above it (and the air between).
     private func tuckOffset(_ n: Int, in entries: [Entry]) -> CGFloat {
         let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 8 }
-        return -above + CGFloat(min(n, 2)) * 7
+        return -above
     }
 
     /// Folds a day back: its cards slide up under the top one, then it is a stack again, the days below moving up
@@ -122,9 +121,9 @@ struct HistoryView: View {
         // a glass card, as Settings'; two panes: the entry open beside the list is tinted (as Mail marks the open
         // message)
         .historyCard(slice, open: !selecting && opened == route(entry))
-        // a day's stack: this, its newest entry, on top; how many more; the rounded edges of two more under it
-        // (as notifications' stacks). Drawn on the entry's own card, so stacking and opening the day move the
-        // same row instead of swapping two (which the list crossfades: doubled text).
+        // a day's stack: this, its newest entry, and how many more (no edges of cards under it: thin lines, not
+        // wanted). Drawn on the entry's own card, so stacking and opening the day move the same row instead of
+        // swapping two (which the list crossfades: doubled text).
         .overlay(alignment: .bottomTrailing) {
             if let stack {
                 Text(String(format: "%lld more".localized, stack.more))
@@ -134,21 +133,6 @@ struct HistoryView: View {
                     .frame(height: 22)
                     .background(Color.primary.opacity(0.06), in: Capsule())
                     .padding(10)
-            }
-        }
-        .background(alignment: .bottom) {
-            if let stack {
-                // whole cards of the same shape, each a step lower and narrower; only their lower lip is drawn
-                // (the glass in front is see-through). They hang into the gap before the next day, so the row is
-                // no taller than the open card's.
-                ZStack(alignment: .bottom) {
-                    ForEach((1...min(2, stack.more)).reversed(), id: \.self) { k in
-                        StackedCardBehind(depth: k)
-                            .padding(.horizontal, CGFloat(k) * 10)
-                            .mask(alignment: .bottom) { Rectangle().frame(height: 7) }
-                            .offset(y: CGFloat(k) * 7)
-                    }
-                }
             }
         }
         // one button in both modes (a link while browsing and a button while selecting were two different
@@ -353,12 +337,16 @@ struct HistoryView: View {
                             listRow(entry, slice: CardSlice(n, of: group.entries.count),
                                     stack: isStack ? DayStack(day: group.day, more: group.entries.count - 1) : nil)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeights[entry.id] = $0 }
-                                // tucked: up under the top card, where the stack's edges show (and out of sight)
+                                // tucked: up under the top card, out of sight
                                 .offset(y: tucked == group.day && n > 0 ? tuckOffset(n, in: group.entries) : 0)
                                 .scaleEffect(tucked == group.day && n > 0 ? 1 - 0.04 * CGFloat(min(n, 2)) : 1, anchor: .bottom)
                                 .opacity(tucked == group.day && n > 0 ? 0 : 1)
                                 .zIndex(Double(-n))
+                                // again outermost: while cards are tucked the list drew its own separators at the
+                                // rows' places (thin lines across the empty space)
+                                .listRowSeparator(.hidden)
                         }
+                        .listSectionSeparator(.hidden)
                     } header: {
                         // the day as Settings' headings: small capitals over its cards; an open stack folds back
                         HStack(alignment: .firstTextBaseline) {
@@ -1386,20 +1374,5 @@ private struct RangeSheet: View {
                 .labelsHidden()
         }
         .settingsRow()
-    }
-}
-
-/// A card behind the top one in a day's stack: the card's own shape and glass, a little greyer the further back, with
-/// a rim along its lower edge so it reads as a card against the page's light.
-private struct StackedCardBehind: View {
-    let depth: Int
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = CardSlice.only.shape, dark = scheme == .dark
-        shape.fill(dark ? Color.white.opacity(0.10 - 0.025 * Double(depth)) : Color.white.opacity(0.70 - 0.16 * Double(depth)))
-            .overlay {
-                shape.strokeBorder(Color.primary.opacity(dark ? 0.14 : 0.10), lineWidth: 0.75)
-            }
     }
 }
