@@ -80,6 +80,8 @@ final class NaturalVoice: NSObject, ObservableObject {
     nonisolated(unsafe) private var tts: Supertonic?  // queue only
     /// the Ukrainian voice (HolosTTS), built on first use; queue only
     nonisolated(unsafe) private var holos: HolosEngine?
+    /// the English voice (Kokoro), built on first use; queue only
+    nonisolated(unsafe) private var kokoro: KokoroTTS?
     /// stress marks for Ukrainian read by this voice (dictionary + accent model), once the dictionary is here
     nonisolated(unsafe) private var stressor: UkrainianStress?
     private var loading = false
@@ -227,6 +229,8 @@ final class NaturalVoice: NSObject, ObservableObject {
     func speak(_ text: String, lang: String) -> Bool {
         // Ukrainian goes to HolosTTS when it's installed and on (whether or not this voice is)
         if lang == "uk", HolosVoice.shared.usable { return speakHolos(text) }
+        // English goes to Kokoro the same way
+        if lang == "en", KokoroVoice.shared.usable { return speakKokoro(text) }
         guard ready else { return false }
         preload()
         let mine = requests.next(), voice = self.voice
@@ -338,6 +342,7 @@ final class NaturalVoice: NSObject, ObservableObject {
             guard let self else { return }
             if self.playPrepared(key, request: mine) { return }
             if self.holos == nil {
+                self.kokoro = nil  // one enhanced voice in memory at a time
                 DispatchQueue.main.async { HolosVoice.shared.loading = true }
                 defer { DispatchQueue.main.async { HolosVoice.shared.loading = false } }
                 do { self.holos = try HolosEngine(dir: HolosVoice.dir) } catch {
@@ -390,6 +395,72 @@ final class NaturalVoice: NSObject, ObservableObject {
         }
     }
 
+    /// English through Kokoro, sentence by sentence into the same player. On the CPU only, like HolosTTS.
+    private func speakKokoro(_ text: String) -> Bool {
+        let mine = requests.next(), voice = KokoroVoice.shared.voice
+        let pieces = Self.kokoroPieces(text)
+        let key = Self.preparedKey("kokoro", voice, "en", text)
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.playPrepared(key, request: mine) { return }
+            guard let kokoro = self.loadKokoro() else {
+                DispatchQueue.main.async { if self.requests.isCurrent(mine) { Speaker.shared.speakSystem(text, lang: "en") } }
+                return
+            }
+            var first = true
+            defer { DispatchQueue.main.async { if self.requests.isCurrent(mine) { self.allQueued = true; self.finishIfDrained() } } }
+            for piece in pieces {
+                if !self.requests.isCurrent(mine) { return }
+                #if DEBUG
+                let t0 = Date()
+                #endif
+                let result = Result { try kokoro.synthesize(piece, voice: voice) }
+                #if DEBUG
+                if case .success(let a) = result {
+                    Self.log("kokoro synth \(Int(Date().timeIntervalSince(t0) * 1000)) ms for \(a.count * 1000 / kokoro.sampleRate) ms of audio")
+                }
+                #endif
+                let isFirst = first
+                first = false
+                DispatchQueue.main.async {
+                    guard self.requests.isCurrent(mine) else { return }
+                    switch result {
+                    case .success(let samples) where !samples.isEmpty:
+                        self.enqueue(samples, sampleRate: kokoro.sampleRate, restart: isFirst)
+                    case .success: break
+                    case .failure(let error):
+                        NSLog("Hovir Kokoro: %@", error.localizedDescription)
+                        if isFirst { Speaker.shared.speakSystem(text, lang: "en") }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    /// The first sentence alone, then a few together (KokoroText.textPieces).
+    nonisolated private static func kokoroPieces(_ text: String) -> [String] { KokoroText.textPieces(text) }
+
+    /// Kokoro in memory, loaded on first use. On `queue`.
+    private func loadKokoro() -> KokoroTTS? {
+        if kokoro == nil {
+            DispatchQueue.main.async { KokoroVoice.shared.loading = true }
+            defer { DispatchQueue.main.async { KokoroVoice.shared.loading = false } }
+            #if DEBUG
+            let t0 = Date()
+            #endif
+            holos = nil  // one enhanced voice in memory at a time (HolosTTS ~550 MB, Kokoro ~650 MB)
+            do { kokoro = try KokoroTTS(dir: KokoroVoice.dir) } catch {
+                NSLog("Hovir Kokoro: %@", error.localizedDescription)
+                return nil
+            }
+            #if DEBUG
+            Self.log("kokoro loaded in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+            #endif
+        }
+        return kokoro
+    }
+
     // MARK: prepared ahead
 
     /// Audio generated ahead of time (ReadingSession asks for the next paragraph while one is read), by key:
@@ -411,11 +482,21 @@ final class NaturalVoice: NSObject, ObservableObject {
             let voice = HolosVoice.vector(HolosVoice.shared.voice)
             queue.async { [weak self] in
                 guard let self, self.prepared[key] == nil else { return }
-                if self.holos == nil { self.holos = try? HolosEngine(dir: HolosVoice.dir) }
+                if self.holos == nil { self.kokoro = nil; self.holos = try? HolosEngine(dir: HolosVoice.dir) }
                 guard let holos = self.holos else { return }
                 let pieces = Supertonic.chunks(text, maxLen: 350)
                 let audio = (pieces.isEmpty ? [text] : pieces).compactMap { try? Self.holosAudio(holos, $0, voice: voice) }
                 self.keep(key, audio, rate: holos.tts.sampleRate)
+            }
+            return
+        }
+        if lang == "en", KokoroVoice.shared.usable {
+            let voice = KokoroVoice.shared.voice
+            let key = Self.preparedKey("kokoro", voice, "en", text)
+            queue.async { [weak self] in
+                guard let self, self.prepared[key] == nil, let kokoro = self.loadKokoro() else { return }
+                let audio = Self.kokoroPieces(text).compactMap { try? kokoro.synthesize($0, voice: voice) }.filter { !$0.isEmpty }
+                self.keep(key, audio, rate: kokoro.sampleRate)
             }
             return
         }
@@ -467,10 +548,17 @@ final class NaturalVoice: NSObject, ObservableObject {
         if engine == .ready { unload() }
         queue.async {
             self.holos = nil
+            self.kokoro = nil
             self.stressor = nil
             self.prepared = [:]
             self.preparedOrder = []
         }
+    }
+
+    /// Kokoro out of memory (deleted, or switched off).
+    func dropKokoro() {
+        requests.next()
+        queue.async { self.kokoro = nil }
     }
 
     /// HolosTTS out of memory (deleted, or switched off).

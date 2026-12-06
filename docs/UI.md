@@ -35,7 +35,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   rejected that under guideline 5.2.5.
 - **Colour means importance.** Only the settings that matter most get a bright colour: each area on the main
   page, and on a sub-page its main switch or choice (Language, Fix Mistakes, Keep Recordings, Languages, Natural
-  Voice, the Ukrainian voice, Layout, Keep History). Everything secondary has a **grey** icon: Stop After Silence,
+  Voice, the enhanced voices (Ukrainian, English: one amber each), Layout, Keep History). Everything secondary has a **grey** icon: Stop After Silence,
   Copy When Finished, Word Replacements, the keyboard's options and slots, voice pickers, Preview, Storage, About's
   rows. Destructive actions are red. A page should have one or two coloured icons, so they lead the eye.
 - **Colours** (`SettingsTint`): bright, and checked with white on top in light and dark mode:
@@ -46,7 +46,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   | red | `#FF2D20` / `#FF3B30` | Recordings, Keep Recordings, destructive actions |
   | green | `#00B84A` / `#14CC5C` | Translation, "ready" |
   | violet | `#8A2BFF` / `#9B45FF` | Voice, Natural Voice, Fix Mistakes |
-  | amber | `#FF7A00` / `#FF8A00` | Keyboard, Layout, the Ukrainian voice, "almost ready" |
+  | amber | `#FF7A00` / `#FF8A00` | Keyboard, Layout, the enhanced voices, "almost ready" |
   | teal | `#00A6D6` / `#0DB8E6` | History, Keep History |
   | indigo, pink | `#4B3BFF` / `#5E50FF`, `#FF1F6E` / `#FF3A80` | spare, for a new area; pink for the tip heart |
   | grey | `#8E8E95` | every secondary row |

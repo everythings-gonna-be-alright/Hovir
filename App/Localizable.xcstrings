@@ -31421,6 +31421,328 @@
           }
         }
       }
+    },
+    "Kokoro, clear and natural": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, чистий і природний"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, clara y natural"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, chiara e naturale"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, clara e natural"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, clara e natural"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, claire et naturelle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro, klar und natürlich"
+          }
+        }
+      }
+    },
+    "Downloading Enhanced English Voice…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження покращеного англійського голосу…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando la voz inglesa mejorada…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download della voce inglese migliorata…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A descarregar a Voz Inglesa Aprimorada…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando a Voz Inglesa Aprimorada…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de la voix anglaise améliorée…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbesserte englische Stimme wird geladen…"
+          }
+        }
+      }
+    },
+    "Enhanced English Voice": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покращений англійський голос"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz inglesa mejorada"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce inglese migliorata"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz Inglesa Aprimorada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz Inglesa Aprimorada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix anglaise améliorée"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbesserte englische Stimme"
+          }
+        }
+      }
+    },
+    "Delete Enhanced English Voice?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити покращений англійський голос?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la voz inglesa mejorada?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare la voce inglese migliorata?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar Voz Inglesa Aprimorada?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar Voz Inglesa Aprimorada?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la voix anglaise améliorée ?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbesserte englische Stimme löschen?"
+          }
+        }
+      }
+    },
+    "Kokoro (Beta)": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (бета)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (Beta)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (Beta)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (Beta)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (Beta)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (bêta)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokoro (Beta)"
+          }
+        }
+      }
+    },
+    "English voice (beta) and its voices, by hexgrad. Downloaded on request.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Англійський голос (бета) і його голоси, автор hexgrad. Завантажується на запит."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz inglesa (beta) y sus voces, de hexgrad. Se descarga a petición."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce inglese (beta) e le sue voci, di hexgrad. Scaricata su richiesta."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz inglesa (beta) e as suas vozes, de hexgrad. Descarregada a pedido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz inglesa (beta) e suas vozes, de hexgrad. Baixada quando você pede."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix anglaise (bêta) et ses voix, par hexgrad. Téléchargée à la demande."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Englische Stimme (Beta) und ihre Stimmen, von hexgrad. Wird auf Wunsch geladen."
+          }
+        }
+      }
+    },
+    "English pronunciation for that voice: dictionaries and a model for new words, by hexgrad and PeterReid; ported to Swift as MisakiSwift by mlalma.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Англійська вимова для цього голосу: словники й модель для нових слів, автори hexgrad і PeterReid; перенесено на Swift як MisakiSwift (mlalma)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronunciación inglesa para esa voz: diccionarios y un modelo para palabras nuevas, de hexgrad y PeterReid; llevada a Swift como MisakiSwift por mlalma."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronuncia inglese per quella voce: dizionari e un modello per le parole nuove, di hexgrad e PeterReid; portata in Swift come MisakiSwift da mlalma."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronúncia inglesa para essa voz: dicionários e um modelo para palavras novas, de hexgrad e PeterReid; portada para Swift como MisakiSwift por mlalma."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronúncia em inglês para essa voz: dicionários e um modelo para palavras novas, de hexgrad e PeterReid; portada para Swift como MisakiSwift por mlalma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prononciation anglaise de cette voix : dictionnaires et un modèle pour les mots nouveaux, par hexgrad et PeterReid ; portée en Swift sous le nom de MisakiSwift par mlalma."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Englische Aussprache für diese Stimme: Wörterbücher und ein Modell für neue Wörter, von hexgrad und PeterReid; als MisakiSwift von mlalma nach Swift portiert."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

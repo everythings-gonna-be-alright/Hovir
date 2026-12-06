@@ -7,6 +7,7 @@ import SwiftUI
 struct DownloadIsland: View {
     @ObservedObject private var natural = NaturalVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
+    @ObservedObject private var kokoro = KokoroVoice.shared
     var open: () -> Void
     /// the failure the user closed (shown again only if a new one comes)
     @State private var dismissed = false
@@ -14,19 +15,21 @@ struct DownloadIsland: View {
     enum Phase: Equatable { case downloading(Double), failed }
 
     /// Downloading: the progress of everything downloading, weighted by size. Else a failed download. Else nil.
-    static func state(natural: NaturalVoice.Status, holos: HolosVoice.Status) -> Phase? {
+    static func state(natural: NaturalVoice.Status, holos: HolosVoice.Status, kokoro: KokoroVoice.Status = .notInstalled) -> Phase? {
         var parts: [(Double, Double)] = []
         if case .downloading(let p) = natural { parts.append((p, Double(NaturalVoice.downloadMB))) }
         if case .downloading(let p) = holos { parts.append((p, Double(HolosVoice.downloadMB))) }
+        if case .downloading(let p) = kokoro { parts.append((p, Double(KokoroVoice.downloadMB))) }
         if !parts.isEmpty {
             return .downloading(parts.reduce(0) { $0 + $1.0 * $1.1 } / parts.reduce(0) { $0 + $1.1 })
         }
         if case .failed = natural { return .failed }
         if case .failed = holos { return .failed }
+        if case .failed = kokoro { return .failed }
         return nil
     }
 
-    private var state: Phase? { Self.state(natural: natural.status, holos: holos.status) }
+    private var state: Phase? { Self.state(natural: natural.status, holos: holos.status, kokoro: kokoro.status) }
 
     var body: some View {
         Group {
@@ -112,6 +115,7 @@ struct DownloadIsland: View {
     private func retry() {
         if case .failed = natural.status { natural.download() }
         if case .failed = holos.status { holos.download() }
+        if case .failed = kokoro.status { kokoro.download() }
     }
 }
 

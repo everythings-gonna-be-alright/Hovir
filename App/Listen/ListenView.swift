@@ -209,6 +209,7 @@ struct ListenView: View {
     @State private var download: TranslationSession.Configuration?
     @ObservedObject private var natural = NaturalVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
+    @ObservedObject private var kokoro = KokoroVoice.shared
     @ObservedObject private var speaker = Speaker.shared
     @ObservedObject private var queue = ListeningQueue.shared
     @State private var showingUpNext = false
@@ -562,29 +563,36 @@ struct ListenView: View {
     }
 
     /// What the player reads with: one choice across Holos (Ukrainian), the natural voices and Apple's.
-    enum VoicePick: Hashable { case holos(String), natural(String), apple }
+    enum VoicePick: Hashable { case holos(String), kokoro(String), natural(String), apple }
 
     /// The voice (the same settings as Settings › Voice), as native pickers so every choice gets the system's
     /// checkmark: Holos's two voices inline (Ukrainian only; download it from here too), the ten natural voices in
     /// a submenu that shows the one in use under its title, and Apple's. A change is heard at once.
     private func voiceMenu(_ session: ReadingSession) -> some View {
         let ukrainian = session.spokenLanguage == "uk"
+        let english = session.spokenLanguage == "en"
         let useHolos = ukrainian && holos.usable
+        let useKokoro = english && kokoro.usable
         let useNatural = natural.status == .installed && natural.enabled
-        let current: VoicePick = useHolos ? .holos(holos.voice) : useNatural ? .natural(natural.voice) : .apple
+        let current: VoicePick = useHolos ? .holos(holos.voice) : useKokoro ? .kokoro(kokoro.voice)
+            : useNatural ? .natural(natural.voice) : .apple
         let name = switch current {
         case .holos(let id): "Holos · " + (HolosVoice.voices.first { $0.id == id }?.name ?? "")
+        case .kokoro(let id): "Kokoro · " + (KokoroVoice.voices.first { $0.id == id }?.name ?? "")
         case .natural(let id): NaturalVoice.voices.first { $0.id == id }?.name ?? id
         case .apple: "Apple".localized
         }
         let pick = Binding<VoicePick>(get: { current }, set: { choice in
             switch choice {
             case .holos(let id): holos.enabled = true; holos.voice = id
+            case .kokoro(let id): kokoro.enabled = true; kokoro.voice = id
             case .natural(let id):
                 if ukrainian { holos.enabled = false }
+                if english { kokoro.enabled = false }
                 natural.enabled = true; natural.voice = id
             case .apple:
                 if ukrainian { holos.enabled = false }
+                if english { kokoro.enabled = false }
                 natural.enabled = false
             }
             if session.state == .playing { session.jump(to: session.index) }
@@ -607,6 +615,25 @@ struct ListenView: View {
                 case .notInstalled, .failed:
                     Section("Holos (Beta)") {
                         Button("Download (\(HolosVoice.downloadMB) MB)", systemImage: "arrow.down.circle") { holos.download() }
+                    }
+                }
+            }
+            if english {
+                switch kokoro.status {
+                case .installed:
+                    Section {
+                        Picker(selection: pick) {
+                            ForEach(KokoroVoice.voices, id: \.id) { Text($0.name).tag(VoicePick.kokoro($0.id)) }
+                        } label: { Label("Kokoro (Beta)", systemImage: "waveform.badge.mic") }
+                        .pickerStyle(.menu)
+                    }
+                case .downloading(let p):
+                    Section("Kokoro (Beta)") {
+                        Text(String(format: "Downloading… %lld%%".localized, Int(p * 100)))
+                    }
+                case .notInstalled, .failed:
+                    Section("Kokoro (Beta)") {
+                        Button("Download (\(KokoroVoice.downloadMB) MB)", systemImage: "arrow.down.circle") { kokoro.download() }
                     }
                 }
             }
@@ -866,6 +893,7 @@ struct ListenView: View {
             return String(format: "Loading voice… %lld%%".localized, Int(p * 100))
         }
         if holos.loading && session.spokenLanguage == "uk" { return "Loading voice…".localized }
+        if kokoro.loading && session.spokenLanguage == "en" { return "Loading voice…".localized }
         if speaker.phase == .preparing { return "Preparing speech…".localized }
         return nil
     }

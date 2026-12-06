@@ -373,6 +373,9 @@ struct VoiceSettings: View {
     @State private var holosUsage: Int64?
     @State private var confirmDelete = false
     @State private var confirmHolosDelete = false
+    @State private var kokoroUsage: Int64?
+    @State private var confirmKokoroDelete = false
+    @ObservedObject private var kokoro = KokoroVoice.shared
     @ObservedObject private var natural = NaturalVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
     @ObservedObject private var custom = CustomVoices.shared
@@ -453,10 +456,10 @@ struct VoiceSettings: View {
 
             if natural.status == .installed { CustomVoicesSection() }
 
-            UkrainianVoiceSection()
+            EnhancedVoicesSection()
 
             // what the voices take, each with its bin: apart from the settings above
-            if natural.status == .installed || holos.status == .installed {
+            if natural.status == .installed || holos.status == .installed || kokoro.status == .installed {
                 SettingsSection("Storage") {
                     if natural.status == .installed {
                         storageRow("Natural Voice", symbol: "person.wave.2.fill", color: SettingsTint.grey,
@@ -469,6 +472,12 @@ struct VoiceSettings: View {
                                    size: holosUsage) { confirmHolosDelete = true }
                             .task { holosUsage = await Task.detached { HolosVoice.diskUsage() }.value }
                     }
+                    if kokoro.status == .installed {
+                        if natural.status == .installed || holos.status == .installed { SettingsDivider() }
+                        storageRow("Enhanced English Voice", symbol: "waveform.badge.mic", color: SettingsTint.grey,
+                                   size: kokoroUsage) { confirmKokoroDelete = true }
+                            .task { kokoroUsage = await Task.detached { KokoroVoice.diskUsage() }.value }
+                    }
                 }
             }
         }
@@ -480,6 +489,11 @@ struct VoiceSettings: View {
         }
         .confirmationDialog("Delete Enhanced Ukrainian Voice?", isPresented: $confirmHolosDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { holos.delete() }
+        } message: {
+            Text("You can download it again at any time.")
+        }
+        .confirmationDialog("Delete Enhanced English Voice?", isPresented: $confirmKokoroDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { kokoro.delete() }
         } message: {
             Text("You can download it again at any time.")
         }
@@ -563,13 +577,75 @@ private struct CustomVoicesSection: View {
 /// Settings › Voice › Enhanced Voices (beta): voices made for one language each, downloaded on request; a row per
 /// language. Ukrainian: HolosTTS. Not installed, its row tells what it is and what it costs; installed, it's a switch
 /// with its voice and a preview.
-private struct UkrainianVoiceSection: View {
+/// Settings › Voice › Enhanced Voices: a voice made for one language, a row each (downloaded on request).
+private struct EnhancedVoicesSection: View {
+    var body: some View {
+        SettingsSection("Enhanced Voices", beta: true) {
+            UkrainianVoiceRows()
+            SettingsDivider()
+            EnglishVoiceRows()
+        }
+    }
+}
+
+/// English: Kokoro (KokoroVoice).
+private struct EnglishVoiceRows: View {
+    @ObservedObject private var kokoro = KokoroVoice.shared
+
+    private static let icon = "waveform.badge.mic"
+
+    var body: some View {
+        switch kokoro.status {
+        case .notInstalled, .failed:
+            Button { kokoro.download() } label: {
+                SettingsRow(title: "English", detail: "Kokoro, clear and natural", symbol: Self.icon, color: SettingsTint.amber, chevron: false) {
+                    Text(kokoro.status == .notInstalled ? "Get · \(KokoroVoice.downloadMB) MB" : "Try Again")
+                        .foregroundStyle(Color.brand)
+                }
+            }
+            .buttonStyle(SettingsRowPress())
+            if case .failed(let why) = kokoro.status {
+                Text(why).font(.footnote).foregroundStyle(Color.live).settingsRow()
+            }
+        case .downloading(let p):
+            SettingsProgressRow(title: "Downloading Enhanced English Voice…", progress: p,
+                                note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), KokoroVoice.downloadMB))
+        case .installed:
+            SettingsToggle("English", detail: "Kokoro, clear and natural", symbol: Self.icon, color: SettingsTint.amber, isOn: $kokoro.enabled)
+                .onChange(of: kokoro.enabled) { _, on in if !on { NaturalVoice.shared.dropKokoro() } }
+            if kokoro.enabled {
+                SettingsDivider()
+                SettingsPicker("Voice", symbol: "person.fill", color: SettingsTint.grey, selection: $kokoro.voice) {
+                    ForEach(KokoroVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
+                }
+                SettingsDivider()
+                Button {
+                    Speaker.shared.speak("Hi! This is the new English voice. The meeting moved to three o'clock.", lang: "en")
+                } label: {
+                    SettingsRow(title: "Preview", symbol: "play.fill", color: SettingsTint.grey, chevron: false) {
+                        if kokoro.loading {
+                            HStack(spacing: Space.s) {
+                                ProgressView().controlSize(.small)
+                                Text("Loading…")
+                            }
+                            .font(.footnote)
+                        }
+                    }
+                }
+                .buttonStyle(SettingsRowPress())
+            }
+        }
+    }
+}
+
+/// Ukrainian: HolosTTS (HolosVoice).
+private struct UkrainianVoiceRows: View {
     @ObservedObject private var holos = HolosVoice.shared
 
     private static let icon = "waveform.badge.mic"
 
     var body: some View {
-        SettingsSection("Enhanced Voices", beta: true) {
+        Group {
             switch holos.status {
             case .notInstalled, .failed:
                 Button { holos.download() } label: {
@@ -586,7 +662,7 @@ private struct UkrainianVoiceSection: View {
                 SettingsProgressRow(title: "Downloading Enhanced Ukrainian Voice…", progress: p,
                                     note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), HolosVoice.downloadMB))
             case .installed:
-                SettingsToggle("Ukrainian", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
+                SettingsToggle("Ukrainian", detail: "A voice made for it", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
                     .onChange(of: holos.enabled) { _, on in if !on { NaturalVoice.shared.dropHolos() } }
                 if holos.enabled {
                     SettingsDivider()
@@ -817,6 +893,10 @@ struct AcknowledgementsView: View {
                url: "https://huggingface.co/Supertone/supertonic-3"),
         Credit(name: "HolosTTS", license: "MIT", note: "Ukrainian voice (beta), by patriotyk. Downloaded on request.",
                url: "https://huggingface.co/patriotyk/HolosTTS"),
+        Credit(name: "Kokoro-82M", license: "Apache-2.0", note: "English voice (beta) and its voices, by hexgrad. Downloaded on request.",
+               url: "https://huggingface.co/hexgrad/Kokoro-82M"),
+        Credit(name: "misaki", license: "Apache-2.0", note: "English pronunciation for that voice: dictionaries and a model for new words, by hexgrad and PeterReid; ported to Swift as MisakiSwift by mlalma.",
+               url: "https://github.com/hexgrad/misaki"),
         Credit(name: "ukrainian-word-stress", license: "MIT", note: "Ukrainian stress dictionary, by patriotyk / lang-uk; words from «Словники України» (УМІФ НАН України).",
                url: "https://github.com/patriotyk/ukrainian-word-stress"),
         Credit(name: "ipa-uk", license: "MIT", note: "Ukrainian pronunciation rules (after Wiktionary's Module:uk-pronunciation).",
