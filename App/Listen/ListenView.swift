@@ -124,13 +124,14 @@ final class ListenModel: ObservableObject {
         }
     }
 
-    /// Switches the language and reads again from the first line (translated from the start, not from wherever
-    /// the reading had got to); playing on if it was playing.
+    /// Switches the language and carries on from the sentence being read when it was switched (not from the
+    /// paragraph's start, nor the article's); playing on if it was playing.
     func setTarget(_ target: String?) {
         guard let article, target != self.target else { return }
         let playing = session?.state == .playing, speed = session?.speed ?? 1
+        let here = session.map { $0.place(at: $0.position(at: .now)) } ?? (line: 0, sentence: 0)
         session?.stop()
-        start(article, target: target, at: 0, play: playing)
+        start(article, target: target, at: here.line, sentence: here.sentence, play: playing)
         session?.speed = speed
         self.saved = false   // a different translation: it can be saved again
     }
@@ -174,7 +175,7 @@ final class ListenModel: ObservableObject {
                                        playing: session.state == .playing, progress: session.progress)
     }
 
-    private func start(_ article: Article, target: String?, at line: Int, play: Bool) {
+    private func start(_ article: Article, target: String?, at line: Int, sentence: Int = 0, play: Bool) {
         self.target = target
         recordingVoice = recording.map { RecordingVoice(url: $0) }
         let voice: ReadingVoice = recordingVoice ?? SpeakerVoice()
@@ -192,7 +193,7 @@ final class ListenModel: ObservableObject {
             pause: { [weak self] in self?.session?.pause() },
             next: { [weak self] in self?.session?.next() },
             previous: { [weak self] in self?.session?.previous() }))
-        s.jump(to: line)
+        s.jump(to: line, sentence: sentence)
         if play { s.play() }
     }
 }
@@ -309,7 +310,7 @@ struct ListenView: View {
         }
         .translationTask(download) { session in
             try? await session.prepareTranslation()
-            // the pack is in: start the translated reading again (from the first line)
+            // the pack is in: start the translated reading again from where it is
             let target = model.target
             model.setTarget(nil)
             model.setTarget(target)

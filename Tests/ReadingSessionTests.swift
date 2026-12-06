@@ -8,6 +8,20 @@ struct ReadingSessionTests {
     let article = Article(title: "Trees", paragraphs: ["One.", "Two.", "Three."], lang: "en",
                           url: URL(string: "https://example.com")!)
 
+    /// Switching the language mid-article carries on from the sentence being read: the place worked out from where
+    /// reading is lands back on that paragraph and sentence (not the paragraph's start, not the article's).
+    @Test func whereReadingIsLandsOnItsSentence() {
+        let long = Article(title: "", paragraphs: ["First one. Second one.", "Alpha here. Beta here. Gamma here."],
+                           lang: "en", url: URL(string: "https://example.com")!)
+        let session = ReadingSession(article: long, target: nil, voice: FakeVoice(autoFinish: false), translator: FakeTranslator())
+        session.jump(to: 1, sentence: 2)
+        let here = session.place(at: session.position(at: .now))
+        #expect(here.line == 1)
+        #expect(here.sentence == 2)
+        session.jump(to: 0, sentence: 1)
+        #expect(session.place(at: session.position(at: .now)) == (line: 0, sentence: 1))
+    }
+
     @Test func readsTitleThenParagraphsInOrder() async {
         let voice = FakeVoice(autoFinish: true)
         let session = ReadingSession(article: article, target: nil, voice: voice, translator: FakeTranslator())
