@@ -75,7 +75,7 @@ struct VoiceKeyboard: View {
                 }
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
                        working: (model.finishing && !model.showsRecording) || model.rewriting,
-                       level: model.level, size: OrbSize.keyboard) {
+                       level: model.level, size: OrbSize.keyboard, glowRecording: true) {
                     if swallowTap { swallowTap = false; return }
                     model.micTapped()
                 }

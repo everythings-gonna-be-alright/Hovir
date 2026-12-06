@@ -12,6 +12,9 @@ struct MicOrb: View {
     var size: CGFloat = OrbSize.app
     /// breathe (grow and shrink slowly) while waiting to be tapped: the app's main button, not the keyboard's
     var pulse = false
+    /// recording drawn the newer way (the keyboard): the face itself turns red with a white stop, a soft red light
+    /// behind it swells with the voice and slow ripples leave it, in place of the pale halo ring
+    var glowRecording = false
     /// touch and hold (while not listening): something else than a tap (the app: a voice memo); nil: none
     var onHold: (() -> Void)? = nil
     var action: () -> Void
@@ -31,7 +34,7 @@ struct MicOrb: View {
             // the hold is timed from the button's own press (no second gesture on it: one slowed the tap); with
             // nothing to hold for, the style has no press callback at all
             .buttonStyle(OrbStyle(listening: listening, busy: busy, working: working && !listening, animate: !reduceMotion,
-                                  level: level, size: size, breathing: breathing,
+                                  level: level, size: size, breathing: breathing, glow: glowRecording,
                                   pressed: onHold == nil || listening ? nil : { down in pressChanged(down) }))
             .disabled(busy)
             .sensoryFeedback(.impact(weight: .medium), trigger: listening)
@@ -76,6 +79,7 @@ private struct OrbStyle: ButtonStyle {
     let level: Float
     let size: CGFloat
     let breathing: Bool
+    var glow = false
 
     /// the finger down / up (MicOrb times a hold from it)
     var pressed: ((Bool) -> Void)? = nil
@@ -84,13 +88,17 @@ private struct OrbStyle: ButtonStyle {
         let pressed = configuration.isPressed
         let report = self.pressed
         ZStack {
-            Circle()
-                .fill(Color.live.opacity(0.22))
-                .frame(width: size, height: size)
-                .scaleEffect(listening ? 1.08 + CGFloat(min(level, 1)) * 0.45 : 1)
-                .opacity(listening ? 1 : 0)
-                .animation(.smooth(duration: 0.15), value: level)
-                .animation(.smooth, value: listening)
+            if glow {
+                RecordingLight(level: level, size: size, on: listening, animate: animate)
+            } else {
+                Circle()
+                    .fill(Color.live.opacity(0.22))
+                    .frame(width: size, height: size)
+                    .scaleEffect(listening ? 1.08 + CGFloat(min(level, 1)) * 0.45 : 1)
+                    .opacity(listening ? 1 : 0)
+                    .animation(.smooth(duration: 0.15), value: level)
+                    .animation(.smooth, value: listening)
+            }
 
             // The pulse runs on its own clock (not a phase animator, whose slow animation also smeared the
             // mic -> stop swap over a second), at the display's rate; the icon swap has its own short animation.
@@ -100,11 +108,12 @@ private struct OrbStyle: ButtonStyle {
             TimelineView(.animation(paused: !breathing || pressed)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let grow = breathing && !pressed ? 0.035 * (1 - cos(t * 2 * .pi / 2.6)) : 0
+                let red = glow && listening
                 Image(systemName: listening ? "stop.fill" : working ? "waveform" : "mic.fill")
-                    .font(.system(size: size * 0.32, weight: .semibold))
+                    .font(.system(size: size * (glow && listening ? 0.28 : 0.32), weight: .semibold))
                     .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous), isActive: working && animate)
                     // blue mic, red stop: on a solid white face it stands out from the light behind
-                    .foregroundStyle(listening ? Color.live : Color.brand)
+                    .foregroundStyle(listening ? (glow ? Color.white : Color.live) : Color.brand)
                     // the old icon fades out in place, the new one rises in: no downward slide
                     .contentTransition(.symbolEffect(.replace.offUp))
                     .animation(.snappy(duration: 0.25), value: listening)
@@ -117,9 +126,18 @@ private struct OrbStyle: ButtonStyle {
                                 LinearGradient(colors: [.white, .black.opacity(0.08)], startPoint: .top, endPoint: .bottom),
                                 lineWidth: 1))
                             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                            // recording (glow): the face turns red, lit from above like glass, with a fine rim
+                            .overlay {
+                                if glow { RedFace().opacity(red ? 1 : 0) }
+                            }
+                            .animation(.smooth(duration: 0.3), value: red)
                     }
                     .compositingGroup()
                     .scaleEffect(1 + grow)
+                    // the face itself answers the voice, a little
+                    .scaleEffect(red ? 1 + 0.06 * CGFloat(min(max(level, 0), 1)) : 1)
+                    .animation(.smooth(duration: 0.15), value: level)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: red)
             }
             .frame(width: size * 1.07, height: size * 1.07)
             .animation(.smooth(duration: 0.25), value: breathing)
@@ -127,5 +145,58 @@ private struct OrbStyle: ButtonStyle {
         }
         .contentShape(Circle())
         .onChange(of: pressed) { _, down in report?(down) }
+    }
+}
+
+/// The recording face (glow): Hovir's red, a touch lighter at the top (no glossy highlight: that's the old gel
+/// look), and a fine rim catching the light, as the full keyboard's keys
+private struct RedFace: View {
+    var body: some View {
+        Circle()
+            .fill(LinearGradient(colors: [Color(red: 1.0, green: 0.40, blue: 0.36), Color(red: 0.92, green: 0.20, blue: 0.20)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay(Circle().strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.0)], startPoint: .top, endPoint: .center),
+                lineWidth: 1))
+            .shadow(color: Color.live.opacity(0.4), radius: 12, y: 3)
+    }
+}
+
+/// Behind the recording face (glow): a soft red light swelling with the voice (no edge), and slow ripples of light
+/// leaving the button, so it's plain the mic is open even in silence. Still with Reduce Motion: the light only.
+private struct RecordingLight: View {
+    let level: Float
+    let size: CGFloat
+    let on: Bool
+    let animate: Bool
+
+    var body: some View {
+        let v = CGFloat(min(max(level, 0), 1))
+        ZStack {
+            TimelineView(.animation(paused: !on || !animate)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    ForEach(0..<2, id: \.self) { i in
+                        let p = CGFloat((t / 2.6 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1))
+                        Circle()
+                            .fill(Color.live.opacity(0.22))
+                            .frame(width: size, height: size)
+                            .scaleEffect(1 + 0.6 * p)
+                            .opacity(Double(1 - p) * (1 - Double(p)))
+                            .blur(radius: 2 + 6 * p)
+                    }
+                }
+            }
+            .opacity(on && animate ? 1 : 0)
+            Circle()
+                .fill(RadialGradient(colors: [Color.live.opacity(0.6), Color.live.opacity(0.2), Color.live.opacity(0)],
+                                     center: .center, startRadius: size * 0.3, endRadius: size * 0.85))
+                .frame(width: size * 1.7, height: size * 1.7)
+                .scaleEffect(0.85 + 0.35 * v)
+                .opacity(on ? 0.5 + 0.5 * Double(v) : 0)
+                .animation(.smooth(duration: 0.18), value: level)
+        }
+        .animation(.smooth(duration: 0.35), value: on)
+        .allowsHitTesting(false)
     }
 }
