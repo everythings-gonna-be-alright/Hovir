@@ -92,6 +92,12 @@ struct KeyboardCheckBanner: View {
 
     private func dismiss() { withAnimation(.smooth) { dismissedFor = Bundle.main.bundleURL.path } }
 
+    /// the ×: the card slides off to the left (as swiped away), then it's gone
+    private func closeLeft() {
+        withAnimation(.smooth(duration: 0.3)) { drag = -500 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dismiss(); drag = 0 }
+    }
+
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
@@ -122,7 +128,7 @@ struct KeyboardCheckBanner: View {
                     .padding(.top, 4)   // set apart from the text above
                 }
                 Spacer(minLength: 0)
-                Button(action: dismiss) {
+                Button(action: closeLeft) {
                     // a finger-sized target around the small ×
                     // plain grey (in a button, .secondary is a shade of its tint: it came out blue)
                     Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Color(.secondaryLabel))
