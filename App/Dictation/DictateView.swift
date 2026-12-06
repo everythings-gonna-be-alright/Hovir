@@ -672,6 +672,15 @@ struct ButtonLight: View {
     /// at rest, the blue drifts slowly through its shades (the main screen): azure, indigo, sky, round again
     var shades = false
 
+    /// HOVIR_SHADES=0 (Debug): the drift off, to measure what it costs
+    static let shadesAllowed: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["HOVIR_SHADES"] != "0"
+        #else
+        return true
+        #endif
+    }()
+
     struct Colors { var deep: Color; var core: Color }
     /// the main screen's blue
     static let rest = Colors(deep: .restDeep, core: .restCore)
@@ -711,7 +720,7 @@ struct ButtonLight: View {
                         light(deep: colors.deep, core: colors.core, w: w, t: t)
                     } else if let tint {
                         light(deep: tint, core: tint.mix(with: .white, by: 0.45), w: w, t: t)
-                    } else if shades && !reduceMotion && !ambient {
+                    } else if shades && !reduceMotion && !ambient && Self.shadesAllowed {
                         restShades(w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
                     } else {
                         light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
@@ -738,19 +747,14 @@ struct ButtonLight: View {
         .accessibilityHidden(true)
     }
 
-    /// The rest light drifting through blues: a layer per shade, each faded into the next over 7 s, round and round.
-    /// Only their opacity changes (the gradients aren't redrawn, so it costs next to nothing), and the outgoing and
-    /// incoming shade overlap a little more than half each, so the light doesn't thin out between them.
+    /// The rest light drifting through blues: one light, its hue turned slowly (a colour filter, nothing redrawn),
+    /// azure → indigo → sky → round again, 7 s each. Three lights cross-faded by opacity cost a third of a core and
+    /// more (each frame redrew their gradients); this costs next to nothing.
     private func restShades(w: CGFloat, t: Double) -> some View {
-        let shades: [Colors] = [Self.rest, .init(deep: .indigoDeep, core: .indigoCore), .init(deep: .skyDeep, core: .skyCore)]
-        return PhaseAnimator(shades.indices) { phase in
-            ZStack {
-                ForEach(shades.indices, id: \.self) { i in
-                    light(deep: shades[i].deep, core: shades[i].core, w: w, t: t)
-                        .modifier(ShadeWeight(weight: phase == i ? 1 : 0))
-                }
-            }
-        } animation: { _ in .easeInOut(duration: 7) }
+        light(deep: .restDeep, core: .restCore, w: w, t: t)
+            .phaseAnimator([0.0, 12.0, -14.0]) { v, degrees in
+                v.hueRotation(.degrees(degrees))
+            } animation: { _ in .easeInOut(duration: 7) }
     }
 
     private func light(deep: Color, core: Color, w: CGFloat, t: Double) -> some View {
@@ -822,17 +826,6 @@ struct ButtonLight: View {
     }
 }
 
-/// A shade's share of the light, 0…1, shown a little stronger than linear (half way, each of the two is at ~0.6):
-/// two translucent lights at half strength each look dimmer than one at full.
-private struct ShadeWeight: ViewModifier, Animatable {
-    var weight: Double
-    var animatableData: Double {
-        get { weight }
-        set { weight = newValue }
-    }
-    func body(content: Content) -> some View { content.opacity(1 - pow(1 - weight, 1.3)) }
-}
-
 private extension View {
     /// grows and shrinks slowly while `on`. Off, no phase animator at all: one left running (scaling by 1) put
     /// every change under it in its slow animation, so a light's first layout glided in from the top-left corner
@@ -862,11 +855,6 @@ private extension Color {
     /// violet: the welcome tour's sharing page (History's article colour)
     static let violetDeep = Color(red: 0.42, green: 0.16, blue: 0.85)
     static let violetCore = Color(red: 0.72, green: 0.55, blue: 1.0)
-    /// the main screen's other blues, drifted through at rest: a deeper indigo blue, a lighter sky blue
-    static let indigoDeep = Color(red: 0.16, green: 0.20, blue: 0.86)
-    static let indigoCore = Color(red: 0.50, green: 0.56, blue: 1.0)
-    static let skyDeep = Color(red: 0.0, green: 0.44, blue: 0.88)
-    static let skyCore = Color(red: 0.30, green: 0.80, blue: 1.0)
     static let liveDeep = Color(red: 0.75, green: 0.08, blue: 0.10)
     static let liveCore = Color(red: 1.0, green: 0.38, blue: 0.32)
 }

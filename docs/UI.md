@@ -5,7 +5,7 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 
 ## Foundations
 
-- **The main screen's light** drifts slowly through three blues at rest (azure, indigo, sky; 7 s each), cross-faded by opacity only (`ButtonLight(shades: true)`).
+- **The main screen's light** drifts slowly through blues at rest (azure, indigo, sky; 7 s each) by turning one light's hue (`ButtonLight(shades: true)`, `hueRotation`: a colour filter, nothing redrawn). Never animate by cross-fading copies of the light: three of them cost 15–50 % of a core.
 - **Colours.** `Color.brand` (blue) for actions and anything chosen; `Color.accent` (yellow) for highlights and the
   Beta badge; `Color.live` (red) for recording and destructive actions; History's kind colours
   (`HistoryView.color`: blue voice note, amber keyboard, green conversation, violet article). Text, values and
