@@ -7,6 +7,8 @@ struct HistoryView: View {
     @State private var openDays: Set<Date> = []
     /// a day whose cards are tucked under its top card: just opened (they slide out next) or folding back
     @State private var tucked: Date?
+    /// each open card's height, so a tucked card slides all the way up under its day's top card
+    @State private var cardHeights: [UUID: CGFloat] = [:]
     @State private var confirmClear = false
     @State private var copied = false
     /// which kind of entry to show (nil: all)
@@ -59,58 +61,34 @@ struct HistoryView: View {
         DispatchQueue.main.async { withAnimation(.snappy(duration: 0.42)) { tucked = nil } }
     }
 
-    /// Folds a day back: its cards slide up under the top one, then it is a stack again.
-    private func closeStack(_ day: Date) {
-        withAnimation(.snappy(duration: 0.28)) { tucked = day } completion: {
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { openDays.remove(day); tucked = nil }
-        }
+    /// How far a day's nth card moves up to lie under its top card: past the cards above it (and the air between),
+    /// less the edge a stack shows of it.
+    private func tuckOffset(_ n: Int, in entries: [Entry]) -> CGFloat {
+        let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 8 }
+        return -above + CGFloat(min(n, 2)) * 7
     }
 
-    /// A day's stack: its newest entry's card on top, the edges of two more peeking out under it, and how many more;
-    /// a tap opens it into a card each (as notifications' stacks).
-    @ViewBuilder private func stackRow(_ group: (day: Date, entries: [Entry])) -> some View {
-        let top = group.entries[0], more = group.entries.count - 1
-        Button {
-            openStack(group.day)
-        } label: {
-            VStack(spacing: 0) {
-                Group {
-                    if top.isConversation { ConversationRow(items: top.items) }
-                    else { HistoryRow(item: top.items[0]) }
-                }
-                .historyCard(.only)
-                .overlay(alignment: .bottomTrailing) {
-                    Text(String(format: "%lld more".localized, more))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background(Color.primary.opacity(0.06), in: Capsule())
-                        .padding(10)
-                }
-                // the cards behind: their lower edges, each a little narrower
-                ForEach(1...min(2, more), id: \.self) { k in
-                    let sliver = UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14, style: .continuous)
-                    LiteGlass(shape: sliver)
-                        .overlay { sliver.fill(Color.primary.opacity(0.05 * Double(k))) }  // further back, dimmer
-                        .frame(height: 8)
-                        .padding(.horizontal, CGFloat(k) * 12)
-                }
+    /// Folds a day back: its cards slide up under the top one, then it is a stack again, the days below moving up
+    /// into the room they leave (animated here: what the list fades out is already out of sight).
+    private func closeStack(_ day: Date) {
+        withAnimation(.snappy(duration: 0.3)) { tucked = day }
+        // the days below start up once the cards are mostly out of sight, not after they settle (an empty pause)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            guard tucked == day else { return }
+            withAnimation(.snappy(duration: 0.32)) { openDays.remove(day) } completion: {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { if tucked == day { tucked = nil } }
             }
-            .padding(.bottom, 8)
-            .contentShape(.rect)
         }
-        .buttonStyle(CardPressStyle(slice: .only))
-        .historyCardRow()
-        .accessibilityHint("Shows the day's entries")
     }
 
     /// An entry in the list: its card, swipe actions and touch-and-hold (kept out of body for the type checker).
-    @ViewBuilder private func listRow(_ entry: Entry, slice: CardSlice) -> some View {
-        entryRow(entry, slice: slice)
+    @ViewBuilder private func listRow(_ entry: Entry, slice: CardSlice, stack: DayStack? = nil) -> some View {
+        entryRow(entry, slice: slice, stack: stack)
             .historyCardRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                // a stack stands for its whole day: no swiping its top entry away
+                if stack == nil {
                 Button(role: .destructive) { remove([entry]) } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
                 // in a group: out of it (the entry stays in History)
                 if let g = groupFilter {
@@ -119,9 +97,10 @@ struct HistoryView: View {
                     }
                     .tint(SettingsTint.grey)
                 }
+                }
             }
             .swipeActions(edge: .leading) {
-                if !entry.isConversation {
+                if !entry.isConversation && stack == nil {
                     // read it aloud from the saved text (speed, translation, keeps going with the screen locked)
                     Button { NowPlaying.shared.open(.saved(entry.items[0])) } label: { SwipeIcon("play.fill", "Listen") }.tint(.green)
                     Button { queue.enqueue(.saved(entry.items[0])) } label: { SwipeIcon("text.badge.plus", "Up Next") }
@@ -134,7 +113,7 @@ struct HistoryView: View {
 
     /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
     /// same place, so no card changes size and nothing moves); otherwise it opens the entry.
-    @ViewBuilder private func entryRow(_ entry: Entry, slice: CardSlice) -> some View {
+    @ViewBuilder private func entryRow(_ entry: Entry, slice: CardSlice, stack: DayStack? = nil) -> some View {
         let mark: Bool? = selecting ? selection.contains(entry.id) : nil
         let card = Group {
             if entry.isConversation { ConversationRow(items: entry.items, mark: mark) }
@@ -143,11 +122,42 @@ struct HistoryView: View {
         // a glass card, as Settings'; two panes: the entry open beside the list is tinted (as Mail marks the open
         // message)
         .historyCard(slice, open: !selecting && opened == route(entry))
+        // a day's stack: this, its newest entry, on top; how many more; the rounded edges of two more under it
+        // (as notifications' stacks). Drawn on the entry's own card, so stacking and opening the day move the
+        // same row instead of swapping two (which the list crossfades: doubled text).
+        .overlay(alignment: .bottomTrailing) {
+            if let stack {
+                Text(String(format: "%lld more".localized, stack.more))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .padding(10)
+            }
+        }
+        .background(alignment: .bottom) {
+            if let stack {
+                // whole cards of the same shape, each a step lower and narrower; only their lower lip is drawn
+                // (the glass in front is see-through). They hang into the gap before the next day, so the row is
+                // no taller than the open card's.
+                ZStack(alignment: .bottom) {
+                    ForEach((1...min(2, stack.more)).reversed(), id: \.self) { k in
+                        StackedCardBehind(depth: k)
+                            .padding(.horizontal, CGFloat(k) * 10)
+                            .mask(alignment: .bottom) { Rectangle().frame(height: 7) }
+                            .offset(y: CGFloat(k) * 7)
+                    }
+                }
+            }
+        }
         // one button in both modes (a link while browsing and a button while selecting were two different
         // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
         Button {
             if let h = heldAt, Date().timeIntervalSince(h) < 1.5 { heldAt = nil; return }
-            if selecting {
+            if let stack {
+                openStack(stack.day)
+            } else if selecting {
                 withAnimation(.snappy(duration: 0.25)) {
                     if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
                 }
@@ -159,7 +169,11 @@ struct HistoryView: View {
         } label: { card }
         .buttonStyle(CardPressStyle(slice: slice))
         .sensoryFeedback(.selection, trigger: selection.contains(entry.id))
+        .accessibilityHint(stack != nil ? Text("Shows the day's entries") : Text(""))
     }
+
+    /// a day shown as a stack: which day, and how many entries under its top one
+    private struct DayStack: Equatable { let day: Date; let more: Int }
 
     /// A plain dictation, or a whole translation conversation (its utterances newest first).
     private struct Entry: Identifiable {
@@ -332,17 +346,18 @@ struct HistoryView: View {
                 ForEach(days, id: \.day) { group in
                     Section {
                         // a day of several entries is a stack (its newest on top) until tapped, then a card each
-                        if stacked(group) {
-                            stackRow(group)
-                        } else {
-                            ForEach(Array(group.entries.enumerated()), id: \.element.id) { n, entry in
-                                listRow(entry, slice: CardSlice(n, of: group.entries.count))
-                                    // tucked: under the top card, out of sight (each further back, a little higher)
-                                    .offset(y: tucked == group.day && n > 0 ? -CGFloat(min(n, 3)) * 16 - 12 : 0)
-                                    .scaleEffect(tucked == group.day && n > 0 ? 0.94 : 1, anchor: .top)
-                                    .opacity(tucked == group.day && n > 0 ? 0 : 1)
-                                    .zIndex(Double(-n))
-                            }
+                        // one ForEach either way: the stack is its top card's own row, so the list moves it rather
+                        // than crossfading two rows (doubled text) when a day folds or opens
+                        let isStack = stacked(group)
+                        ForEach(Array((isStack ? Array(group.entries.prefix(1)) : group.entries).enumerated()), id: \.element.id) { n, entry in
+                            listRow(entry, slice: CardSlice(n, of: group.entries.count),
+                                    stack: isStack ? DayStack(day: group.day, more: group.entries.count - 1) : nil)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeights[entry.id] = $0 }
+                                // tucked: up under the top card, where the stack's edges show (and out of sight)
+                                .offset(y: tucked == group.day && n > 0 ? tuckOffset(n, in: group.entries) : 0)
+                                .scaleEffect(tucked == group.day && n > 0 ? 1 - 0.04 * CGFloat(min(n, 2)) : 1, anchor: .bottom)
+                                .opacity(tucked == group.day && n > 0 ? 0 : 1)
+                                .zIndex(Double(-n))
                         }
                     } header: {
                         // the day as Settings' headings: small capitals over its cards; an open stack folds back
@@ -1371,5 +1386,20 @@ private struct RangeSheet: View {
                 .labelsHidden()
         }
         .settingsRow()
+    }
+}
+
+/// A card behind the top one in a day's stack: the card's own shape and glass, a little greyer the further back, with
+/// a rim along its lower edge so it reads as a card against the page's light.
+private struct StackedCardBehind: View {
+    let depth: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = CardSlice.only.shape, dark = scheme == .dark
+        shape.fill(dark ? Color.white.opacity(0.10 - 0.025 * Double(depth)) : Color.white.opacity(0.70 - 0.16 * Double(depth)))
+            .overlay {
+                shape.strokeBorder(Color.primary.opacity(dark ? 0.14 : 0.10), lineWidth: 0.75)
+            }
     }
 }
