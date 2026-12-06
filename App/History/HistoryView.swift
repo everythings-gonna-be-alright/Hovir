@@ -13,6 +13,12 @@ struct HistoryView: View {
     /// which days to show (nil: all); the custom range's sheet
     @State private var range: HistoryDateRange?
     @State private var pickingRange = false
+    /// the user's groups; the one shown (nil: every entry), as well as the kind and the days
+    @ObservedObject private var groups = HistoryGroups.shared
+    @State private var groupFilter: UUID?
+    /// the group sheet: a new group (with these entries put in it), or one being edited
+    @State private var groupSheet: GroupSheetFor?
+    @State private var deletingGroup: HistoryGroup?
     /// Listen's queue: swipe › Listen plays an entry, swipe › Up Next queues it; resumed from the toolbar
     @ObservedObject private var queue = ListeningQueue.shared
     private var selecting: Bool { editMode.isEditing }
@@ -38,6 +44,13 @@ struct HistoryView: View {
             .historyCardRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) { remove([entry]) } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
+                // in a group: out of it (the entry stays in History)
+                if let g = groupFilter {
+                    Button { withAnimation(.smooth) { groups.remove([entry.id], from: g) } } label: {
+                        SwipeIcon("folder.badge.minus", "Remove from Group")
+                    }
+                    .tint(SettingsTint.grey)
+                }
             }
             .swipeActions(edge: .leading) {
                 if !entry.isConversation {
@@ -180,6 +193,7 @@ struct HistoryView: View {
         }
         if let filter { out = out.filter { $0.kind == filter } }
         if let range { out = out.filter { range.contains($0.date) } }
+        if let g = groupFilter, let members = groups.group(g).map({ Set($0.members) }) { out = out.filter { members.contains($0.id) } }
         return query.isEmpty ? out : out.filter { $0.matches(query) }
     }
 
@@ -228,6 +242,14 @@ struct HistoryView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
+                // the user's groups as a second row of chips (a tap shows one, again shows all), and New Group
+                if !history.items.isEmpty {
+                    GroupChips(selected: $groupFilter, new: { groupSheet = .new(adding: []) },
+                               edit: { groupSheet = .edit($0) }, delete: { deletingGroup = $0 })
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 6, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 // the days shown, while the date filter is on: tap to change, × to show every day again
                 if let range {
                     RangeChip(range: range, change: { pickingRange = true }, clear: { withAnimation(.snappy) { self.range = nil } })
@@ -265,6 +287,7 @@ struct HistoryView: View {
             .onChange(of: query) { rebuild() }
             .onChange(of: filter) { rebuild() }
             .onChange(of: range) { rebuild() }
+            .modifier(GroupChanges(owner: self))
             .navigationDestination(for: Route.self) { destination($0) }
             .overlay {
                 if history.items.isEmpty {
@@ -275,6 +298,12 @@ struct HistoryView: View {
                     }
                 } else if entries.isEmpty && !query.isEmpty {
                     ContentUnavailableView.search(text: query)
+                } else if entries.isEmpty, let g = groupFilter.flatMap(groups.group) {
+                    ContentUnavailableView {
+                        Label(g.name, systemImage: HistoryGroup.symbol)
+                    } description: {
+                        Text(filter == nil && range == nil ? "Select entries, then Add to Group." : "Nothing here with this filter.")
+                    }
                 } else if entries.isEmpty, let range {
                     ContentUnavailableView {
                         Label("No Entries", systemImage: "calendar")
@@ -336,6 +365,7 @@ struct HistoryView: View {
                         }
                         .disabled(selection.isEmpty)
                         .tint(.primary)
+                        groupMenu
                         Button(role: .destructive) { deleteSelected() } label: {
                             Label("Delete", systemImage: "trash").padding(.horizontal, 10)
                         }
@@ -375,6 +405,7 @@ struct HistoryView: View {
             // setSelecting, the same animation: a second one after it moved the bottom rows again, late)
             .onAppear { NowPlaying.shared.makingRoom = selecting }
             .onDisappear { NowPlaying.shared.makingRoom = false }
+            .modifier(GroupSheets(owner: self))
             .sheet(isPresented: $pickingRange) {
                 RangeSheet(range: range) { picked in withAnimation(.snappy) { range = picked } }
             }
@@ -400,6 +431,88 @@ struct HistoryView: View {
     }
 
     @Environment(\.scenePhase) private var scenePhase
+
+
+    /// The group sheet and the delete-group question (kept out of `list` for the type checker).
+    private struct GroupSheets: ViewModifier {
+        let owner: HistoryView
+        func body(content: Content) -> some View {
+            content
+            .sheet(item: owner.$groupSheet) { which in
+                switch which {
+                case .new(let adding):
+                    GroupSheet { name, color in
+                        guard let g = owner.groups.create(name: name, color: color) else { return }
+                        if !adding.isEmpty { owner.groups.add(adding, to: g.id); owner.endSelecting() }
+                    }
+                case .edit(let g):
+                    GroupSheet(editing: g) { name, color in owner.groups.update(g.id, name: name, color: color) }
+                }
+            }
+            .confirmationDialog(String(format: "Delete “%@”?".localized, owner.deletingGroup?.name ?? ""),
+                                isPresented: Binding(get: { owner.deletingGroup != nil }, set: { if !$0 { owner.deletingGroup = nil } }),
+                                titleVisibility: .visible, presenting: owner.deletingGroup) { g in
+                Button("Delete Group", role: .destructive) { withAnimation(.smooth) { owner.groups.delete(g.id) } }
+            } message: { _ in
+                Text("Its entries stay in History.")
+            }
+        }
+    }
+
+    /// Rebuilds the list when the groups or the group shown change; prunes entries deleted for good.
+    private struct GroupChanges: ViewModifier {
+        let owner: HistoryView
+        func body(content: Content) -> some View {
+            content
+            .onChange(of: owner.groupFilter) { owner.rebuild() }
+            .onChange(of: owner.groups.groups) {
+                if let g = owner.groupFilter, owner.groups.group(g) == nil { owner.groupFilter = nil }  // the group was deleted
+                owner.rebuild()
+            }
+            // entries deleted for good (no Undo left): let go of them in the groups
+            .onChange(of: owner.history.items) { owner.pruneGroups() }
+            .onChange(of: owner.history.removed.isEmpty) { owner.pruneGroups() }
+        }
+    }
+
+    /// Select mode's groups: put the selected entries into a group (or a new one); in a group, take them out of it.
+    private var groupMenu: some View {
+        Menu {
+            if let g = groupFilter.flatMap(groups.group) {
+                Button(String(format: "Remove from “%@”".localized, g.name), systemImage: "folder.badge.minus") {
+                    withAnimation(.smooth) { groups.remove(selection, from: g.id) }
+                    endSelecting()
+                }
+                Divider()
+            }
+            ForEach(groups.groups) { g in
+                Button(g.name, systemImage: "folder") {
+                    groups.add(selectedEntries.map(\.id), to: g.id)
+                    endSelecting()
+                }
+            }
+            Divider()
+            Button("New Group…", systemImage: "folder.badge.plus") { groupSheet = .new(adding: selectedEntries.map(\.id)) }
+        } label: {
+            Label("Add to Group", systemImage: "folder.badge.plus").padding(.horizontal, 10)
+        }
+        .disabled(selection.isEmpty)
+        .tint(.primary)
+    }
+
+    /// what the group sheet is for
+    private enum GroupSheetFor: Identifiable {
+        case new(adding: [UUID]), edit(HistoryGroup)
+        var id: String {
+            switch self { case .new: "new"; case .edit(let g): g.id.uuidString }
+        }
+    }
+
+    /// Entries deleted for good leave their groups (not while their deletion can still be undone).
+    private func pruneGroups() {
+        guard history.removed.isEmpty, !groups.groups.isEmpty else { return }
+        groups.prune(keeping: Set(history.items.flatMap { [$0.id] + ($0.session.map { [$0] } ?? []) }))
+    }
 
     /// The date filter's menu: any time, today, the last 7 or 30 days, or a range picked by hand.
     private var dateMenu: some View {
@@ -604,13 +717,16 @@ private struct HistoryRow: View {
                 // what was said (never its translation), up to two lines, its time on the right like Mail
                 EntryHeadline(text: item.text, date: item.date)
                 // one quiet line, the same in every row: which language · how long (an article: its site)
-                MetaLine(date: item.date,
-                         language: item.lang.isEmpty ? nil : Bridge.shortName(item.lang),
-                         detail: item.url.flatMap(HistoryView.site)
-                            ?? (item.duration > 0  // text with no recording (shared text, an article): no "0s"
-                                ? Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
-                                : nil),
-                         recorded: item.recording != nil)
+                HStack(spacing: 8) {
+                    MetaLine(date: item.date,
+                             language: item.lang.isEmpty ? nil : Bridge.shortName(item.lang),
+                             detail: item.url.flatMap(HistoryView.site)
+                                ?? (item.duration > 0  // text with no recording (shared text, an article): no "0s"
+                                    ? Duration.seconds(item.duration).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+                                    : nil),
+                             recorded: item.recording != nil)
+                    GroupDots(entry: item.id)
+                }
             }
         }
         .padding(.vertical, 2)
@@ -703,6 +819,92 @@ private struct FilterChips: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The user's groups as chips (each its folder in its colour, its name and how many entries), a tap shows only that
+/// group and another shows everything again; held: Edit, Delete. Last, New Group.
+private struct GroupChips: View {
+    @Binding var selected: UUID?
+    let new: () -> Void
+    let edit: (HistoryGroup) -> Void
+    let delete: (HistoryGroup) -> Void
+    @ObservedObject private var groups = HistoryGroups.shared
+    @EnvironmentObject private var history: HistoryStore
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(groups.groups) { chip($0) }
+                Button(action: new) {
+                    Label("New Group", systemImage: "plus")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(groups.groups.isEmpty ? Color(uiColor: .label) : .secondary)
+                        .labelStyle(GroupAddLabel(iconOnly: !groups.groups.isEmpty))
+                        .padding(.horizontal, 12)
+                        .frame(minWidth: 32, minHeight: 32)
+                        .glass(in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New Group")
+            }
+            .padding(.horizontal, 16)
+            .fixedSize()
+        }
+        .scrollClipDisabled()
+        .mask { Rectangle().padding(.vertical, -20) }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    /// how many of its entries are still in History
+    private func count(_ g: HistoryGroup) -> Int {
+        let ids = Set(history.items.flatMap { [$0.id] + ($0.session.map { [$0] } ?? []) })
+        return g.members.filter(ids.contains).count
+    }
+
+    private func chip(_ g: HistoryGroup) -> some View {
+        let on = selected == g.id
+        return Button {
+            withAnimation(.snappy(duration: 0.25)) { selected = on ? nil : g.id }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: HistoryGroup.symbol)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(on ? .white : g.color.color)
+                Text(g.name)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(on ? .white : Color(uiColor: .label))
+                    .lineLimit(1)
+                Text("\(count(g))")
+                    .font(.footnote.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(on ? .white.opacity(0.8) : .secondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            // glass; the one shown filled with its colour
+            .background(on ? g.color.color : .clear, in: .capsule)
+            .glass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Edit", systemImage: "pencil") { edit(g) }
+            Button("Delete Group", systemImage: "trash", role: .destructive) { delete(g) }
+        }
+        .accessibilityLabel(g.name)
+        .accessibilityValue("\(count(g))")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// New Group: its name while there are no groups yet, then just the plus (the groups come first).
+private struct GroupAddLabel: LabelStyle {
+    let iconOnly: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.caption.weight(.bold))
+            if !iconOnly { configuration.title }
+        }
     }
 }
 

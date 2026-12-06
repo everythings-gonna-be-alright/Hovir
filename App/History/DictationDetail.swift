@@ -13,6 +13,8 @@ struct DictationDetail: View {
     @State private var copied = false
     @State private var confirmDelete = false
     @State private var rewriting = false
+    @State private var newGroup = false
+    @ObservedObject private var groups = HistoryGroups.shared
     /// the scroll view's height: the page fills at least that, so the text's card reaches the bottom
     @State private var visibleHeight: CGFloat = 0
     @ObservedObject private var nowPlaying = NowPlaying.shared
@@ -77,6 +79,11 @@ struct DictationDetail: View {
         }
         .sensoryFeedback(.success, trigger: copied)
         .sheet(isPresented: $rewriting) { RewriteView(original: item.text) }
+        .sheet(isPresented: $newGroup) {
+            GroupSheet { name, color in
+                if let g = groups.create(name: name, color: color) { groups.add([item.id], to: g.id) }
+            }
+        }
     }
 
     /// Its facts, one a row as Settings' rows (a grey icon, the name, the value): language, length or source, words.
@@ -96,6 +103,12 @@ struct DictationDetail: View {
                 SettingsDivider()
             }
             fact("Words", "\(words)", symbol: "textformat.size")
+            // the groups it's in, by name
+            let mine = groups.groups(of: item.id)
+            if !mine.isEmpty {
+                SettingsDivider()
+                fact("Groups", mine.map(\.name).formatted(.list(type: .and)), symbol: HistoryGroup.symbol)
+            }
         }
     }
 
@@ -199,6 +212,7 @@ struct DictationDetail: View {
             if let url = item.url {
                 Link(destination: url) { Label("Original", systemImage: "safari") }
             }
+            GroupsSubmenu(entry: item.id) { newGroup = true }
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
         } label: {

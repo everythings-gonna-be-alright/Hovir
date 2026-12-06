@@ -138,10 +138,19 @@ History uses Settings' look and parts; the player (`ListenView`) keeps its own.
 - **Date filter.** The toolbar's filter button (filled while on): Any Time, Today, Last 7 Days, Last 30 Days, or
   Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
   tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).
+- **Groups** (`HistoryGroups`, `history-groups.json` beside `history.json`): the user's own, each a name and one
+  of Settings' bright colours; an entry can be in several. A second row of chips under the kinds: each group's folder
+  in its colour, its name and count; a tap shows only it (filled with its colour), again shows all; held: Edit,
+  Delete Group (its entries stay). The row ends in New Group (named while there are none, then just +). Entries go in
+  from Select mode (Add to Group in the bottom bar: a group, or New Group… made with them in it) or an open entry's
+  ⋯ menu (each group ticked, a tap puts it in or takes it out). Inside a group, swipe › Remove from Group, and Select
+  offers Remove from "…". A row shows its groups as small dots of their colours; an open entry lists them as a
+  Groups fact. Entries deleted for good leave their groups. The group sheet (`GroupSheet`): the name with the
+  folder glyph in the chosen colour, and the colours as circles, in one Settings card.
 - **An open entry** (`DictationDetail`): the light in its kind's colour (`HistoryView.area`); its intro block
   (`SettingsIntro`: the kind's icon and name, the date and time), the name in the bar once it has scrolled away
   (`settingsTitle(_, inIntro: true)`); its facts in a separate card of Settings rows with grey icons (Language,
-  Length or Source, Words). Tinted and clear glass are never joined into one element. Then the actions: Play /
+  Length or Source, Words, Groups). Tinted and clear glass are never joined into one element. Then the actions: Play /
   Listen, the main one (the play symbol in a white disc, a recording's length, blue glass with a soft blue glow),
   and clear glass circles for Copy, Share (with a recording kept: a choice of Text or Audio) and Rewrite. Then the
   saved text on a glass card headed "Text" (icon and heading in the kind's colour, as the translation below it has

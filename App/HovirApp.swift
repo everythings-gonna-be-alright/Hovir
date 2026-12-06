@@ -139,6 +139,12 @@ struct HovirApp: App {
                         history.add(p.text, lang: p.lang, duration: 3, translation: p.translation,
                                     date: t0.addingTimeInterval(Double(i) * 70), session: s, phrases: [p])
                     }
+                    // HOVIR_HISTORY_GROUPS=1: two sample groups with the first entries in them (never saved)
+                    if ProcessInfo.processInfo.environment["HOVIR_HISTORY_GROUPS"] != nil {
+                        var ids: [UUID] = []
+                        for d in history.items { let id = d.session ?? d.id; if !ids.contains(id) { ids.append(id) } }
+                        HistoryGroups.shared.demo(entries: ids)
+                    }
                 }
                 #endif
                 // HOVIR_SHOTS=empty: the main screen as on first launch (no translation, nothing said)

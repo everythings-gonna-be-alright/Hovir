@@ -21,9 +21,12 @@ struct ConversationRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 // how it started: the first phrase only, no translation
                 EntryHeadline(text: phrases.first?.text ?? "", date: items.last?.date ?? Date())
-                MetaLine(date: items.last?.date ?? Date(),
-                         language: langs.isEmpty ? nil : langs.map(Bridge.shortName).joined(separator: " ⇄ "),
-                         detail: String(localized: "\(phrases.count) phrases"))  // plural-aware (1 phrase, 4 фрази, 5 фраз)
+                HStack(spacing: 8) {
+                    MetaLine(date: items.last?.date ?? Date(),
+                             language: langs.isEmpty ? nil : langs.map(Bridge.shortName).joined(separator: " ⇄ "),
+                             detail: String(localized: "\(phrases.count) phrases"))  // plural-aware (1 phrase, 4 фрази, 5 фраз)
+                    if let s = items.first?.session { GroupDots(entry: s) }
+                }
             }
         }
         .padding(.vertical, 2)
@@ -40,6 +43,7 @@ struct ConversationDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
     @State private var confirmDelete = false
+    @State private var newGroup = false
 
     /// oldest first
     private var items: [Dictation] { history.items.filter { $0.session == session }.reversed() }
@@ -97,6 +101,8 @@ struct ConversationDetail: View {
                 }
                 ShareLink(item: Self.transcript(items)) { Image(systemName: "square.and.arrow.up") }
                 Menu {
+                    GroupsSubmenu(entry: session) { newGroup = true }
+                    Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -115,6 +121,11 @@ struct ConversationDetail: View {
             Text("This can't be undone.")
         }
         .sensoryFeedback(.success, trigger: copied)
+        .sheet(isPresented: $newGroup) {
+            GroupSheet { name, color in
+                if let g = HistoryGroups.shared.create(name: name, color: color) { HistoryGroups.shared.add([session], to: g.id) }
+            }
+        }
     }
 }
 
