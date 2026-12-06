@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // State shared between the app (which records + transcribes) and the keyboard (which inserts text).
 // Data travels as a JSON file in the App Group container; Darwin notifications only say "look again"
@@ -279,6 +280,37 @@ struct QueuedDictation: Codable {
     var duration: Double
     /// its recording (Keep Recordings › Main Screen and Keyboard): a WAV's name in the App Group's kb-audio
     var audio: String? = nil
+    /// the kind of field it went into (InputField's raw value), when the field said
+    var field: String? = nil
+}
+
+/// What kind of field a keyboard dictation went into, from what the field tells the keyboard (its return key, its
+/// keyboard type, its content type). iOS never tells a keyboard which app it's in; this is what it does tell. Kept
+/// with the entry in History (on this iPhone only). nil: a field that says nothing about itself (a note, most chats).
+enum InputField: String, Codable, CaseIterable {
+    case message, search, email, web
+
+    /// History's name for it
+    var name: String {
+        switch self {
+        case .message: "Message"
+        case .search: "Search"
+        case .email: "Email"
+        case .web: "Web Address"
+        }
+    }
+
+    static func of(returnKey: UIReturnKeyType?, keyboard: UIKeyboardType?, content: UITextContentType?) -> InputField? {
+        if keyboard == .emailAddress || content == .emailAddress { return .email }
+        if keyboard == .URL || content == .URL { return .web }
+        // Safari's address bar (search or address) and search fields
+        if keyboard == .webSearch { return .search }
+        switch returnKey {
+        case .search, .google, .yahoo: return .search
+        case .send: return .message
+        default: return nil
+        }
+    }
 }
 
 /// Settings › Dictation › Word Replacements: a word as it's heard, and what to write instead ("hover" → "Hovir").
@@ -497,6 +529,15 @@ extension Bridge {
             if newValue { FileManager.default.createFile(atPath: hapticsOnURL.path, contents: Data()) }
             else { try? FileManager.default.removeItem(at: hapticsOnURL) }
         }
+    }
+
+    private static var keyboardFieldURL: URL { dir.appendingPathComponent("keyboard-field.txt") }
+
+    /// The kind of field the keyboard's mic was last tapped in (InputField's raw value; "": it didn't say), written
+    /// at each tap; the app reads it for keyboard utterances, as their language.
+    static var keyboardField: InputField? {
+        get { (try? String(contentsOf: keyboardFieldURL, encoding: .utf8)).flatMap { InputField(rawValue: $0) } }
+        set { try? (newValue?.rawValue ?? "").write(to: keyboardFieldURL, atomically: true, encoding: .utf8) }
     }
 
     private static var keyboardDictationLangURL: URL { dir.appendingPathComponent("keyboard-dictation-lang.txt") }

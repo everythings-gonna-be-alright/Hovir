@@ -34,6 +34,8 @@ final class KeyboardModel: ObservableObject {
     private var webLang = ""
     private var webOriginal = ""
     private var webStarted = Date()
+    /// the field the mic was tapped in (InputField), for History
+    private var webField: InputField?
 
     private weak var controller: KeyboardViewController?
     private let darwin = DarwinObserver()
@@ -100,7 +102,7 @@ final class KeyboardModel: ObservableObject {
             }
             if Bridge.keyboardHistory { Bridge.queueHistory(QueuedDictation(
                 text: webOriginal, translation: nil, lang: webLang.isEmpty ? langs : webLang,
-                date: webStarted, duration: duration, audio: audio)) }
+                date: webStarted, duration: duration, audio: audio, field: webField?.rawValue)) }
             webOriginal = ""
         }
     }
@@ -259,6 +261,9 @@ final class KeyboardModel: ObservableObject {
         let typing = UserDefaults.standard.string(forKey: "typingLang") ?? typingLang
         let dictationLang = keyboardFixedLanguage ?? (layout == .full ? typing : "")
         if Bridge.keyboardDictationLang != dictationLang { Bridge.keyboardDictationLang = dictationLang }
+        // the kind of field this goes into (a message, a search…), kept with it in History
+        webField = InputField.of(returnKey: proxy?.returnKeyType, keyboard: proxy?.keyboardType, content: proxy?.textContentType)
+        if Bridge.keyboardField != webField { Bridge.keyboardField = webField }
         // the app's session first when it's running and idle: it records with its own fast mic (~0.1 s to start,
         // against ~0.8 s for WebKit's); otherwise the in-keyboard path (unless the app is busy finishing)
         if shared.alive && shared.state == "idle" {

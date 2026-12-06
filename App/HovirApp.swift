@@ -41,7 +41,8 @@ struct HovirApp: App {
                     && (!fromKeyboard || Bridge.keyboardHistory)
                 if keep {
                     HistoryStore.shared.add(Dictation.recordingTitle(fromKeyboard: fromKeyboard), lang: lang, duration: duration,
-                                            source: fromKeyboard ? .keyboard : .memo, audio: audio)
+                                            source: fromKeyboard ? .keyboard : .memo, audio: audio,
+                                            field: fromKeyboard ? Bridge.keyboardField : nil)
                 } else {
                     VoiceMemos.delete(audio)
                 }
@@ -94,7 +95,8 @@ struct HovirApp: App {
                     HistoryStore.shared.add(said, lang: phrases.first?.lang ?? lang,
                                             duration: duration, translation: translation,
                                             session: conversation ? session : nil, phrases: conversation ? saved : nil,
-                                            source: fromKeyboard ? .keyboard : .app, audio: conversation ? nil : audio)
+                                            source: fromKeyboard ? .keyboard : .app, audio: conversation ? nil : audio,
+                                            field: fromKeyboard ? Bridge.keyboardField : nil)
                 } else if let audio {
                     VoiceMemos.delete(audio)   // History is off: nothing is kept
                 }
@@ -121,7 +123,7 @@ struct HovirApp: App {
                     history.add(demo.notes[0], lang: lang, duration: 3,
                                 date: today.addingTimeInterval(-86400 + 19 * 3600 + 5 * 60), source: .app)
                     history.add(demo.keyboardNote, lang: lang, duration: 2,
-                                date: today.addingTimeInterval(9 * 3600 + 40 * 60), source: .keyboard)
+                                date: today.addingTimeInterval(9 * 3600 + 40 * 60), source: .keyboard, field: .message)
                     for d in 2...14 {
                         history.add(demo.notes[d % demo.notes.count], lang: lang, duration: Double(3 + d % 5),
                                     date: today.addingTimeInterval(Double(-86400 * d + 10 * 3600)),

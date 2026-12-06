@@ -18,6 +18,8 @@ struct Dictation: Identifiable, Codable, Hashable {
     var url: URL? = nil
     /// a voice memo's recording: its file name in Documents/Memos (VoiceMemos)
     var audio: String? = nil
+    /// from the keyboard: the kind of field it went into (a message, a search…), when the field said
+    var field: InputField? = nil
 
     /// file: an audio file or voice message transcribed in the app (shown with the voice notes);
     /// web: an article saved from Listen & Translate; memo: a voice memo recorded in the app (audio and its text)
@@ -98,9 +100,9 @@ final class HistoryStore: ObservableObject {
 
     func add(_ text: String, lang: String, duration: TimeInterval, translation: String? = nil, date: Date = Date(),
              session: UUID? = nil, phrases: [SavedPhrase]? = nil, source: Dictation.Source? = nil, url: URL? = nil,
-             audio: String? = nil) {
+             audio: String? = nil, field: InputField? = nil) {
         items.append(Dictation(text: text, date: date, lang: lang, duration: duration, translation: translation,
-                               session: session, phrases: phrases, source: source, url: url, audio: audio))
+                               session: session, phrases: phrases, source: source, url: url, audio: audio, field: field))
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
         save()
@@ -122,7 +124,7 @@ final class HistoryStore: ObservableObject {
             if q.text.isEmpty && audio == nil { continue }
             let text = q.text.isEmpty ? Dictation.recordingTitle(fromKeyboard: true) : q.text
             items.append(Dictation(text: text, date: q.date, lang: q.lang, duration: q.duration, translation: q.translation,
-                                   source: .keyboard, audio: audio))
+                                   source: .keyboard, audio: audio, field: q.field.flatMap(InputField.init(rawValue:))))
         }
         items.sort { $0.date > $1.date }
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }

@@ -102,6 +102,11 @@ struct DictationDetail: View {
                      symbol: "timer")
                 SettingsDivider()
             }
+            // from the keyboard: the kind of field it went into, when the field said (iOS never says which app)
+            if let field = item.field {
+                fact("Field", field.name.localized, symbol: "character.cursor.ibeam")
+                SettingsDivider()
+            }
             fact("Words", "\(words)", symbol: "textformat.size")
             // the groups it's in, by name
             let mine = groups.groups(of: item.id)

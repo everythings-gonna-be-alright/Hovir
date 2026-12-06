@@ -305,14 +305,16 @@ struct HistoryView: View {
         }
     }
 
-    /// HOVIR_HISTORY_OPEN=conversation: the first conversation; recording: the first entry with its recording; anything
-    /// else: the first translated entry
+    /// HOVIR_HISTORY_OPEN=conversation: the first conversation; recording: the first entry with its recording;
+    /// keyboard: the first keyboard entry; anything else: the first translated entry
     private func debugOpen() async {
         guard let open = ProcessInfo.processInfo.environment["HOVIR_HISTORY_OPEN"] else { return }
         try? await Task.sleep(for: .seconds(1))
         if open == "conversation", let e = entries.first(where: { $0.isConversation }) {
             show(.conversation(e.id))
         } else if open == "recording", let e = entries.first(where: { !$0.isConversation && $0.items[0].recording != nil }) {
+            show(.dictation(e.items[0]))
+        } else if open == "keyboard", let e = entries.first(where: { !$0.isConversation && $0.items[0].kind == .keyboard }) {
             show(.dictation(e.items[0]))
         } else if let e = entries.first(where: { !$0.isConversation && $0.items[0].translation != nil }) {
             show(.dictation(e.items[0]))
