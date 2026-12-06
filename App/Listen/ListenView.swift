@@ -124,12 +124,13 @@ final class ListenModel: ObservableObject {
         }
     }
 
-    /// Switches the language, carrying on from the same line.
+    /// Switches the language and reads again from the first line (translated from the start, not from wherever
+    /// the reading had got to); playing on if it was playing.
     func setTarget(_ target: String?) {
         guard let article, target != self.target else { return }
-        let at = session?.index ?? 0, playing = session?.state == .playing, speed = session?.speed ?? 1
+        let playing = session?.state == .playing, speed = session?.speed ?? 1
         session?.stop()
-        start(article, target: target, at: at, play: playing)
+        start(article, target: target, at: 0, play: playing)
         session?.speed = speed
         self.saved = false   // a different translation: it can be saved again
     }
@@ -308,7 +309,7 @@ struct ListenView: View {
         }
         .translationTask(download) { session in
             try? await session.prepareTranslation()
-            // the pack is in: start the translated reading again from the same line
+            // the pack is in: start the translated reading again (from the first line)
             let target = model.target
             model.setTarget(nil)
             model.setTarget(target)
