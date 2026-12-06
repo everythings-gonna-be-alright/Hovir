@@ -214,15 +214,19 @@ final class SettingsBackdrop: ObservableObject {
     }
 
     @Published private(set) var tint: Tint = .rest
+    /// the colour before it, which the new one fades in over (kept here, not in each page's view: a page's light
+    /// is new when the page opens, and one keeping it itself cut straight to the new colour)
+    private(set) var previous: Tint = .rest
     /// the last change is a cut, not a fade (back to the main screen's blue, out of sight)
     private(set) var instant = false
-    /// a second's pause on the old colour, then an unhurried fade to the new one
-    static let fade = Animation.easeInOut(duration: 0.8).delay(1)
+    /// a slow, even fade: one second from the old colour to the new
+    static let fade = Animation.easeInOut(duration: 1)
 
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
         guard t != tint else { return }
         instant = false
+        previous = tint
         tint = t   // faded by the light itself: never animates the page's layout
     }
 
@@ -231,6 +235,7 @@ final class SettingsBackdrop: ObservableObject {
     func enterMain() {
         if tint == .grey {
             instant = true
+            previous = .rest
             tint = .rest
         }
         // after the first layout has settled, or the light would grow in with the page
@@ -256,31 +261,19 @@ extension EnvironmentValues {
 /// out and in at once did). Colours in a gradient don't interpolate smoothly, so it's two layers.
 private struct SettingsBackdropView: View {
     @ObservedObject var backdrop: SettingsBackdrop
-    /// the colour being covered, and the one fading in over it
-    @State private var below: SettingsBackdrop.Tint?
-    @State private var top: SettingsBackdrop.Tint?
 
     var body: some View {
-        let current = top ?? backdrop.tint
         ZStack {
             Color.page
-            ButtonLight(fromBottom: 60, ambient: true, tint: (below ?? current).color)
-                .animation(nil, value: below)
-            ButtonLight(fromBottom: 60, ambient: true, tint: current.color)
-                .id(current)
+            // the colour being covered: changes at once, hidden under the new one as it starts to fade in
+            ButtonLight(fromBottom: 60, ambient: true, tint: backdrop.previous.color)
+                .animation(nil, value: backdrop.previous)
+            ButtonLight(fromBottom: 60, ambient: true, tint: backdrop.tint.color)
+                .id(backdrop.tint)
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
         }
-        .animation(SettingsBackdrop.fade, value: top)
+        .animation(backdrop.instant ? nil : SettingsBackdrop.fade, value: backdrop.tint)
         .ignoresSafeArea()
-        .onChange(of: backdrop.tint) { _, new in
-            if backdrop.instant {
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { below = new; top = new }
-            } else {
-                below = current
-                top = new
-            }
-        }
     }
 }
 
