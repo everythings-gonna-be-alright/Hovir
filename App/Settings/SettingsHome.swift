@@ -337,8 +337,8 @@ private struct SettingsSurface: ViewModifier {
     }
 }
 
-/// "Liquid Glass lite" (History's content): a see-through card, the page's light showing a little through it, a
-/// hairline rim lit from the top and a soft shadow round it. Not real glass: a plain fill, the same pixel by pixel, so
+/// "Liquid Glass lite" (History's content): a see-through card, the page's light showing a little through it, and a
+/// hairline rim lit from the top; no shadow. Not real glass: a plain fill, the same pixel by pixel, so
 /// a card drawn in slices (History's days) meets without a seam, and nothing changes shade as the list moves.
 struct LiteGlass<S: InsettableShape>: View {
     let shape: S
@@ -348,14 +348,6 @@ struct LiteGlass<S: InsettableShape>: View {
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            // the shadow only outside the card: under a see-through fill it would darken the card's edges
-            shape.fill(.black)
-                .shadow(color: .black.opacity(dark ? 0.35 : 0.08), radius: 10, y: 3)
-                .mask {
-                    Rectangle().padding(-60)
-                        .overlay { shape.blendMode(.destinationOut) }
-                        .compositingGroup()
-                }
             shape.fill(dark ? Color.white.opacity(0.10) : Color.white.opacity(0.66))
             if let tint { shape.fill(tint) }
             shape.strokeBorder(
