@@ -66,6 +66,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
 | `HOVIR_HISTORY_RANGE=today` / `week` / `month` / `custom` | History's date filter on (`custom`: its sheet open) |
 | `HOVIR_HISTORY_DELETE=5` (with `HOVIR_DEMO_HISTORY`) | deletes the second entry after 5 s, as a swipe would (its animation, the Undo bar) |
+| `HOVIR_HISTORY_LOOK=grouped` / `plain` / `cards` | History's list drawn another way, for comparing designs (`HistoryLook`) |
 | `HOVIR_HISTORY_GROUPS=1` (with `HOVIR_DEMO_HISTORY`) | two sample groups, Work and Ideas, holding the first entries (never saved) |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B, the main screen's blue drift off (to measure its cost) |

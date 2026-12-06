@@ -998,6 +998,7 @@ enum CardSlice: Equatable {
     case only, first, middle, last
 
     init(_ index: Int, of count: Int) {
+        if HistoryLook.current == .cards { self = .only; return }
         self = count == 1 ? .only : index == 0 ? .first : index == count - 1 ? .last : .middle
     }
 
@@ -1044,7 +1045,7 @@ private extension View {
     /// air between cards.
     @ViewBuilder func historyCardRow() -> some View {
         let row = self
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: HistoryLook.current == .cards ? 8 : 0, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }
@@ -1057,6 +1058,18 @@ private extension View {
 
 }
 
+/// How History's list is drawn: `glass` (the shipping look). The others are design previews in Debug builds only
+/// (HOVIR_HISTORY_LOOK=grouped / plain / cards).
+enum HistoryLook: String {
+    case glass, grouped, plain, cards
+    static let current: HistoryLook = {
+        #if DEBUG
+        if let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_LOOK"], let look = HistoryLook(rawValue: v) { return look }
+        #endif
+        return .glass
+    }()
+}
+
 /// A slice of a day's card. Not Liquid Glass itself: each glass element sets its own brightness from what's behind
 /// it, so the slices came out in steps of different shades with a notch in the rim at every join (a material's blur
 /// stopped at each row's edge too). A see-through fill lets the page's light through pixel by pixel, so the slices
@@ -1067,6 +1080,17 @@ private struct DayCardSurface: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        switch HistoryLook.current {
+        case .grouped: shape.fill(Color(.secondarySystemGroupedBackground))
+        case .plain: Color.clear
+        case .cards:
+            shape.fill(.regularMaterial)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.06), radius: 8, y: 2)
+        case .glass: glassLike
+        }
+    }
+
+    @ViewBuilder private var glassLike: some View {
         let dark = scheme == .dark
         // Settings' glass cards as measured on screen: grey 42 on black (dark), near-white (light)
         shape.fill(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.82))
