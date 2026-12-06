@@ -943,8 +943,8 @@ private struct GroupAddLabel: LabelStyle {
     }
 }
 
-/// A row's first line(s): what was said, up to two lines (a short entry stays one line: no reserved gap),
-/// with its time on the right, on the first line's baseline, like Mail and Messages.
+/// A row's first lines: what was said, in two lines always (room kept for the second when it's short, so every row
+/// is the same height, as Mail's), with its time on the right, on the first line's baseline, like Mail and Messages.
 struct EntryHeadline: View {
     let text: String
     let date: Date
@@ -953,7 +953,7 @@ struct EntryHeadline: View {
             // a memo's paragraphs run on in the list: no blank line eating one of its two
             Text(text.replacingOccurrences(of: "\n\n", with: " "))
                 .font(.subheadline)  // 15 pt, as Mail's rows: more of what was said fits in two lines
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
                 // Select mode narrows the row and a two-line headline wraps differently: crossfaded, not animated
                 // line by line (words flew between the lines)
                 .contentTransition(.opacity)
