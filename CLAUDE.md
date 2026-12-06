@@ -68,6 +68,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_MEMORY_WARNING=5`, `HOVIR_MEMORY_TEST=1` | a real UIKit memory warning after 5 s / reads a line, warns, reads again, logs the footprint ("Hovir memtest") |
 | `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
 | `HOVIR_DAYPART=morning` / `day` / `evening` / `night` | the main screen as at that time of day (its light and greeting; `DayPart`) |
+| `HOVIR_PROMPT=3` | the main screen's big line is the time of day's third prompt (`HomePrompts.pool`; with `HOVIR_DAYPART`) |
 | `HOVIR_HOME_FACT=2` (with `HOVIR_DEMO_HISTORY`) | the main screen's line shows the second fact from History in place of the greeting (`HomeFacts`) |
 | `HOVIR_HISTORY_RANGE=today` / `week` / `month` / `custom` | History's date filter on (`custom`: its sheet open) |
 | `HOVIR_HISTORY_DELETE=5` (with `HOVIR_DEMO_HISTORY`) | deletes the second entry after 5 s, as a swipe would (its animation, the Undo bar) |

@@ -38,8 +38,10 @@ struct DictateView: View {
     @State private var openings = 0
     /// each opening's turn: the greeting, then a fact from History, the greeting, the next fact… (`HomeFacts`)
     @AppStorage("homeTurn") private var homeTurn = 0
-    /// what this opening says over "Say something." (nil: the greeting)
+    /// what this opening says over the prompt (nil: the greeting)
     @State private var fact: String?
+    /// this opening's invitation to speak, the big line ("Talk to me.", `HomePrompts`): the catalog's key
+    @State private var prompt = HomePrompts.plain
     /// gone to the background since the last opening (a tab switch isn't an opening)
     @State private var away = true
 
@@ -173,12 +175,25 @@ struct DictateView: View {
         dayPart = .now
         homeTurn += 1
         fact = Self.fact(turn: homeTurn)
+        prompt = Self.prompt(turn: homeTurn, dayPart: dayPart)
         openings += 1
         guard !reduceMotion else { return }
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { bloom = 0 }
         withAnimation(.smooth(duration: 1.6).delay(0.05)) { bloom = 1 }
+    }
+
+    /// This turn's invitation to speak (App Store screenshots: always the plain one; HOVIR_PROMPT=n in Debug builds:
+    /// the nth of the time of day's, counted from 1, to screenshot each)
+    private static func prompt(turn: Int, dayPart: DayPart) -> String {
+        if screenshots { return HomePrompts.plain }
+        #if DEBUG
+        if let n = ProcessInfo.processInfo.environment["HOVIR_PROMPT"].flatMap(Int.init) {
+            return HomePrompts.pick(turn: n - 1, dayPart: dayPart, hasHistory: true)
+        }
+        #endif
+        return HomePrompts.pick(turn: turn, dayPart: dayPart, hasHistory: !HistoryStore.shared.items.isEmpty)
     }
 
     /// This turn's fact from History, in the app's language (HOVIR_HOME_FACT=n in Debug builds: always the nth
@@ -293,7 +308,7 @@ struct DictateView: View {
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
                 }
-                Text((listening ? "Listening…" : "Say something.").localized)
+                Text((listening ? "Listening…" : prompt).localized)
                     .font(.display)
                     .foregroundStyle(listening ? .primary : .secondary)
                     .contentTransition(.opacity)
