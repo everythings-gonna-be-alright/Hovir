@@ -127,10 +127,12 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 History uses Settings' look and parts; the player (`ListenView`) keeps its own.
 
-- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each entry is its own
-  glass card (`historyCard`: `settingsSurface`, radius 20, 8 pt apart), so a swipe slides the whole card. No
-  separators. A day is a small-capitals heading, as Settings' sections. The entry open beside the list (two panes)
-  is tinted blue. A pressed card dips a little (0.97).
+- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
+  card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
+  them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the
+  bottom), so the list stays lazy at any length; a slice's glass runs on past a join and is cut off there, so only the
+  card's real edges show a rim. A swipe slides one row. The entry open beside the list (two panes) is tinted blue; a
+  pressed row is shaded, as Settings' rows.
 - **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.

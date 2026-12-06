@@ -39,8 +39,8 @@ struct HistoryView: View {
     }
 
     /// An entry in the list: its card, swipe actions and touch-and-hold (kept out of body for the type checker).
-    @ViewBuilder private func listRow(_ entry: Entry) -> some View {
-        entryRow(entry)
+    @ViewBuilder private func listRow(_ entry: Entry, slice: CardSlice) -> some View {
+        entryRow(entry, slice: slice)
             .historyCardRow()
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) { remove([entry]) } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
@@ -66,7 +66,7 @@ struct HistoryView: View {
 
     /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
     /// same place, so no card changes size and nothing moves); otherwise it opens the entry.
-    @ViewBuilder private func entryRow(_ entry: Entry) -> some View {
+    @ViewBuilder private func entryRow(_ entry: Entry, slice: CardSlice) -> some View {
         let mark: Bool? = selecting ? selection.contains(entry.id) : nil
         let card = Group {
             if entry.isConversation { ConversationRow(items: entry.items, mark: mark) }
@@ -74,7 +74,7 @@ struct HistoryView: View {
         }
         // a glass card, as Settings'; two panes: the entry open beside the list is tinted (as Mail marks the open
         // message)
-        .historyCard(open: !selecting && opened == route(entry))
+        .historyCard(slice, open: !selecting && opened == route(entry))
         // one button in both modes (a link while browsing and a button while selecting were two different
         // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
         Button {
@@ -89,7 +89,7 @@ struct HistoryView: View {
                 path.append(route(entry))
             }
         } label: { card }
-        .buttonStyle(CardPressStyle())
+        .buttonStyle(CardPressStyle(slice: slice))
         .sensoryFeedback(.selection, trigger: selection.contains(entry.id))
     }
 
@@ -252,8 +252,9 @@ struct HistoryView: View {
                 }
                 ForEach(days, id: \.day) { group in
                     Section {
-                        ForEach(group.entries) { entry in
-                            listRow(entry)
+                        // the day's entries as one glass card: each row draws its slice of it
+                        ForEach(Array(group.entries.enumerated()), id: \.element.id) { n, entry in
+                            listRow(entry, slice: CardSlice(n, of: group.entries.count))
                         }
                     } header: {
                         // the day as Settings' headings: small capitals over its cards
@@ -974,22 +975,61 @@ struct KindBadge: View {
     }
 }
 
+/// Where a row sits in its day's card: the first rounds the top corners, the last the bottom ones, one alone all
+/// four. Each row draws only its slice (a list row each, so the list stays lazy however long History grows), and the
+/// slices meet into one glass card per day, as Settings' sections.
+enum CardSlice: Equatable {
+    case only, first, middle, last
+
+    init(_ index: Int, of count: Int) {
+        self = count == 1 ? .only : index == 0 ? .first : index == count - 1 ? .last : .middle
+    }
+
+    var shape: UnevenRoundedRectangle {
+        let r = Radius.card, top = self == .only || self == .first, bottom = self == .only || self == .last
+        return UnevenRoundedRectangle(topLeadingRadius: top ? r : 0, bottomLeadingRadius: bottom ? r : 0,
+                                      bottomTrailingRadius: bottom ? r : 0, topTrailingRadius: top ? r : 0,
+                                      style: .continuous)
+    }
+
+    /// a line above it, as between Settings' rows (not above a card's first row)
+    var dividerAbove: Bool { self == .middle || self == .last }
+    var joinedAbove: Bool { self == .middle || self == .last }
+    var joinedBelow: Bool { self == .first || self == .middle }
+
+    /// how far a slice's glass runs past a join (cut off there)
+    static let overlap: CGFloat = 32
+
+    /// the glass's shape: rounded only at the card's real corners (its joins lie beyond the row, cut off)
+    var extendedShape: UnevenRoundedRectangle { shape }
+}
+
 private extension View {
-    /// An entry as a card: Settings' glass card, so it moves as one when swiped. open: the entry open beside the
-    /// list (two panes), tinted.
-    func historyCard(open: Bool = false) -> some View {
+    /// An entry as its slice of the day's glass card. open: the entry open beside the list (two panes), tinted.
+    func historyCard(_ slice: CardSlice, open: Bool = false) -> some View {
         self.frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .contentShape(.rect)  // the whole card is tappable, not just the text
-            .settingsSurface(cornerRadius: Radius.card, tint: open ? Color.brand.opacity(0.22) : nil)
+            .contentShape(slice.shape)  // the whole row is tappable, not just the text
+            // the glass runs on past a join and is cut off there: a glass shape's own rim and shadow would draw a
+            // line at every join; this way only the card's real edges have them
+            .background {
+                Color.clear
+                    .glass(in: slice.extendedShape, tint: open ? Color.brand.opacity(0.22) : nil)
+                    .padding(.top, slice.joinedAbove ? -CardSlice.overlap : 0)
+                    .padding(.bottom, slice.joinedBelow ? -CardSlice.overlap : 0)
+            }
+            .mask { Rectangle().padding(.horizontal, -24).padding(.top, slice.joinedAbove ? 0 : -24).padding(.bottom, slice.joinedBelow ? 0 : -24) }
+            .overlay(alignment: .top) {
+                if slice.dividerAbove { Divider().padding(.leading, 58) }
+            }
     }
 
     /// The row around a card: no background, separator or system chevron of its own; the page's margins, a little
     /// air between cards.
     @ViewBuilder func historyCardRow() -> some View {
         let row = self
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }
@@ -1002,15 +1042,15 @@ private extension View {
 
 }
 
-/// A history card's tap: the card dips a little while pressed (as Settings' rows and glass do) and springs back.
+/// A history row's tap: shaded while pressed, as Settings' rows.
 /// A button's press is cancelled the moment the list starts scrolling, so this never fights a swipe.
 private struct CardPressStyle: ButtonStyle {
+    let slice: CardSlice
     func makeBody(configuration: Configuration) -> some View {
+        // shaded, as Settings' rows (a row shrinking would open a gap in its day's card)
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(configuration.isPressed ? .easeOut(duration: 0.1) : .spring(response: 0.3, dampingFraction: 0.7),
-                       value: configuration.isPressed)
+            .overlay(Color.primary.opacity(configuration.isPressed ? 0.08 : 0), in: slice.shape)
+            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.3), value: configuration.isPressed)
     }
 }
 
