@@ -219,6 +219,8 @@ final class SettingsBackdrop: ObservableObject {
     /// counts the fades: each new one plays the light's 1 s turn from `from` to `tint`
     @Published private(set) var fades = 0
     static let fadeSeconds = 1.0
+    /// the light a quarter dimmer than the main screen's ambient one: the settings are what you look at
+    static let strength = 0.75
 
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
@@ -270,6 +272,7 @@ private struct SettingsBackdropView: View {
                 ButtonLight(fromBottom: 60, ambient: true,
                             colors: .init(deep: from.deep.mix(with: to.deep, by: p),
                                           core: from.core.mix(with: to.core, by: p)))
+                    .opacity(SettingsBackdrop.strength)
             } keyframes: { _ in
                 KeyframeTrack(\.self) {
                     MoveKeyframe(0.0)
@@ -295,6 +298,7 @@ private struct SettingsBackground: ViewModifier {
                 ZStack {
                     Color.page
                     ButtonLight(fromBottom: 60, ambient: true, tint: area.color)
+                        .opacity(SettingsBackdrop.strength)
                 }
                 .ignoresSafeArea()
             }
