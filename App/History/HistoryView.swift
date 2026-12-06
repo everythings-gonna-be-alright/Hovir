@@ -234,6 +234,14 @@ struct HistoryView: View {
     private var list: some View {
         NavigationStack(path: $path) {
             List {
+                // search as a glass field of its own at the top, as the chips under it (the system's search bar
+                // in the navigation bar was the one plain grey thing on the page)
+                if !history.items.isEmpty {
+                    HistorySearchField(text: $query)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 // the filter as chips at the top (one tap, always in view), not a menu behind a toolbar button; kept
                 // while selecting (the list doesn't jump, and a kind can be picked to select from)
                 if !history.items.isEmpty {
@@ -312,7 +320,7 @@ struct HistoryView: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Search dictations")
+            .scrollDismissesKeyboard(.interactively)
             // while selecting, the title itself counts ("2 Selected"), like Mail and Photos: a subtitle line
             // under it pushed the whole list down
             .navigationTitle(selecting ? String(format: "%lld Selected".localized, selection.count) : "History".localized)
@@ -986,7 +994,7 @@ enum CardSlice: Equatable {
     }
 
     var shape: UnevenRoundedRectangle {
-        let r = Radius.card, top = self == .only || self == .first, bottom = self == .only || self == .last
+        let r = Radius.card + 4, top = self == .only || self == .first, bottom = self == .only || self == .last
         return UnevenRoundedRectangle(topLeadingRadius: top ? r : 0, bottomLeadingRadius: bottom ? r : 0,
                                       bottomTrailingRadius: bottom ? r : 0, topTrailingRadius: top ? r : 0,
                                       style: .continuous)
@@ -1052,11 +1060,13 @@ private struct DayCardSurface: View {
 
     var body: some View {
         let dark = scheme == .dark
-        shape.fill(Color(.secondarySystemGroupedBackground).opacity(dark ? 0.72 : 0.7))
+        // Settings' glass cards as measured on screen: grey 42 on black (dark), near-white (light)
+        shape.fill(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.82))
             .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
             .overlay {
+                // glass's rim: a hairline, lit from the top
                 shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(dark ? 0.22 : 0.9), .white.opacity(dark ? 0.08 : 0.5)],
+                    LinearGradient(colors: dark ? [.white.opacity(0.2), .white.opacity(0.07)] : [.black.opacity(0.05), .black.opacity(0.09)],
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 1)
             }
@@ -1121,6 +1131,34 @@ struct SwipeIcon: View {
 }
 
 /// The date filter while it's on, above the list: the days, a tap to change them, × to show every day again.
+/// History's search: a Liquid Glass field (magnifier, text, clear), in the list above the filter chips.
+private struct HistorySearchField: View {
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search dictations", text: $text)
+                .focused($focused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .contentShape(Capsule())
+        .onTapGesture { focused = true }
+        .glass(in: Capsule(), interactive: true)
+    }
+}
+
 private struct RangeChip: View {
     let range: HistoryDateRange
     let change: () -> Void
