@@ -66,15 +66,15 @@ struct RecordingBar: View {
     }
 }
 
-/// The mic key's face, as the app's mic button. Idle: blue with a white mic. Pressed: shrinks on a quick spring.
+/// The mic key's face. Idle: blue with a white record dot (the owner's pick over a mic). Pressed: shrinks on a quick spring.
 /// Recording: the key turns red (the app's colour for recording) with a white stop, a soft light behind it breathing
-/// with the voice. Stopping: back to blue, a soft flash fading in the key, the mic bouncing back in; "…" lights in
+/// with the voice. Stopping: back to blue, a soft flash fading in the key, the dot bouncing back in; "…" lights in
 /// turn while the last words finish.
 struct MicKeyFace: View {
     let listening: Bool
     let finishing: Bool
     let pressed: Bool
-    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): the mic fades gently in and out;
+    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): the dot fades gently in and out;
     /// the key turns red, with a tap, the moment the mic delivers sound
     var starting = false
     /// the latest input level, 0…1
@@ -107,14 +107,14 @@ struct MicKeyFace: View {
                 .opacity(listening ? 1 : 0)
                 .animation(.easeOut(duration: 0.12), value: voice)
             // the stop only once the finger is off the key and recording goes on (a tap will stop it); under the
-            // finger (the press that started it, or holding to talk) still the mic
-            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "ellipsis" : "mic.fill")
-                .font(.system(size: listening && !pressed ? 14 : 17, weight: .semibold))
+            // finger (the press that started it, or holding to talk) still the record dot
+            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "ellipsis" : "circle.fill")
+                .font(.system(size: listening && !pressed ? 14 : 16, weight: .semibold))
                 .foregroundStyle(grey && !listening ? Color.primary : Color.white)
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
                 .symbolEffect(.bounce, value: stops)
-                // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the mic fades gently
+                // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the dot fades gently
                 // in and out, no outline (a ring pulsing inside the key looked like a stray border)
                 .modifier(StartingFade(active: starting && !listening && !reduceMotion))
             // stopping: a soft flash, inside the key's shape
