@@ -208,16 +208,24 @@ private extension View {
 }
 
 /// The card's sparkle: one SF Symbol ("sparkles", three stars) in the app's yellow in the top corner, level with the
-/// heart, its stars breathing one after another (the symbol's own animation, as iOS animates its symbols; still
-/// with Reduce Motion). Was four separate stars twinkling across the corner.
+/// heart, its stars breathing one after another and now and then hopping (the symbol's own animations, as iOS
+/// animates its symbols; still with Reduce Motion), a gradient and a soft glow giving the yellow some depth. Was four separate stars twinkling across the corner.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(systemName: "sparkles")
             .font(.system(size: 24, weight: .semibold))
-            .foregroundStyle(Color.accent)
+            // the yellow with a little depth: lighter at the top, warmer at the bottom
+            .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.50), Color.accent,
+                                                     Color(red: 1, green: 0.70, blue: 0.10)],
+                                            startPoint: .top, endPoint: .bottom))
+            // a soft glow of its own light on the glass
+            .shadow(color: Color.accent.opacity(0.45), radius: 6)
+            // the stars breathing one after another, all the time…
             .symbolEffect(.breathe.pulse.byLayer, options: .repeat(.continuous), isActive: !reduceMotion)
+            // …and now and then a small hop, star by star
+            .symbolEffect(.bounce.up.byLayer, options: .repeat(.periodic(delay: 3.5)), isActive: !reduceMotion)
             // level with the heart's circle (42 pt), in from the card's corner as the text is
             .frame(width: 42, height: 42)
             .padding(.top, TipCard.padding)
