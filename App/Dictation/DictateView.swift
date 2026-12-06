@@ -33,6 +33,10 @@ struct DictateView: View {
     @State private var dayPart = DayPart.now
     @State private var bloom = 1.0
     @State private var openings = 0
+    /// each opening's turn: the greeting, then a fact from History, the greeting, the next fact… (`HomeFacts`)
+    @AppStorage("homeTurn") private var homeTurn = 0
+    /// what this opening says over "Say something." (nil: the greeting)
+    @State private var fact: String?
     /// gone to the background since the last opening (a tab switch isn't an opening)
     @State private var away = true
 
@@ -97,6 +101,14 @@ struct DictateView: View {
             // each opening of the app (not a tab switch): the time of day's colours, the light blooming up from
             // the button, the greeting typing itself in
             .onAppear { if away { opened() } }
+            #if DEBUG
+            .task {
+                guard ProcessInfo.processInfo.environment["HOVIR_HOME_FACT"] != nil else { return }
+                try? await Task.sleep(for: .seconds(2))
+                fact = Self.fact(turn: homeTurn)
+                openings += 1
+            }
+            #endif
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { away = true }
                 if phase == .active && away { opened() }
@@ -149,12 +161,26 @@ struct DictateView: View {
     private func opened() {
         away = false
         dayPart = .now
+        homeTurn += 1
+        fact = Self.fact(turn: homeTurn)
         openings += 1
         guard !reduceMotion else { return }
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { bloom = 0 }
         withAnimation(.smooth(duration: 1.6).delay(0.05)) { bloom = 1 }
+    }
+
+    /// This turn's fact from History, in the app's language (HOVIR_HOME_FACT=n in Debug builds: always the nth
+    /// fact, counted from 1, once the demo History is in: screenshots)
+    private static func fact(turn: Int) -> String? {
+        let facts = HomeFacts.facts(HistoryStore.shared.items)
+        #if DEBUG
+        if let n = ProcessInfo.processInfo.environment["HOVIR_HOME_FACT"].flatMap(Int.init), !facts.isEmpty {
+            return facts[(n - 1) % facts.count].text()
+        }
+        #endif
+        return HomeFacts.pick(turn: turn, from: facts)?.text()
     }
 
     /// A split screen's other pane: the controls in its middle, the light behind them centred on the mic.
@@ -236,8 +262,9 @@ struct DictateView: View {
                         .padding(.bottom, Space.xs)
                 }
                 if !listening {
-                    // "Good evening", typed in as the app opens
-                    TypedLine(text: dayPart.greeting.localized, trigger: openings)
+                    // "Good evening", or now and then a fact from History ("1,240 words dictated this week"),
+                    // typed in as the app opens
+                    TypedLine(text: fact ?? dayPart.greeting.localized, trigger: openings)
                         .font(.label)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)

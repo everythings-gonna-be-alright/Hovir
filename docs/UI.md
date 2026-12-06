@@ -9,6 +9,10 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
   blue by day (11–17), violet in the evening (17–22) and a dimmer indigo at night. Each opening of the app (not a tab
   switch) the light blooms up out of the mic button (`bloom`, 1.6 s) and a greeting types itself in above the
   headline ("Good evening", `TypedLine`). All subtle: the text holds the eye.
+- **Facts from History** (`HomeFacts`): every other opening, in the greeting's place, one fact from the user's own
+  History, taking turns: words dictated today / this week, messages typed by voice, phrases translated, articles
+  listened to, typing time saved (36 words a minute against the speaking time), days in a row. Small numbers are
+  left out (nothing worth telling: the greeting). Counted on the phone when the app opens; plurals in the catalog.
 - **The main screen's light** drifts slowly through its shades at rest (azure, indigo, sky; 7 s each) by turning one light's hue (`ButtonLight(shades: true)`, `hueRotation`: a colour filter, nothing redrawn). Never animate by cross-fading copies of the light: three of them cost 15–50 % of a core.
 - **Colours.** `Color.brand` (blue) for actions and anything chosen; `Color.accent` (yellow) for highlights and the
   Beta badge; `Color.live` (red) for recording and destructive actions; History's kind colours
