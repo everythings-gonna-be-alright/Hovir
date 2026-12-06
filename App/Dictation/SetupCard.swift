@@ -95,8 +95,19 @@ struct KeyboardCheckBanner: View {
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
-                // a warning: "!" on an orange circle, as Settings' "Almost ready"
-                SettingsGlyph(symbol: "exclamationmark", color: SettingsTint.amber)
+                // the keyboard, with a small orange "!" on its corner: something to check about it
+                Image(systemName: "keyboard")
+                    .font(.title3)
+                    .foregroundStyle(.primary)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "exclamationmark")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 16, height: 16)
+                            .background(SettingsTint.amber.gradient, in: .circle)
+                            .offset(x: 8, y: -7)
+                    }
+                    .padding(.trailing, 4)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Check the Hovir Keyboard").font(.subheadline.weight(.semibold))
