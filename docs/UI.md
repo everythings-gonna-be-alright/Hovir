@@ -61,7 +61,7 @@ these, not `Form` or `List`:
 |---|---|
 | `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, inline title |
 | `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a flat card of rows, a one-sentence footer (only when needed) |
-| `SettingsRow(title, detail, symbol, color) { value }` | glyph, name, optional ~6-word detail, current value, chevron when it opens a page |
+| `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |
 | `SettingsToggle`, `SettingsPicker`, `SettingsChoice` | a switch (brand-tinted), a choice in a menu, one of a few (blue tick) |
 | `SettingsAction(…, destructive:)` | does something; destructive rows are red with a bin and are always confirmed first |
 | `SettingsProgressRow`, `SettingsShowMore` | a download in progress; Show More under a list cut to three |
@@ -71,8 +71,12 @@ these, not `Form` or `List`:
 Rules:
 
 - **Main page.** One compact card: a row per area, with its name and what it's set to, and no detail lines (the
-  page itself explains). Then Support, then About. About's first row is the setup status (`SetupStatusRow`), one row
-  only: ready (a green seal), or what's left with the next step's button.
+  page itself explains). Then Support, then About.
+- **The setup status is special** (`SetupStatusRow`), the one card in Settings that looks unlike the rest: it sits
+  first under About, as a card of its own in a solid colour with white text and a white circle icon. **Green** with a
+  seal: "Ready to dictate". **Amber** with "!": "Almost ready – Still to do: …", plus the next step as a white capsule
+  button in the card's colour (Set Up, Allow, Get), or the download's percentage. No other card is solid colour, so
+  the state stands out at a glance.
 - **Names.** The tab is "Settings"; the main page's title is "Hovir Settings" (whose settings these are). Above all, the
   look must differ from iOS Settings.
 - **Delete list items** with a visible bin on the row (confirmed first), not by swiping (cards aren't lists).
@@ -82,15 +86,16 @@ Rules:
 
 A settings page is read at a glance, not studied. Every page follows these rules:
 
-1. **Name, value, control.** Each row is a glyph, a short name and its current value or switch. You can read a page
+1. **Name, value, control.** Each row is an icon, a short name and its current value or switch. You can read a page
    by scanning down its left edge.
-2. **Text only where it changes the decision.** Add words only when the row's name isn't enough to choose. If removing
-   a sentence wouldn't change what someone picks, remove it. No paragraphs, no marketing, no credits (those go in
-   Acknowledgements), no explaining the obvious ("Puts the text on the clipboard" under Copy When Finished).
-3. **Short and in place.** A clarification is a `detail` line of about six words under the row's name ("Apple
-   Intelligence, on this iPhone"), not a footer. A footer is one short sentence, and only for something you can't
-   see on the page: a gesture ("To record a memo, hold the record button on the main screen"), a state ("Nothing you
-   dictate is saved"), or what a download is ("Downloaded once, then works offline").
+2. **Every row on a sub-page explains itself in one short line.** That's a `detail` of two to six words under the
+   name, saying what it does or why you'd want it, not repeating the name: Stop After Silence, "Stops when you go
+   quiet"; Key Haptics, "A light tap on each key". Short and sharp: no full sentences, no "This setting…". The main
+   page has no detail lines; it stays a compact index, and each page explains its own rows.
+3. **No paragraphs.** Nothing beyond the detail lines: no marketing, no credits (those go in Acknowledgements), no
+   restating what the details say. A footer is one short sentence, and only for something you can't see on the
+   page: a gesture ("To record a memo, hold the record button on the main screen") or a state ("Nothing you
+   dictate is saved").
 4. **Warnings appear only when they apply.** Something wrong (Fix Mistakes unavailable, a failed download) shows in
    red under its row while it's wrong, and is silent otherwise.
 5. **Group by task, fewest cards possible.** The most-used settings come first, in one unheaded card. Then named

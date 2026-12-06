@@ -272,21 +272,22 @@ struct SettingsToggle: View {
 /// A row choosing one of a few values: the choice at the right, a menu on a tap.
 struct SettingsPicker<Selection: Hashable, Options: View>: View {
     let title: String
+    var detail: String?
     let symbol: String
     var color: Color = SettingsTint.blue
     @Binding var selection: Selection
     @ViewBuilder var options: Options
 
-    init(_ title: String, symbol: String, color: Color = SettingsTint.blue, selection: Binding<Selection>,
-         @ViewBuilder options: () -> Options) {
-        self.title = title; self.symbol = symbol; self.color = color
+    init(_ title: String, detail: String? = nil, symbol: String, color: Color = SettingsTint.blue,
+         selection: Binding<Selection>, @ViewBuilder options: () -> Options) {
+        self.title = title; self.detail = detail; self.symbol = symbol; self.color = color
         _selection = selection
         self.options = options()
     }
 
     var body: some View {
         HStack(spacing: Space.s) {
-            SettingsRowLabel(title: title, symbol: symbol, color: color)
+            SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color)
             Spacer(minLength: Space.s)
             Picker(selection: $selection) { options } label: { Text(title.localized) }
                 .pickerStyle(.menu)
@@ -303,13 +304,17 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
 /// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one.
 struct SettingsChoice: View {
     let title: String
+    var detail: String? = nil
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(title.localized).foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title.localized).foregroundStyle(.primary)
+                    if let detail { Text(detail.localized).font(.footnote).foregroundStyle(.secondary) }
+                }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
@@ -325,14 +330,16 @@ struct SettingsChoice: View {
 /// A row doing something (not opening a page); `destructive`: red, with a bin (always asked first by the caller).
 struct SettingsAction: View {
     let title: String
+    var detail: String?
     var symbol: String
     var color: Color = SettingsTint.blue
     var destructive = false
     let action: () -> Void
 
-    init(_ title: String, symbol: String? = nil, color: Color = SettingsTint.blue, destructive: Bool = false,
-         action: @escaping () -> Void) {
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, color: Color = SettingsTint.blue,
+         destructive: Bool = false, action: @escaping () -> Void) {
         self.title = title
+        self.detail = detail
         self.symbol = symbol ?? (destructive ? "trash.fill" : "circle")
         self.color = destructive ? SettingsTint.red : color
         self.destructive = destructive
@@ -341,7 +348,7 @@ struct SettingsAction: View {
 
     var body: some View {
         Button(action: action) {
-            SettingsRow(title: title, symbol: symbol, color: color,
+            SettingsRow(title: title, detail: detail, symbol: symbol, color: color,
                         titleColor: destructive ? SettingsTint.red : .primary, chevron: false)
         }
         .buttonStyle(SettingsRowPress())
@@ -398,8 +405,8 @@ struct SettingsRowPress: ButtonStyle {
     }
 }
 
-/// Settings › About, its first row: is Hovir set up? One row: ready (a green seal), or what's left (the keyboard,
-/// the microphone, the natural voice) and the next step's button right there.
+/// Settings › About: is Hovir set up? A card of its own, unlike every other: solid colour, white text. Green when
+/// everything is ready (a seal); amber while something's left (what, and the next step's white button).
 struct SetupStatusRow: View {
     let keyboardReady: Bool
     @ObservedObject private var natural = NaturalVoice.shared
@@ -416,23 +423,34 @@ struct SetupStatusRow: View {
             + (voiceReady ? [] : ["Natural voice"])
     }
 
+    private var tint: Color { left.isEmpty ? SettingsTint.green : SettingsTint.amber }
+
     var body: some View {
         HStack(spacing: 14) {
-            SettingsGlyph(symbol: left.isEmpty ? "checkmark.seal.fill" : "sparkles",
-                          color: left.isEmpty ? SettingsTint.green : SettingsTint.blue)
+            Image(systemName: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark.circle.fill")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(tint)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 38, height: 38)
+                .background(.white, in: .circle)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
+                    .font(.headline)
                 Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
                                   : String(format: "Still to do: %@".localized,
                                            left.map(\.localized).joined(separator: " · ")))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .opacity(0.9)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .foregroundStyle(.white)
             Spacer(minLength: Space.s)
             next
         }
-        .settingsRow()
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint, in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
         .accessibilityElement(children: .contain)
         .onChange(of: scenePhase) { if scenePhase == .active { mic = AVAudioApplication.shared.recordPermission } }
         .animation(.smooth, value: left)
@@ -453,22 +471,26 @@ struct SetupStatusRow: View {
                 }
             }
         } else if case .downloading(let p) = natural.status {
-            Text(verbatim: "\(Int(p * 100))%").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Text(verbatim: "\(Int(p * 100))%").font(.subheadline.weight(.semibold)).foregroundStyle(.white).monospacedDigit()
         } else if !voiceReady {
-            NavigationLink { VoiceSettings() } label: { Text("Get") }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
+            NavigationLink { VoiceSettings() } label: { pill("Get") }
+                .buttonStyle(.plain)
         }
     }
 
-    private func step(_ title: String, perform: @escaping () -> Void) -> some View {
-        Button(title.localized, action: perform)
+    /// a white capsule with the card's colour for its text
+    private func pill(_ title: String) -> some View {
+        Text(title.localized)
             .font(.subheadline.weight(.semibold))
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(.white, in: .capsule)
+    }
+
+    private func step(_ title: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) { pill(title) }
+            .buttonStyle(.plain)
     }
 
     private func openSettings() {

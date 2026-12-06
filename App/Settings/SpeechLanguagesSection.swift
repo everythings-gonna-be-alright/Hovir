@@ -17,8 +17,6 @@ struct SpeechLanguagesSection: View {
                 if m != groups.first { SettingsDivider() }
                 row(m)
             }
-        } footer: {
-            Text("Downloaded once, then works offline.")
         }
         .confirmationDialog(confirmDelete.map { String(format: "Delete %@?".localized, Self.title($0)) } ?? "",
                             isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
@@ -41,7 +39,10 @@ struct SpeechLanguagesSection: View {
             // the languages, a green ✓, and a bin (asked first, the question names them)
             HStack(spacing: 14) {
                 SettingsGlyph(symbol: "globe", color: SettingsTint.green)
-                Text(verbatim: Self.title(m)).lineLimit(1).minimumScaleFactor(0.8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: Self.title(m)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Works offline").font(.footnote).foregroundStyle(.secondary)
+                }
                 Spacer(minLength: 8)
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTint.green)
                     .accessibilityLabel("Downloaded")
@@ -63,6 +64,8 @@ struct SpeechLanguagesSection: View {
                         Text(verbatim: Self.title(m)).foregroundStyle(.primary)
                         if case .failed(let why) = store.status(of: m) {
                             Text(why).font(.caption).foregroundStyle(Color.live)
+                        } else {
+                            Text("Speech model, downloaded once").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Spacer(minLength: 8)

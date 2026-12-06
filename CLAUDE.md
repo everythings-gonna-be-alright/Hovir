@@ -48,7 +48,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_QUEUE=6` | then opens the queue list after 6 s |
 | `HOVIR_LISTEN_MEMO=/path` (+ `HOVIR_MEMO_TEXT="…"`) | opens the player on that audio as a recording kept with its text |
 | `HOVIR_TOUR=1` | shows the welcome tour from its first page (and resets it) |
-| `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not, voice not yet downloaded |
+| `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not (`NOKB` also turns Settings' setup card amber), voice not yet downloaded |
 | `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
 | `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page (`=about`: the main page scrolled to its bottom) |
@@ -77,8 +77,8 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - Don't push to GitHub or upload a build unless asked. Don't commit secrets.
 - UI: Liquid Glass (`.glass`, `GlassGroup`, `bottomBar`, `softScrollEdge` in `Shared/Glass.swift`), the app's
   colours (`Color.brand` blue, `Color.accent` yellow, History's kind colours). Plain boxes, no red badges, no
-  hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md` (settings are human-optimised: name, value, control; text only where it
-  changes the decision). Settings pages are
+  hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md` (settings are human-optimised: name, value, control; every sub-page row
+  has a 2–6 word detail line, no paragraphs). Settings pages are
   built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
   are white SF Symbols on `SettingsGlyph`'s bright solid circle (`SettingsTint`), cards flat (`settingsSurface()`, no glass), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).
