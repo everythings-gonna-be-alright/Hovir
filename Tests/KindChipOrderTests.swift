@@ -36,4 +36,14 @@ struct KindChipOrderTests {
         #expect(KindChipOrder.dragged(.article, to: 410, mids: mids, in: order) == [.keyboard, .conversation, .voiceNote, .article])
         #expect(KindChipOrder.dragged(.voiceNote, to: 90, mids: mids, in: order) == [.voiceNote, .article, .keyboard, .conversation])
     }
+
+    /// a held chip's place is worked out, not measured (its own shift showed in its measure: the app hung)
+    @Test func middlesFromWidths() {
+        let w: [Dictation.Kind: CGFloat] = [.article: 80, .keyboard: 100, .conversation: 90, .voiceNote: 60]
+        let m = KindChipOrder.middles([.keyboard, .article, .voiceNote, .conversation], widths: w, start: 50, spacing: 6)
+        #expect(m[.keyboard] == 100)      // 50 + 100/2
+        #expect(m[.article] == 196)       // 50 + 100 + 6 + 80/2
+        #expect(m[.voiceNote] == 272)     // 236 + 6 + 30
+        #expect(m[.conversation] == 353)  // 302 + 6 + 45
+    }
 }

@@ -48,4 +48,16 @@ enum KindChipOrder {
         while i > 0, let m = mids[out[i - 1]], x < m { out.swapAt(i, i - 1); i -= 1 }
         return out
     }
+
+    /// Each chip's middle with the chips in `order`, from their widths, the row starting at `start`.
+    static func middles(_ order: [Dictation.Kind], widths: [Dictation.Kind: CGFloat], start: CGFloat,
+                        spacing: CGFloat) -> [Dictation.Kind: CGFloat] {
+        var x = start, out: [Dictation.Kind: CGFloat] = [:]
+        for k in order {
+            let w = widths[k] ?? 0
+            out[k] = x + w / 2
+            x += w + spacing
+        }
+        return out
+    }
 }

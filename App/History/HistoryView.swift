@@ -928,8 +928,11 @@ private struct FilterChips: View {
     @State private var liveOrder: [Dictation.Kind]?
     @State private var heldX: CGFloat = 0
     @State private var heldStart: CGFloat = 0
-    /// each kind chip's middle, as laid out now
+    /// each kind chip's middle, measured while none is held, and its width
     @State private var mids: [Dictation.Kind: CGFloat] = [:]
+    @State private var widths: [Dictation.Kind: CGFloat] = [:]
+    /// where the first kind chip starts, taken as one is picked up
+    @State private var rowStart: CGFloat = 0
     /// a chip was just held: its button's tap on letting go doesn't choose it
     @State private var justHeld = false
     /// the hold under way: back to false when it ends or is cancelled (its onEnded isn't called then), which lets
@@ -987,9 +990,14 @@ private struct FilterChips: View {
         let order = KindChipOrder.decode(savedOrder), i = order.firstIndex(of: k) ?? 0
         let lifted = held == k
         return chip
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kindChips")).midX } action: { mids[k] = $0 }
-            // under the finger: from where it is laid out to where the finger has taken it
-            .offset(x: lifted ? heldX - (mids[k] ?? heldX) : 0)
+                        // measured only while none is held: a held chip's own shift showed in its measure, which shifted it
+            // further, measure after measure, until the app hung
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("kindChips")) } action: { f in
+                widths[k] = f.width
+                if held == nil { mids[k] = f.midX }
+            }
+            // under the finger: from where its place in the order is to where the finger has taken it
+            .offset(x: lifted ? heldX - (slots(liveOrder ?? order)[k] ?? heldX) : 0)
             .scaleEffect(lifted ? 1.1 : 1)
             .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 8, y: 3)
             .zIndex(lifted ? 1 : 0)
@@ -1002,6 +1010,7 @@ private struct FilterChips: View {
                         guard case .second(true, let drag) = v else { return }
                         if held == nil {
                             justHeld = true
+                            rowStart = order.compactMap { k in mids[k].map { $0 - (widths[k] ?? 0) / 2 } }.min() ?? 0
                             heldStart = mids[k] ?? 0
                             heldX = heldStart
                             liveOrder = order
@@ -1009,13 +1018,18 @@ private struct FilterChips: View {
                         }
                         guard let drag, let live = liveOrder else { return }
                         heldX = heldStart + drag.translation.width
-                        let next = KindChipOrder.dragged(k, to: heldX, mids: mids, in: live)
+                        let next = KindChipOrder.dragged(k, to: heldX, mids: slots(live), in: live)
                         if next != live { withAnimation(.snappy(duration: 0.25)) { liveOrder = next } }
                     }
                     .onEnded { _ in drop() }
             )
             .accessibilityAction(named: "Move Left") { if i > 0 { move(k, to: order[i - 1]) } }
             .accessibilityAction(named: "Move Right") { if i + 1 < order.count { move(k, to: order[i + 1]) } }
+    }
+
+    /// Each kind chip's middle with the chips in `order`: worked out from their widths, never measured mid-hold.
+    private func slots(_ order: [Dictation.Kind]) -> [Dictation.Kind: CGFloat] {
+        KindChipOrder.middles(order, widths: widths, start: rowStart, spacing: 6)  // the row's spacing
     }
 
     /// Let go: the order kept, the chip settling into its place.
