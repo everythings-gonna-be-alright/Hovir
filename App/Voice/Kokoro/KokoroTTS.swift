@@ -2,8 +2,9 @@ import Foundation
 
 /// Kokoro-82M (hexgrad, Apache-2.0) reading English: misaki's pronunciation (EnglishG2P: dictionaries, Apple's
 /// part-of-speech tagger, a small fallback network) turns text into phonemes, and one ONNX run turns up to 510 of them
-/// into 24 kHz audio in a voice (a 510 × 256 style table, its row picked by the length). onnx-community's fp16 export,
-/// on ONNX Runtime's CPU provider. Not thread-safe: use from one serial queue.
+/// into 24 kHz audio in a voice (a 510 × 256 style table, its row picked by the length). onnx-community's fp32 export
+/// (its fp16 one comes out as NaN, silence, for many sentences in Heart, Sarah and Michael), on ONNX Runtime's CPU
+/// provider. Not thread-safe: use from one serial queue.
 final class KokoroTTS {
     struct Failure: LocalizedError {
         let message: String
@@ -20,7 +21,7 @@ final class KokoroTTS {
 
     /// ORT's threads: two, as for the other voices (more only contend)
     static let threads: Int32 = 2
-    static let model = "model_fp16.onnx"
+    static let model = "model.onnx"
     /// misaki's dictionaries and fallback network, in the app (Resources/Misaki)
     static var misakiDir: URL { Bundle.main.bundleURL.appendingPathComponent("Misaki", isDirectory: true) }
 
@@ -51,9 +52,12 @@ final class KokoroTTS {
                 "speed": HVTensor.floats(Data(bytes: [Float(1)], count: 4), shape: [1]),
             ], outputs: ["waveform"])
             guard let wave = out["waveform"] else { throw Failure(message: "Kokoro gave no audio") }
+            let samples = wave.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            // an overflow inside the model comes out as NaN: silence that would play as if it were speech
+            if samples.contains(where: { $0.isNaN }) { throw Failure(message: "Kokoro gave no sound") }
             // the model pads each run with ~0.35 s of silence before and ~0.55 s after: almost a second at every
             // join. Trimmed to a natural pause between sentences
-            audio += KokoroText.trimSilence(wave.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }, rate: sampleRate)
+            audio += KokoroText.trimSilence(samples, rate: sampleRate)
         }
         return audio
     }

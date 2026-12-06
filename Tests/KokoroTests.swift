@@ -99,6 +99,18 @@ struct KokoroTests {
         try? Self.wav(audio, rate: tts.sampleRate).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("kokoro-test.wav"))
     }
 
+    /// Every voice says Settings' preview out loud (the fp16 model gave NaN, silence, after "Hi!" in three of them).
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: KokoroVoice.dir.appendingPathComponent(KokoroTTS.model).path)))
+    func everyVoiceSpeaksThePreview() throws {
+        let tts = try KokoroTTS(dir: KokoroVoice.dir)
+        for piece in KokoroText.textPieces("Hi! This is the new English voice. The meeting moved to three o'clock.") {
+            for voice in KokoroVoice.voices {
+                let audio = try tts.synthesize(piece, voice: voice.id)
+                #expect(audio.reduce(0) { max($0, abs($1)) } > 0.05, "\(voice.name): \(piece)")
+            }
+        }
+    }
+
     private static func wav(_ s: [Float], rate: Int) -> Data {
         var d = Data()
         func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }

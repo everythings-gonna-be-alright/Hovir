@@ -1,11 +1,12 @@
 import NaturalLanguage
 import SwiftUI
 
-/// The optional English voice (beta): Kokoro-82M, downloaded on request (~165 MB) and used for English instead of
+/// The optional English voice (beta): Kokoro-82M, downloaded on request (~330 MB) and used for English instead of
 /// the natural voice. Other languages keep theirs.
 ///
-/// - Model: onnx-community/Kokoro-82M-v1.0-ONNX, fp16 (pinned revision; Apache-2.0, as the voices). On the CPU
-///   ONNX Runtime computes it as fp32: the full model's sound at half its download.
+/// - Model: onnx-community/Kokoro-82M-v1.0-ONNX, fp32 (pinned revision; Apache-2.0, as the voices). Not its fp16
+///   export: that one overflows into NaN (silence) for many sentences in some voices, here and in Python alike; on
+///   the CPU fp16 was computed as fp32 anyway, so fp32 costs only the download.
 /// - Pronunciation: misaki's dictionaries and fallback network, in the app (Resources/Misaki).
 /// - Voices: seven American ones, the best-rated in Kokoro's list; each a 0.5 MB style table.
 @MainActor
@@ -27,14 +28,14 @@ final class KokoroVoice: ObservableObject {
     ]
 
     static let revision = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
-    static let downloadMB = 167
+    static let downloadMB = 330
 
     /// (path in the repository, local file name, share of the download, SHA-256 at that revision: checked after download)
     private static var files: [(String, String, Double, String)] {
         [
             ("tokenizer.json", "tokenizer.json", 0.001, "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34"),
-            ("onnx/model_fp16.onnx", KokoroTTS.model, 0.977, "ba4527a874b42b21e35f468c10d326fdff3c7fc8cac1f85e9eb6c0dfc35c334a"),
-        ] + voices.map { ("voices/\($0.id).bin", "voices/\($0.id).bin", 0.022 / Double(voices.count), voiceHashes[$0.id]!) }
+            ("onnx/model.onnx", KokoroTTS.model, 0.989, "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb"),
+        ] + voices.map { ("voices/\($0.id).bin", "voices/\($0.id).bin", 0.011 / Double(voices.count), voiceHashes[$0.id]!) }
     }
     private static let voiceHashes: [String: String] = [
         "af_heart": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
@@ -55,6 +56,8 @@ final class KokoroVoice: ObservableObject {
     var usable: Bool { status == .installed && enabled }
 
     private init() {
+        // the fp16 model of earlier builds (silent for some sentences): gone, and the English voice offered again
+        try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent("model_fp16.onnx"))
         let complete = Self.files.allSatisfy { FileManager.default.fileExists(atPath: Self.dir.appendingPathComponent($0.1).path) }
         status = complete ? .installed : .notInstalled
     }
