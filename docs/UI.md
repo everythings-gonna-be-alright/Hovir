@@ -170,7 +170,7 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
   `SharedLight`). A list's background is drawn inside the list and clipped at its edge: mid-slide that left a hard
   vertical edge and a dark strip, so `TabEntrance` draws `SharedLight` behind the sliding screen as well (History,
   Settings).
-- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
+- **The list.** The page's still light in grey, as Settings' main page (`.settingsBackground(.grey)`; the owner's choice: teal stays History's colour in Settings and on its icons). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the
   bottom), so the list stays lazy at any length; a slice's glass runs on past a join and is cut off there, so only the

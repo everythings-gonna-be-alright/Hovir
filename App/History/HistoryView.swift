@@ -243,7 +243,7 @@ struct HistoryView: View {
                     }
                 }
             }
-            .settingsBackground(.teal)
+            .settingsBackground(.grey)
         }
         // the entry was deleted: nothing open
         .onChange(of: history.items) {
@@ -406,9 +406,9 @@ struct HistoryView: View {
             // Plain list, each card drawn by its row: a swipe slides the whole card (an inset-grouped list keeps the
             // card in place and slides only its contents, clipped at its edge)
             .listStyle(.plain)
-            // Settings' look: glass cards over the page's still light (History's teal), no separators
+            // Settings' look: glass cards over the page's still light (grey, as Settings' main page), no separators
             .scrollContentBackground(.hidden)
-            .settingsBackground(.teal)
+            .settingsBackground(.grey)
             .listSectionSpacing(4)
             .onAppear { if cache == nil { rebuild() } }
             .onChange(of: history.items) { rebuild() }  // in the change's own transaction: deletes still animate
@@ -1216,7 +1216,7 @@ struct EntryHeadline: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             // a memo's paragraphs run on in the list: no blank line eating one of its two
             Text(text.replacingOccurrences(of: "\n\n", with: " "))
-                .font(.subheadline)  // 15 pt, as Mail's rows: more of what was said fits in two lines
+                .font(.body)  // 17 pt, as Settings' rows (15 pt read small on the glass cards)
                 .lineLimit(2, reservesSpace: true)
                 // Select mode narrows the row and a two-line headline wraps differently: crossfaded, not animated
                 // line by line (words flew between the lines)
