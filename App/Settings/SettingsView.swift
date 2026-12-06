@@ -21,7 +21,7 @@ struct SettingsView: View {
     @State private var debugDictation = false
     @State private var debugHistory = false
     @State private var debugMemos = false
-    @AppStorage(TabAnimation.key) private var tabAnimation = TabAnimation.light
+    @AppStorage(TabAnimation.key) private var tabAnimation = TabAnimation.preset
     #endif
 
     var body: some View {

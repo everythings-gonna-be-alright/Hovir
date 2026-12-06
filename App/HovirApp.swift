@@ -607,7 +607,7 @@ private struct TabEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsBackdrop) private var backdrop
     /// which switch (Settings › Developer in Debug builds, to compare)
-    @AppStorage(TabAnimation.key) private var style = TabAnimation.light
+    @AppStorage(TabAnimation.key) private var style = TabAnimation.preset
 
     func body(content: Content) -> some View {
         let distance: CGFloat = style == .slide ? 56 : style == .light ? 24 : 0
@@ -638,11 +638,13 @@ private struct TabEntrance: ViewModifier {
     }
 }
 
-/// How a tab's screen comes in: slid 56 pt with its light held still, a light 24 pt nudge (the default), or not at
-/// all (the system's switch). Debug builds choose in Settings › Developer, to compare.
+/// How a tab's screen comes in: slid 56 pt with its light held still, a light 24 pt nudge, or not at all (the
+/// system's switch: the preset, the owner's pick). Slide and Light are kept for later; Debug builds choose in
+/// Settings › Developer, to compare.
 enum TabAnimation: String, CaseIterable {
     case slide, light, none
     static let key = "tabAnimation"
+    static let preset = TabAnimation.none
 }
 
 extension EnvironmentValues {

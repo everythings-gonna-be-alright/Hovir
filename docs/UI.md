@@ -157,7 +157,9 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
   rows, grey headings and its own separators. (Rows folded to nothing don't work either: a List row won't shrink
   below its minimum height.)
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), interactive.
-- **Tab switches.** A tab's screen slides in 56 pt from the side of the tab left (0.28 s), fully drawn, no fade (from the right going
+- **Tab switches.** The system's switch, no animation of our own (`TabAnimation.preset = .none`, the owner's pick).
+  Two more are kept for later, chosen in Debug builds in Settings › Developer › Tab Animation: Light (a 24 pt nudge
+  in 0.18 s, the light moving along) and Slide: a tab's screen slides in 56 pt from the side of the tab left (0.28 s), fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
   switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). No swipe between tabs: the tab bar only (the owner's call: swiping between
   tabs was confusing; tried from the screen's edges, unreliable, then from anywhere, following the finger). The screen's light stays put, as if shared:
