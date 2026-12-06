@@ -47,7 +47,7 @@ struct SettingsView: View {
                              value: Bridge.keyboardLayout.name)
                         SettingsDivider()
                         link(HistorySettings(), "History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
-                             color: SettingsTint.grey, value: saveHistory ? "On".localized : "Off".localized)
+                             color: SettingsTint.teal, value: saveHistory ? "On".localized : "Off".localized)
                     }
 
                     TipJarSection(card: true)
@@ -57,18 +57,18 @@ struct SettingsView: View {
                         SetupStatusRow(keyboardReady: keyboardReady)
                         SettingsDivider()
                         // the welcome tour again, from its first page
-                        SettingsAction("Welcome Tour", symbol: "hand.wave.fill") {
+                        SettingsAction("Welcome Tour", symbol: "hand.wave.fill", color: SettingsTint.amber) {
                             UserDefaults.standard.set(0, forKey: "onboardingStep")
                             onboarded = false
                         }
                         SettingsDivider()
                         NavigationLink { AcknowledgementsView() } label: {
-                            SettingsRow(title: "Acknowledgements", symbol: "text.book.closed.fill", color: SettingsTint.grey)
+                            SettingsRow(title: "Acknowledgements", symbol: "text.book.closed.fill", color: SettingsTint.pink)
                         }
                         .buttonStyle(SettingsRowPress())
                         SettingsDivider()
                         Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md")!) {
-                            SettingsRow(title: "Privacy Policy", symbol: "lock.shield.fill", color: SettingsTint.grey, chevron: false)
+                            SettingsRow(title: "Privacy Policy", symbol: "lock.shield.fill", color: SettingsTint.blue, chevron: false)
                         }
                         .buttonStyle(SettingsRowPress())
                         SettingsDivider()
@@ -162,7 +162,7 @@ private struct DictationSettings: View {
                     }
                 }
                 SettingsDivider()
-                SettingsToggle("Copy When Finished", symbol: "doc.on.clipboard.fill", isOn: $copyWhenFinished)
+                SettingsToggle("Copy When Finished", symbol: "doc.on.clipboard.fill", color: SettingsTint.teal, isOn: $copyWhenFinished)
             }
 
             // fixing what it heard
@@ -383,7 +383,7 @@ struct VoiceSettings: View {
                                    isOn: $natural.enabled)
                     if natural.enabled {
                         SettingsDivider()
-                        SettingsPicker("Voice", symbol: "person.crop.circle.fill", selection: $natural.voice) {
+                        SettingsPicker("Voice", symbol: "person.fill", color: SettingsTint.teal, selection: $natural.voice) {
                             ForEach(NaturalVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
                         }
                         .id(custom.list)  // a voice added or removed: the picker's list again
@@ -458,7 +458,7 @@ private struct CustomVoicesSection: View {
                         Speaker.shared.speak("Hello! This is how I sound.", lang: "en")
                     } label: {
                         HStack {
-                            SettingsRowLabel(title: v.name, symbol: "person.crop.circle.fill", color: SettingsTint.violet)
+                            SettingsRowLabel(title: v.name, symbol: "person.fill", color: SettingsTint.violet)
                             Spacer()
                             if natural.voice == v.id {
                                 Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
@@ -538,7 +538,7 @@ private struct UkrainianVoiceSection: View {
                     .onChange(of: holos.enabled) { _, on in if !on { NaturalVoice.shared.dropHolos() } }
                 if holos.enabled {
                     SettingsDivider()
-                    SettingsPicker("Voice", symbol: "person.crop.circle.fill", selection: $holos.voice) {
+                    SettingsPicker("Voice", symbol: "person.fill", color: SettingsTint.teal, selection: $holos.voice) {
                         ForEach(HolosVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
                     }
                     SettingsDivider()
@@ -599,7 +599,7 @@ private struct KeyboardSettings: View {
                 KeyboardLanguagesSection()
 
                 SettingsSection {
-                    SettingsPicker("Mic Key Color", symbol: "paintpalette.fill",
+                    SettingsPicker("Mic Key Color", symbol: "paintpalette.fill", color: SettingsTint.pink,
                                    selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
                         Text("Blue").tag(false)
                         Text("Grey").tag(true)
@@ -608,7 +608,7 @@ private struct KeyboardSettings: View {
                     SettingsToggle("Key Haptics", symbol: "hand.tap.fill", color: SettingsTint.amber,
                                    isOn: Binding(get: { keyHaptics }, set: { keyHaptics = $0; Bridge.keyboardHaptics = $0 }))
                     SettingsDivider()
-                    SettingsToggle("Autocorrect", symbol: "textformat.abc.dottedunderline", color: SettingsTint.violet,
+                    SettingsToggle("Autocorrect", symbol: "textformat.abc", color: SettingsTint.violet,
                                    isOn: Binding(get: { autocorrect }, set: { autocorrect = $0; Bridge.keyboardAutocorrect = $0 }))
                     SettingsDivider()
                     // next-word suggestions in the strip when no word is being typed (NextWord)
@@ -717,7 +717,7 @@ private struct HistorySettings: View {
         SettingsPage("History") {
             SettingsSection {
                 SettingsToggle("Keep History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
-                               color: SettingsTint.grey, isOn: $saveHistory)
+                               color: SettingsTint.teal, isOn: $saveHistory)
                 if saveHistory {
                     SettingsDivider()
                     SettingsToggle("Input History", detail: "What you dictate in other apps", symbol: "keyboard.fill",

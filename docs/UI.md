@@ -7,8 +7,8 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 
 - **Colours.** `Color.brand` (blue) for actions and anything chosen; `Color.accent` (yellow) for highlights and the
   Beta badge; `Color.live` (red) for recording and destructive actions; History's kind colours
-  (`HistoryView.color`: blue voice note, amber keyboard, green conversation, violet article). Nothing else: no system
-  `.orange`, `.pink`, `.teal`, `.purple` and so on.
+  (`HistoryView.color`: blue voice note, amber keyboard, green conversation, violet article). Text, values and
+  controls use only these. Settings' icons have their own bright set (`SettingsTint`, below).
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings cards
   `Radius.card + 4`).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
@@ -24,17 +24,33 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 
 Hovir uses SF Symbols only, following Apple's [icon guidelines](https://developer.apple.com/design/human-interface-guidelines/icons):
 simple, recognisable shapes, one consistent weight and size per context, and meaning that matches the system's.
+Icons are **bright and clear**: you can tell them apart at a glance, by colour and by shape.
 
-- **Prefer the filled variant** (`keyboard.fill`, `speaker.wave.2.fill`) where there is one. Newer symbols beat older
-  near-duplicates (`arrow.trianglehead.swap`, `clock.arrow.trianglehead.counterclockwise.rotate.90`).
-- **Hierarchical rendering** (`.symbolRenderingMode(.hierarchical)`): the symbol's layers in shades of one colour,
-  which gives depth without extra colours.
-- **Row glyphs** (`SettingsGlyph`): 14 pt semibold symbol on a flat 30 pt circle of its colour (one solid tint,
-  13 % light / 22 % dark; no gradient, edge or glass). They are round and pale on purpose. **Never** draw a white symbol on a solid
-  coloured rounded square: that is iOS Settings' look, and App Review rejected it under guideline 5.2.5.
-- **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Decorative glyphs are hidden from
-  VoiceOver; the row's text says what it is.
-- The tip card's heart uses the same style, larger (42 pt).
+- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a bright, solid 30 pt **circle**
+  of its colour. Flat: no gradient, edge, shadow or glass.
+- **Always a circle.** Never a rounded square: white-on-coloured-square tiles are iOS Settings' look, and App Review
+  rejected that under guideline 5.2.5.
+- **Colours** (`SettingsTint`): bright and opaque, each tested with white on it in light and dark mode.
+
+  | Tint | Light / dark | Used for |
+  |---|---|---|
+  | blue | `#1677FF` / `#2F8CFF` | Dictation, Language, Languages, Privacy |
+  | red | `#F0443A` / `#FF5147` | Recordings, destructive actions |
+  | green | `#1FAD4F` / `#2BC25B` | Translation, Preview, Predictive Text, ready |
+  | violet | `#8B5CF6` / `#9B6CFF` | Voice, Fix Mistakes, Autocorrect |
+  | amber | `#FF8A00` / `#FF9500` | Keyboard, Stop After Silence, Haptics, Welcome Tour |
+  | teal | `#0EA5B7` / `#1CB5C7` | History, Copy When Finished, the voice pickers |
+  | pink | `#EC4899` / `#F25AA5` | Acknowledgements, Mic Key Color, the tip heart |
+  | grey | `#8E8E93` / `#7C7C82` | neutral facts only: Storage Used, Source Code |
+
+  An area keeps its colour on every page (the keyboard is amber everywhere). Neighbouring rows should differ in
+  colour where possible.
+- **Prefer the filled variant** (`keyboard.fill`, `speaker.wave.2.fill`) with simple, bold shapes that read in white
+  at 14 pt. Newer symbols beat older near-duplicates (`arrow.trianglehead.swap`,
+  `clock.arrow.trianglehead.counterclockwise.rotate.90`).
+- **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
+  row's text says what it is.
+- The tip card's heart uses the same style, larger (42 pt, pink).
 
 ## Settings pages
 

@@ -6,14 +6,17 @@ import SwiftUI
 // it; rows with a glyph in one of Hovir's colours (no tile), their name, a line on what they do, their value.
 // The parts are here; the pages are in SettingsView.swift. The rules: CLAUDE.md › UI.
 
-/// The glyph colours of Settings: Hovir's own (the brand blue, the live red, History's kind colours), nothing else.
+/// The icon colours of Settings: bright and opaque, to sit behind a white symbol (each readable with white on it in
+/// light and dark). Each area keeps its colour on every page. Text and values stay in the app's own colours.
 enum SettingsTint {
-    static let blue = Color.brand
-    static let green = HistoryView.color(.conversation)
-    static let amber = HistoryView.color(.keyboard)
-    static let violet = HistoryView.color(.article)
-    static let red = Color.live
-    static let grey = Color.secondary
+    static let blue = Color.dynamic(light: 0x1677FF, dark: 0x2F8CFF)
+    static let green = Color.dynamic(light: 0x1FAD4F, dark: 0x2BC25B)
+    static let amber = Color.dynamic(light: 0xFF8A00, dark: 0xFF9500)
+    static let violet = Color.dynamic(light: 0x8B5CF6, dark: 0x9B6CFF)
+    static let red = Color.dynamic(light: 0xF0443A, dark: 0xFF5147)
+    static let teal = Color.dynamic(light: 0x0EA5B7, dark: 0x1CB5C7)
+    static let pink = Color.dynamic(light: 0xEC4899, dark: 0xF25AA5)
+    static let grey = Color.dynamic(light: 0x8E8E93, dark: 0x7C7C82)
 }
 
 /// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
@@ -187,23 +190,21 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's glyph: an SF Symbol in its colour, hierarchical (its layers in shades of that colour), on a flat pale
-/// circle of the same colour (one solid tint: no gradient, edge or glass). Round and pale on purpose: never a solid
-/// square tile with a white symbol (iOS Settings' look, 5.2.5). Prefer the filled variant of a symbol.
+/// A row's icon: a white SF Symbol (filled variant, one solid colour) on a bright, flat circle of its colour: no
+/// gradient, edge or glass. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
 struct SettingsGlyph: View {
     static let size: CGFloat = 30
     let symbol: String
     var color: Color = SettingsTint.blue
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: 14, weight: .semibold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(color)
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
-            .background(color.opacity(scheme == .dark ? 0.22 : 0.13), in: .circle)
+            .background(color, in: .circle)
             .accessibilityHidden(true)
     }
 }
