@@ -216,8 +216,8 @@ final class SettingsBackdrop: ObservableObject {
     @Published private(set) var tint: Tint = .rest
     /// the last change is a cut, not a fade (back to the main screen's blue, out of sight)
     private(set) var instant = false
-    /// starts at once (an ease-in held the old colour for the first moments: it looked late), settles gently
-    static let fade = Animation.easeOut(duration: 0.55)
+    /// a second's pause on the old colour, then an unhurried fade to the new one
+    static let fade = Animation.easeInOut(duration: 0.8).delay(1)
 
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
