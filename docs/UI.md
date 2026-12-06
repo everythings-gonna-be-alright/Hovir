@@ -13,12 +13,10 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings cards
   `Radius.card + 4`).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
-- **Surfaces.** Apple's rule: Liquid Glass is for the controls floating above content, never the content itself, and
-  never glass on glass. So Settings' and History's cards are solid, as Apple's grouped lists (`settingsSurface()`:
-  `secondarySystemGroupedBackground`, no shadow or gradient). The intro blocks (`SettingsIntro`: each Settings page's
-  header, the main page's status block, an opened History entry's header) are tinted Liquid Glass, the one exception
-  (the owner's choice). Glass is for controls: the tab bar, toolbar buttons, the player's
-  and Dictate's controls, History's search field, filter chips and Undo bar. Floating controls go in a `bottomBar`,
+- **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
+  before iOS 26). They blur the page's coloured light behind them, with no extra shadow or gradient. The intro blocks
+  (and the main page's status block) are the same glass, tinted with their colour. History is glass too (below). Controls floating above
+  content are glass too: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass. Plain boxes: no red badges, nothing hidden behind an icon where
   scrolling works.
 - **Large screens.** Every screen's scroll view gets `.readableColumn()`; screens that split use `Panes`
@@ -129,11 +127,11 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 History uses Settings' look and parts; the player (`ListenView`) keeps its own.
 
-- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one solid
+- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the
-  bottom), so the list stays lazy at any length. Not glass: separate glass slices each set their own shade, and
-  content isn't glass anyway (`HistoryLook`; `HOVIR_HISTORY_LOOK=plain` / `cards` show the alternatives). A swipe slides one row. The entry open beside the list (two panes) is tinted blue; a
+  bottom), so the list stays lazy at any length; a slice's glass runs on past a join and is cut off there, so only the
+  card's real edges show a rim. A swipe slides one row. The entry open beside the list (two panes) is tinted blue; a
   pressed row is shaded, as Settings' rows.
 - **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode

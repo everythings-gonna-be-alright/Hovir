@@ -66,7 +66,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
 | `HOVIR_HISTORY_RANGE=today` / `week` / `month` / `custom` | History's date filter on (`custom`: its sheet open) |
 | `HOVIR_HISTORY_DELETE=5` (with `HOVIR_DEMO_HISTORY`) | deletes the second entry after 5 s, as a swipe would (its animation, the Undo bar) |
-| `HOVIR_HISTORY_LOOK=plain` / `cards` | History's list drawn another way, for comparing designs (`HistoryLook`) |
+| `HOVIR_HISTORY_LOOK=grouped` / `plain` / `cards` | History's list drawn another way, for comparing designs (`HistoryLook`) |
 | `HOVIR_HISTORY_GROUPS=1` (with `HOVIR_DEMO_HISTORY`) | two sample groups, Work and Ideas, holding the first entries (never saved) |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B, the main screen's blue drift off (to measure its cost) |
@@ -86,7 +86,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   has a 2–6 word detail line, no paragraphs). Settings pages are
   built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
   are white SF Symbols on Apple-style bright circles (`SettingsGlyph`, `SettingsTint`: colour for the most important
-  settings, grey for the rest), cards solid, as Apple's grouped lists (`settingsSurface()`; Liquid Glass only for controls floating above content, never the content, never glass on glass), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
+  settings, grey for the rest), cards Liquid Glass blurring the page's light (`settingsSurface()`), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).
 - Privacy is a feature: no network requests except what the user starts (a shared page, a voice download).
   ONNX Runtime's telemetry is switched off in `OnnxSession.mm`; keep it that way.
