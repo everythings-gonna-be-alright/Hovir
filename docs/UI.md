@@ -158,7 +158,9 @@ header cards (`SettingsIntro`, always tinted glass).
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), not the cards' lite glass.
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
-  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`).
+  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). The screen's light stays put, as if shared:
+  only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
+  much). A new screen's own background must do the same.
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the

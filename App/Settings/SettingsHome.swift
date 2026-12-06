@@ -289,11 +289,13 @@ private struct SettingsBackground: ViewModifier {
     let area: SettingsBackdrop.Tint
     @Environment(\.settingsBackdrop) private var backdrop
     @Environment(\.solidSurfaces) private var solid
+    @Environment(\.tabSlide) private var slide
 
     func body(content: Content) -> some View {
         if let backdrop {
             content
-                .background { SettingsBackdropView(backdrop: backdrop) }
+                // held in place while the tab's screen slides in over it
+                .background { SettingsBackdropView(backdrop: backdrop).offset(x: -slide) }
                 .onAppear { area == .grey ? backdrop.enterMain() : backdrop.show(area) }
         } else {
             content.background {
@@ -304,6 +306,7 @@ private struct SettingsBackground: ViewModifier {
                         .opacity(SettingsBackdrop.strength)
                 }
                 .ignoresSafeArea()
+                .offset(x: -slide)
             }
         }
     }

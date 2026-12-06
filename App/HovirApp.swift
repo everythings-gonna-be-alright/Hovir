@@ -570,8 +570,11 @@ private struct TabEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let x: CGFloat = shown || reduceMotion ? 0 : from * 70
         content
-            .offset(x: shown || reduceMotion ? 0 : from * 70)
+            // the screen's light stays put, as if shared by the tabs: only what's on it slides
+            .environment(\.tabSlide, x)
+            .offset(x: x)
             // a tab's first visit: its screen is made already picked, so no change comes
             .onAppear { if selected && !shown { comeIn() } }
             .onChange(of: selected) {
@@ -585,6 +588,11 @@ private struct TabEntrance: ViewModifier {
     private func comeIn() {
         DispatchQueue.main.async { withAnimation(.smooth(duration: 0.34)) { shown = true } }
     }
+}
+
+extension EnvironmentValues {
+    /// how far the tab's screen is slid in (`TabEntrance`): its background moves back by as much, staying put
+    @Entry var tabSlide: CGFloat = 0
 }
 
 private extension View {

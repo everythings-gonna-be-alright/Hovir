@@ -30,6 +30,7 @@ struct DictateView: View {
     // the app opening: the light blooms, the greeting types in; the time of day's colours
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabSlide) private var tabSlide
     @State private var dayPart = DayPart.now
     @State private var bloom = 1.0
     @State private var openings = 0
@@ -82,6 +83,7 @@ struct DictateView: View {
                         ButtonLight(active: listening, level: service.level, warm: warm, shades: true,
                                     dayPart: dayPart, bloom: bloom)
                             .ignoresSafeArea()
+                            .offset(x: -tabSlide)  // held in place while the tab's screen slides in
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
