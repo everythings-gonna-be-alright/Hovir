@@ -77,7 +77,8 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - Don't push to GitHub or upload a build unless asked. Don't commit secrets.
 - UI: Liquid Glass (`.glass`, `GlassGroup`, `bottomBar`, `softScrollEdge` in `Shared/Glass.swift`), the app's
   colours (`Color.brand` blue, `Color.accent` yellow, History's kind colours). Plain boxes, no red badges, no
-  hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md`. Settings pages are
+  hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md` (settings are human-optimised: name, value, control; text only where it
+  changes the decision). Settings pages are
   built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
   are SF Symbols on `SettingsGlyph`'s flat pale circle, cards flat (`settingsSurface()`, no glass), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).

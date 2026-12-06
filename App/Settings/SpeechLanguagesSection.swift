@@ -10,19 +10,22 @@ struct SpeechLanguagesSection: View {
     var showsHeader = false
 
     var body: some View {
-        // each group its own card (its row, and its Delete under it), close together under one heading
+        // one card, a row per group: its languages, and Get, or ✓ and its bin
         let groups = SpeechModel.allCases.filter { !$0.bundled }
-        VStack(spacing: Space.s) {
-            if showsHeader { SettingsHeading("More Languages") }
+        SettingsSection(showsHeader ? "More Languages" : nil) {
             ForEach(groups, id: \.self) { m in
-                SettingsCard { row(m) }
+                if m != groups.first { SettingsDivider() }
+                row(m)
             }
-            Text("Each group is downloaded once and then works offline, in the app and the keyboard.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.l)
+        } footer: {
+            Text("Downloaded once, then works offline.")
+        }
+        .confirmationDialog(confirmDelete.map { String(format: "Delete %@?".localized, Self.title($0)) } ?? "",
+                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+                            titleVisibility: .visible, presenting: confirmDelete) { m in
+            Button("Delete", role: .destructive) { store.delete(m) }
+        } message: { _ in
+            Text("You can download it again at any time.")
         }
         .onAppear { store.refresh() }
     }
@@ -35,27 +38,20 @@ struct SpeechLanguagesSection: View {
     @ViewBuilder private func row(_ m: SpeechModel) -> some View {
         switch store.status(of: m) {
         case .installed:
-            // one line, the same in every island: the languages, a green ✓ at the right
+            // the languages, a green ✓, and a bin (asked first, the question names them)
             HStack(spacing: 14) {
                 SettingsGlyph(symbol: "globe", color: SettingsTint.green)
                 Text(verbatim: Self.title(m)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTint.green)
                     .accessibilityLabel("Downloaded")
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = m }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(SettingsTint.red)
+                    .buttonStyle(.borderless)
+                    .padding(.leading, 4)
             }
             .settingsRow()
-            .accessibilityElement(children: .combine)
-            SettingsDivider()
-            // as the voices (Settings › Voice): a red Delete row under it, asked first (the question names it)
-            SettingsAction("Delete", destructive: true) { confirmDelete = m }
-                // on the button itself: the question points at the Delete that was tapped
-                .confirmationDialog(String(format: "Delete %@?".localized, Self.title(m)),
-                                    isPresented: Binding(get: { confirmDelete == m }, set: { if !$0 { confirmDelete = nil } }),
-                                    titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) { store.delete(m) }
-                } message: {
-                    Text("You can download it again at any time.")
-                }
         case .downloading(let p):
             SettingsProgressRow(title: Self.title(m), progress: p,
                                 note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), m.downloadMB))

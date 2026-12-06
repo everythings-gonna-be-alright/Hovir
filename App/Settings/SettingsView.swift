@@ -27,36 +27,27 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Space.l) {
-                    SettingsSection("Speak") {
-                        link(DictationSettings(), "Dictation", detail: "Language, proofreading, words it fixes",
-                             symbol: "waveform.and.mic", color: SettingsTint.blue,
+                    // one card, a row per area: its name and what it's set to (the page itself explains)
+                    SettingsCard {
+                        link(DictationSettings(), "Dictation", symbol: "waveform.and.mic", color: SettingsTint.blue,
                              value: (languageOptions.first { $0.code == service.langs }?.name ?? "Automatic").localized)
                         SettingsDivider()
-                        // voice memos: recording one, and keeping dictations' recordings (from where)
-                        link(VoiceMemoSettings(), "Recordings", detail: "Voice memos, and your voice kept with the text",
-                             symbol: "recordingtape", color: SettingsTint.red, value: recordingsOn ? "On".localized : "Off".localized)
-                    }
-
-                    SettingsSection("Translate & Listen") {
-                        link(TranslationSettings(), "Translation", detail: "Languages, and reading translations aloud",
-                             symbol: "translate", color: SettingsTint.green,
+                        link(VoiceMemoSettings(), "Recordings", symbol: "recordingtape", color: SettingsTint.red,
+                             value: recordingsOn ? "On".localized : "Off".localized)
+                        SettingsDivider()
+                        link(TranslationSettings(), "Translation", symbol: "translate", color: SettingsTint.green,
                              value: Bridge.speakTranslation ? "Read Aloud".localized : "Text Only".localized)
                         SettingsDivider()
-                        // the voice reads translations, web pages and History: its own page, not under Translation
-                        link(VoiceSettings(), "Voice", detail: "Who reads translations, pages and History to you",
-                             symbol: "person.wave.2.fill", color: SettingsTint.violet,
+                        link(VoiceSettings(), "Voice", symbol: "person.wave.2.fill", color: SettingsTint.violet,
                              value: natural.status == .installed && natural.enabled
                                 ? (NaturalVoice.voices.first { $0.id == natural.voice }?.name ?? "Natural voice".localized)
                                 : "Apple voice".localized)
-                    }
-
-                    SettingsSection("Keyboard & History") {
-                        link(KeyboardSettings(), "Keyboard", detail: "Its languages, look and learned words",
-                             symbol: "keyboard.fill", color: SettingsTint.amber, value: Bridge.keyboardLayout.name)
                         SettingsDivider()
-                        link(HistorySettings(), "History", detail: "What's kept on this iPhone",
-                             symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90", color: SettingsTint.grey,
-                             value: saveHistory ? "On".localized : "Off".localized)
+                        link(KeyboardSettings(), "Keyboard", symbol: "keyboard.fill", color: SettingsTint.amber,
+                             value: Bridge.keyboardLayout.name)
+                        SettingsDivider()
+                        link(HistorySettings(), "History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+                             color: SettingsTint.grey, value: saveHistory ? "On".localized : "Off".localized)
                     }
 
                     TipJarSection(card: true)
@@ -132,10 +123,10 @@ struct SettingsView: View {
     }
 
     /// A row opening its page.
-    private func link<D: View>(_ destination: D, _ title: String, detail: String, symbol: String, color: Color,
+    private func link<D: View>(_ destination: D, _ title: String, symbol: String, color: Color,
                                value: String) -> some View {
         NavigationLink { destination } label: {
-            SettingsRow(title: title, detail: detail, symbol: symbol, color: color) { Text(value) }
+            SettingsRow(title: title, symbol: symbol, color: color) { Text(value) }
         }
         .buttonStyle(SettingsRowPress())
     }
@@ -158,46 +149,27 @@ private struct DictationSettings: View {
 
     var body: some View {
         SettingsPage("Dictation") {
-            // what's heard: the language
-            SettingsSection {
+            // how it listens: the language, when it stops, what happens to the text
+            SettingsCard {
                 SettingsPicker("Language", symbol: "globe", selection: $service.langs) {
                     ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
                 }
-            } footer: {
-                Text("Automatic recognizes Ukrainian and English. Choosing one is a little more accurate.")
-            }
-            // more languages to download, right here (each group its own card)
-            SpeechLanguagesSection(showsHeader: true)
-
-            // what's done with it: fixed by Apple Intelligence
-            SettingsSection {
-                SettingsToggle("Fix Mistakes", symbol: "wand.and.sparkles", color: SettingsTint.violet, beta: true,
-                               isOn: $proofreader.enabled)
-            } footer: {
-                if proofreader.enabled, let why = proofreader.unavailableReason {
-                    Text(why).foregroundStyle(Color.live)
-                } else {
-                    Text("Apple's on-device language model fixes misheard words, spelling and punctuation in each finished phrase. It may sometimes change what you said. Nothing leaves your iPhone.")
-                }
-            }
-
-            // when it stops, and what happens to the text then: each with its own line under it
-            SettingsSection {
+                SettingsDivider()
                 SettingsPicker("Stop After Silence", symbol: "timer", color: SettingsTint.amber, selection: $stopAfterSilence) {
                     Text("Off").tag(0.0)
                     ForEach([3.0, 5.0, 10.0], id: \.self) { t in
                         Text(Duration.seconds(t).formatted(.units(allowed: [.seconds], width: .abbreviated))).tag(t)
                     }
                 }
-            } footer: {
-                Text("Ends recording by itself after that long without speech.")
-            }
-            SettingsSection {
+                SettingsDivider()
                 SettingsToggle("Copy When Finished", symbol: "doc.on.clipboard.fill", isOn: $copyWhenFinished)
-            } footer: {
-                Text("Puts the text on the clipboard when you stop, ready to paste.")
             }
-            SettingsSection {
+
+            // fixing what it heard
+            SettingsSection("Corrections") {
+                SettingsToggle("Fix Mistakes", detail: "Apple Intelligence, on this iPhone", symbol: "wand.and.sparkles",
+                               color: SettingsTint.violet, beta: true, isOn: $proofreader.enabled)
+                SettingsDivider()
                 NavigationLink { WordReplacementsView() } label: {
                     SettingsRow(title: "Word Replacements", symbol: "arrow.trianglehead.swap", color: SettingsTint.green) {
                         Text(replacementCount == 0 ? "" : "\(replacementCount)")
@@ -205,8 +177,14 @@ private struct DictationSettings: View {
                 }
                 .buttonStyle(SettingsRowPress())
             } footer: {
-                Text("Fixes words it often gets wrong, in the app and the keyboard.")
+                // only when it can't work: why
+                if proofreader.enabled, let why = proofreader.unavailableReason {
+                    Text(why).foregroundStyle(Color.live)
+                }
             }
+
+            // more languages to download
+            SpeechLanguagesSection(showsHeader: true)
         }
         .onAppear { replacementCount = Bridge.replacements.count }
     }
@@ -311,11 +289,12 @@ private struct VoiceMemoSettings: View {
         SettingsPage("Recordings") {
             // the one switch: everything else only matters when it's on
             SettingsSection {
-                SettingsToggle("Keep Recordings", symbol: "recordingtape", color: SettingsTint.red,
+                SettingsToggle("Keep Recordings", detail: "Your voice, saved with the text in History", symbol: "recordingtape",
+                               color: SettingsTint.red,
                                isOn: Binding(get: { recordings != .off },
                                              set: { set($0 ? RecordingScope(rawValue: lastScope) ?? .app : .off) }))
             } footer: {
-                Text("Your voice is kept with the text in History, as a voice memo. Listen plays it. It stays on this iPhone.")
+                Text("To record a memo, hold the record button on the main screen.")
             }
 
             if recordings != .off {
@@ -330,21 +309,6 @@ private struct VoiceMemoSettings: View {
                     }
                 }
 
-                // how: there's no button here, it's the main screen's, held
-                SettingsSection("How to Record") {
-                    HStack(alignment: .top, spacing: 14) {
-                        SettingsGlyph(symbol: "hand.tap.fill", color: SettingsTint.red)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Hold the Record Button").font(.headline)
-                            Text("On the main screen, touch and hold the record button to record a voice memo. Tap it to stop. It's saved in History with its text.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .settingsRow()
-                    .accessibilityElement(children: .combine)
-                }
             }
         }
     }
@@ -375,15 +339,9 @@ private struct TranslationSettings: View {
                     SettingsRow(title: "Languages", symbol: "character.bubble.fill") { Text(verbatim: pairName) }
                 }
                 .buttonStyle(SettingsRowPress())
-            } footer: {
-                Text("Also: touch and hold Translate on the main screen.")
-            }
-
-            SettingsSection {
+                SettingsDivider()
                 SettingsToggle("Speak Translation", symbol: "speaker.wave.2.fill", color: SettingsTint.green,
                                isOn: Binding(get: { speak }, set: { speak = $0; Bridge.speakTranslation = $0 }))
-            } footer: {
-                Text("Reads each translation aloud when you stop speaking.")
             }
 
             LanguagePacksSection()
@@ -468,9 +426,7 @@ struct VoiceSettings: View {
                         }
                 }
             } footer: {
-                Text(natural.status == .installed
-                     ? "Supertonic 3 by Supertone, running on this iPhone's CPU. The keyboard uses Apple's voices."
-                     : "A more natural voice for English and other languages, downloaded once. Runs offline on this iPhone's CPU. Without it, Apple's voices are used. Supertonic 3 by Supertone (OpenRAIL-M).")
+                if natural.status != .installed { Text("For English and other languages. Works offline.") }
             }
 
             if natural.status == .installed { CustomVoicesSection() }
@@ -520,8 +476,6 @@ private struct CustomVoicesSection: View {
                 SettingsDivider()
             }
             SettingsAction("Add Voice…", symbol: "plus", color: SettingsTint.violet) { importing = true }
-        } footer: {
-            Text("Add a Supertonic voice style (.json) from Files: a new speaker for the Natural Voice. It stays on this iPhone.")
         }
         .confirmationDialog("Delete this voice?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible, presenting: pendingDelete) { v in
@@ -617,7 +571,7 @@ private struct UkrainianVoiceSection: View {
                     }
             }
         } footer: {
-            Text("A voice made for Ukrainian: clearer stress, names and numbers. Runs offline on this iPhone and keeps reading with the screen locked. Beta: a few words may still be stressed wrong. HolosTTS by patriotyk.")
+            if holos.status != .installed { Text("Made for Ukrainian: clearer stress, names and numbers.") }
         }
     }
 }
@@ -639,9 +593,6 @@ private struct KeyboardSettings: View {
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
                     ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
-            } footer: {
-                Text(layout == .full ? "A complete keyboard with a mic key. Swipe the space bar to switch language, hold it to move the cursor."
-                                     : "One big button: tap and speak.")
             }
 
             if layout == .full {
@@ -681,8 +632,6 @@ private struct KeyboardSettings: View {
                             Text("The keyboard forgets the words it learned from your typing. Its built-in suggestions stay.")
                         }
                     }
-                } footer: {
-                    Text("The keyboard types what you say, without translating, all on this iPhone.")
                 }
             }
 
@@ -693,8 +642,7 @@ private struct KeyboardSettings: View {
                 SettingsDivider()
                 SlotKeyboardRow(name: "Hovir Secondary", slot: "secondary")
             } footer: {
-                // a monochrome globe (the emoji was coloured)
-                Text("Pick a language for each. Add keyboards in Settings › General › Keyboard; switch with \(Image(systemName: "globe")).")
+                Text("Add them in iOS Settings › General › Keyboard.")
             }
         }
     }
@@ -744,9 +692,7 @@ private struct KeyboardLanguagesSection: View {
                 SettingsShowMore(showAll: $showAll)
             }
         } footer: {
-            Text(available.count < Bridge.languages.filter { !$0.code.isEmpty }.count
-                 ? "Swipe the space bar to switch between them. More languages: Settings › Dictation › More Languages."
-                 : "Swipe the space bar to switch between them.")
+            Text("Swipe the space bar to switch.")
         }
         .onAppear { store.refresh() }
     }
@@ -774,12 +720,12 @@ private struct HistorySettings: View {
                                color: SettingsTint.grey, isOn: $saveHistory)
                 if saveHistory {
                     SettingsDivider()
-                    SettingsToggle("Input History", symbol: "keyboard.fill", color: SettingsTint.amber,
+                    SettingsToggle("Input History", detail: "What you dictate in other apps", symbol: "keyboard.fill",
+                                   color: SettingsTint.amber,
                                    isOn: Binding(get: { keyboardHistory }, set: { keyboardHistory = $0; Bridge.keyboardHistory = $0 }))
                 }
             } footer: {
-                Text(saveHistory ? "Input History keeps what you dictate with the keyboard in other apps. History stays on this iPhone."
-                                 : "Nothing you dictate is saved.")
+                if !saveHistory { Text("Nothing you dictate is saved.") }
             }
 
             if !history.items.isEmpty {

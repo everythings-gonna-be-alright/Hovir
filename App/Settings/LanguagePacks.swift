@@ -49,7 +49,7 @@ private struct LanguagePacksList: View {
                 SettingsShowMore(showAll: $showAll)
             }
         } footer: {
-            Text("✓ works offline. Remove packs in iOS Settings › Apps › Translate.")
+            Text("✓ works offline")
         }
         .task { await refresh() }
         // back from iOS Settings (a pack removed there): look again

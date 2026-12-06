@@ -150,8 +150,8 @@ extension View {
     /// A row's padding and height (every row of a card: the same).
     func settingsRow() -> some View {
         padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .contentShape(.rect)
     }
 }
@@ -191,14 +191,14 @@ struct SettingsRowLabel: View {
 /// circle of the same colour (one solid tint: no gradient, edge or glass). Round and pale on purpose: never a solid
 /// square tile with a white symbol (iOS Settings' look, 5.2.5). Prefer the filled variant of a symbol.
 struct SettingsGlyph: View {
-    static let size: CGFloat = 32
+    static let size: CGFloat = 30
     let symbol: String
     var color: Color = SettingsTint.blue
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(color)
             .contentTransition(.symbolEffect(.replace))
@@ -294,8 +294,8 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
     }
 }
 
