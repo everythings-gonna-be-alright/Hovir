@@ -30,7 +30,6 @@ struct DictateView: View {
     // the app opening: the light blooms, the greeting types in; the time of day's colours
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.tabSlide) private var tabSlide
     /// the tabs' shared light: coming from another tab, its colour laid over this screen's light and faded away
     @Environment(\.settingsBackdrop) private var backdrop
     @State private var veil = 0.0
@@ -44,8 +43,10 @@ struct DictateView: View {
     /// gone to the background since the last opening (a tab switch isn't an opening)
     @State private var away = true
 
-    /// the download island's tap: Settings, where each voice shows its own progress
-    var openSettings: () -> Void = {}
+    /// the download island's tap: Settings, where each voice shows its own progress. A reference that stays the same
+    /// (a closure here was new at each of the root's updates, so this whole screen was redrawn at every tab switch)
+    var tabs = TabRouter()
+    private func openSettings() { tabs.go(.settings) }
 
     /// the languages sheet (hold Translate), and the button held down
     @State private var showPairs = false
@@ -77,17 +78,19 @@ struct DictateView: View {
                 }
                 // voices downloading (started in the tour): right under the wordmark, the page moved down for it
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    DownloadIsland(open: openSettings)
+                    DownloadIsland(open: { openSettings() })
                         .padding(.bottom, Space.s)
                         .readableColumn(scroll: false)
                 }
                 .background {
                     if split == .single {
-                        ButtonLight(active: listening, level: service.level, warm: warm, shades: true,
-                                    dayPart: dayPart, bloom: bloom)
+                        WithLive(live: service.live) { live in
+                            ButtonLight(active: listening, level: live.level, warm: warm, shades: true,
+                                        dayPart: dayPart, bloom: bloom)
+                        }
                             .ignoresSafeArea()
                             .overlay { if let backdrop, veil > 0 { SettingsBackdropView(backdrop: backdrop).opacity(veil) } }
-                            .offset(x: -tabSlide.width, y: -tabSlide.height)  // held in place while the tab's screen slides in
+                            .heldInPlace()  // while the tab's screen slides in
                             .onAppear { arriveFromTab() }
                     }
                 }
@@ -209,9 +212,11 @@ struct DictateView: View {
                 .frame(width: g.size.width, height: g.size.height)
                 .background {
                     // the light's centre from the pane's bottom edge (it reaches past the safe area): about the mic
-                    ButtonLight(active: listening, level: service.level,
-                                fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm,
-                                shades: true, dayPart: dayPart, bloom: bloom)
+                    WithLive(live: service.live) { live in
+                        ButtonLight(active: listening, level: live.level,
+                                    fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm,
+                                    shades: true, dayPart: dayPart, bloom: bloom)
+                    }
                         .ignoresSafeArea()
                 }
         }
@@ -393,7 +398,7 @@ struct DictateView: View {
                     .shadow(color: Color.live.opacity(0.35), radius: 8, y: 3)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
-            LiveWaveform(levels: service.levels)
+            WithLive(live: service.live) { LiveWaveform(levels: $0.levels) }
                 .frame(width: 180, height: 28)
                 .opacity(listening ? 1 : 0)
                 .animation(.smooth, value: listening)
@@ -412,9 +417,11 @@ struct DictateView: View {
                     ControlSlot(caption: hint, tint: listening ? .live : .secondary) {
                         // tap: dictate; hold: a voice memo, only when Settings › Voice Memos allows it (and not while
                         // translating: a conversation keeps no audio)
-                        MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: service.level,
-                               pulse: true, onHold: translating || !memosOn ? nil : { service.startMemo() }) {
-                            service.toggleListening()
+                        WithLive(live: service.live) { live in
+                            MicOrb(listening: listening, busy: service.state == .finishing || service.starting, level: live.level,
+                                   pulse: true, onHold: translating || !memosOn ? nil : { service.startMemo() }) {
+                                service.toggleListening()
+                            }
                         }
                         .glassID("mic", in: glassSpace)
                     }
@@ -777,16 +784,21 @@ struct ButtonLight: View {
     /// the record button's centre, from the bottom of the screen
     static let orbFromBottom: CGFloat = 177
 
+    #if DEBUG
+    /// HOVIR_LIGHT_LIVE=0.6: a steady fake voice level (simulator screenshots of recording). Read once: the
+    /// environment is built afresh at each read, and the light reads it at every frame while recording.
+    private static let fakeLevel: Double? = ProcessInfo.processInfo.environment["HOVIR_LIGHT_LIVE"].flatMap(Double.init)
+    #endif
+
     private var voice: CGFloat {
         #if DEBUG
-        // HOVIR_LIGHT_LIVE=0.6: a steady fake voice level (simulator screenshots of recording)
-        if let v = ProcessInfo.processInfo.environment["HOVIR_LIGHT_LIVE"].flatMap(Double.init) { return v }
+        if let v = Self.fakeLevel { return v }
         #endif
         return active ? CGFloat(min(level, 1)) : 0
     }
     private var on: Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["HOVIR_LIGHT_LIVE"] != nil { return true }
+        if Self.fakeLevel != nil { return true }
         #endif
         return active
     }

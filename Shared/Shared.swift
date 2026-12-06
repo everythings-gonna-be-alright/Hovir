@@ -19,9 +19,12 @@ enum Bridge {
             CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(note.rawValue as CFString), nil, nil, true)
     }
 
+    /// The App Group's folder, looked up once: the lookup is slow (milliseconds), and views asked for it many
+    /// times in a body (which speech models are here, for each language and pair): ~10 ms at every tab switch.
+    static let groupURL: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+
     private static var stateURL: URL {
-        let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-            ?? FileManager.default.temporaryDirectory
+        let dir = groupURL ?? FileManager.default.temporaryDirectory
         return dir.appendingPathComponent("state.json")
     }
 
@@ -280,7 +283,7 @@ struct WordReplacement: Codable, Hashable, Identifiable {
 
 extension Bridge {
     private static var replacementsURL: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)!.appendingPathComponent("replacements.json")
+        groupURL!.appendingPathComponent("replacements.json")
     }
 
     /// The replacements, in the App Group: the keyboard applies them too.
@@ -315,7 +318,7 @@ enum RecordingScope: String, CaseIterable {
 }
 
 extension Bridge {
-    private static var dir: URL { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)! }
+    private static var dir: URL { groupURL! }
     /// the old single-file queue (read once, for entries an older keyboard left)
     private static var queueURL: URL { dir.appendingPathComponent("history-queue.json") }
     private static var translateURL: URL { dir.appendingPathComponent("translate.txt") }

@@ -4,8 +4,10 @@ import os
 @main
 struct HovirApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var service = DictationService.shared
-    @StateObject private var history = HistoryStore.shared
+    // singletons handed down, not observed here: observed, every change to them (the service's state, each History
+    // save) re-ran the whole scene's body
+    private let service = DictationService.shared
+    private let history = HistoryStore.shared
 
     init() {
         AppLanguage.apply()  // Russian phone: Ukrainian, before the first string is read
@@ -211,6 +213,8 @@ struct RootView: View {
     @ObservedObject private var memo = MemoRecorder.shared
     /// the light the tabs and Settings' pages share, its colour faded (1 s) to each one's as it comes into view
     @StateObject private var backdrop = SettingsBackdrop()
+    /// switches tabs for the screens (the main screen's download island opens Settings)
+    @State private var router = TabRouter()
     #if DEBUG
     @State private var debugRewrite: String?
     #endif
@@ -274,7 +278,7 @@ struct RootView: View {
         TabView(selection: Binding(get: { tab }, set: go)) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
-                DictateView(openSettings: { go(.settings) }).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
+                DictateView(tabs: router).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
@@ -285,6 +289,7 @@ struct RootView: View {
             }
         }
         .environment(\.settingsBackdrop, backdrop)
+        .onAppear { router.go = { go($0) } }
         // a swipe in from the screen's right edge: the next tab; from its left: the one before
         .background { TabSwipe(go: swipeTab) }
     }
@@ -458,12 +463,13 @@ struct RootView: View {
 
 private struct ListeningAccessory: View {
     @EnvironmentObject private var service: DictationService
+    @ObservedObject private var live = DictationService.shared.live
 
     var body: some View {
         HStack(spacing: 12) {
-            LiveWaveform(levels: service.levels, bars: 10, tint: .live)
+            LiveWaveform(levels: live.levels, bars: 10, tint: .live)
                 .frame(width: 44, height: 20)
-            Text(service.partial.isEmpty ? (service.committed.isEmpty ? "Listening…".localized : service.committed) : service.partial)
+            Text(live.partial.isEmpty ? (live.committed.isEmpty ? "Listening…".localized : live.committed) : live.partial)
                 .font(.subheadline)
                 .lineLimit(1)
                 .truncationMode(.head)
@@ -624,6 +630,23 @@ private struct TabEntrance: ViewModifier {
 extension EnvironmentValues {
     /// how far the tab's screen is slid in (`TabEntrance`): its background moves back by as much, staying put
     @Entry var tabSlide: CGSize = .zero
+}
+
+/// Lets a screen switch tabs. One object for the app's life, so a screen holding it compares equal from one update of
+/// the root to the next and isn't redrawn for nothing.
+final class TabRouter {
+    var go: (AppTab) -> Void = { _ in }
+}
+
+private struct HeldInPlace: ViewModifier {
+    @Environment(\.tabSlide) private var slide
+    func body(content: Content) -> some View { content.offset(x: -slide.width, y: -slide.height) }
+}
+
+extension View {
+    /// Held in place while the tab's screen slides in over it (`TabEntrance`): a background that stays put. Reads the
+    /// slide itself, so only it is redrawn as the slide changes, not the screen around it.
+    func heldInPlace() -> some View { modifier(HeldInPlace()) }
 }
 
 private extension View {

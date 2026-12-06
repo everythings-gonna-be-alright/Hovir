@@ -297,24 +297,36 @@ struct SettingsBackdropView: View {
     /// History's solid cards: on the grouped grey
     var solid = false
 
+    /// 0 → 1 over each new fade (1 at rest, and on a page that opens after the fade began)
+    @State private var p = 1.0
+    /// the colour faded from: drawn under the new one only while the fade lasts
+    @State private var old: SettingsBackdrop.Tint?
+
+    /// Two lights of fixed colours cross-faded by opacity, which the GPU only composites. Mixing the colours frame by
+    /// frame (as before) redrew the large gradients on the main thread at every frame of the 1 s turn, twice
+    /// (behind the sliding tab and inside its page): the tabs stuttered as they slid.
     var body: some View {
-        let from = SettingsBackdrop.colors(backdrop.from), to = SettingsBackdrop.colors(backdrop.tint)
         ZStack {
             solid ? Color(.systemGroupedBackground) : Color.page
-            // 1 at rest (and on a page that opens after the fade), 0 → 1 over each new fade
-            Color.clear.keyframeAnimator(initialValue: 1.0, trigger: backdrop.fades) { _, p in
-                ButtonLight(fromBottom: 60, ambient: true,
-                            colors: .init(deep: from.deep.mix(with: to.deep, by: p),
-                                          core: from.core.mix(with: to.core, by: p)))
-                    .opacity(SettingsBackdrop.strength)
-            } keyframes: { _ in
-                KeyframeTrack(\.self) {
-                    MoveKeyframe(0.0)
-                    LinearKeyframe(1.0, duration: SettingsBackdrop.fadeSeconds, timingCurve: .easeInOut)
+            if let old { light(old).opacity(1 - p) }
+            light(backdrop.tint).opacity(p)
+        }
+        .ignoresSafeArea()
+        .onChange(of: backdrop.fades) {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { old = backdrop.from; p = 0 }
+            // the next turn of the run loop, so the 0 is drawn before the animation to 1 (else the two coalesce)
+            DispatchQueue.main.async {
+                withAnimation(.easeInOut(duration: SettingsBackdrop.fadeSeconds)) { p = 1 } completion: {
+                    if p == 1 { old = nil }
                 }
             }
         }
-        .ignoresSafeArea()
+    }
+
+    private func light(_ tint: SettingsBackdrop.Tint) -> some View {
+        ButtonLight(fromBottom: 60, ambient: true, colors: SettingsBackdrop.colors(tint))
+            .opacity(SettingsBackdrop.strength)
     }
 }
 

@@ -50,24 +50,28 @@ enum SpeechModel: String, CaseIterable, Sendable {
 
     /// where downloaded models live: the App Group container, so the keyboard reads the same files
     static var directory: URL {
-        (FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup)
+        (Bridge.groupURL
             ?? FileManager.default.temporaryDirectory).appendingPathComponent("SpeechModels", isDirectory: true)
     }
 
     /// The model file on this iPhone: in the app for en-ru-uk (found from the app or one of its extensions),
     /// else downloaded; nil when it isn't here yet.
     var localURL: URL? {
-        if bundled {
-            let own = Bundle.main.bundleURL
-            let app = own.pathExtension == "appex" ? own.deletingLastPathComponent().deletingLastPathComponent() : own
-            let url = app.appendingPathComponent(fileName)
-            return FileManager.default.fileExists(atPath: url.path) ? url : Bundle.main.url(forResource: rawValue, withExtension: "tzf")
-        }
+        if bundled { return Self.bundledURL }
         let url = Self.directory.appendingPathComponent(fileName)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     var isInstalled: Bool { localURL != nil }
+
+    /// en-ru-uk inside the app (found from the app or one of its extensions), looked up once: the app doesn't change
+    /// while it runs, and views asked for it many times in a body (~10 ms at each tab switch)
+    private static let bundledURL: URL? = {
+        let own = Bundle.main.bundleURL
+        let app = own.pathExtension == "appex" ? own.deletingLastPathComponent().deletingLastPathComponent() : own
+        let url = app.appendingPathComponent(SpeechModel.enRuUk.fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : Bundle.main.url(forResource: SpeechModel.enRuUk.rawValue, withExtension: "tzf")
+    }()
 
     /// The model a language is dictated with: English alone with the one inside the app.
     static func model(for lang: String) -> SpeechModel {

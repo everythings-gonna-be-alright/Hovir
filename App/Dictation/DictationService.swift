@@ -18,13 +18,18 @@ final class DictationService: ObservableObject {
     @Published private(set) var memoMode = false
     /// the next utterance is to be one (set by startMemo, taken when it starts)
     private var memoNext = false
-    @Published private(set) var committed = ""
-    @Published private(set) var partial = ""
+    /// What changes with every bit of audio (the level, ~12 times a second; the words so far): an object of its own,
+    /// observed only by the views that show it. Published here, each change redrew everything observing the service
+    /// (the app's root, the tab view, Settings, the main screen): the main thread stalled 20–60 ms several times a
+    /// second while recording, on every tab.
+    let live = LiveMic()
+    private(set) var committed: String { get { live.committed } set { live.committed = newValue } }
+    private(set) var partial: String { get { live.partial } set { live.partial = newValue } }
+    private(set) var level: Float { get { live.level } set { live.level = newValue } }
+    /// recent levels for the waveform, newest last
+    private(set) var levels: [Float] { get { live.levels } set { live.levels = newValue } }
     @Published private(set) var language = ""
     @Published private(set) var lastError: String?
-    @Published private(set) var level: Float = 0
-    /// recent levels for the waveform, newest last
-    @Published private(set) var levels: [Float] = []
     /// Shared with the keyboard (App Group file): either side can change it.
     @Published var langs: String {
         didSet { if Bridge.langs != langs { Bridge.langs = langs } }
@@ -136,12 +141,12 @@ final class DictationService: ObservableObject {
     /// StartSessionIntent path: may run with the app in the background. The Live Activity goes up first,
     /// because iOS only allows background recording from an AudioRecordingIntent while one is showing.
     func startSessionFromIntent() async throws {
-        SessionActivity.shared.sync("idle")
+        SessionActivity.shared.syncNow("idle")
         keepSession = true
         guard state == .off else { return }
         // can't prompt from the background: permission comes from onboarding
         guard await AVAudioApplication.requestRecordPermission() else {
-            SessionActivity.shared.sync("off")
+            SessionActivity.shared.syncNow("off")
             throw SessionError(message: "Open Hovir once and allow the microphone.".localized)
         }
         await withCheckedContinuation { done in DispatchQueue.main.async { self.openSession { done.resume() } } }
@@ -191,6 +196,14 @@ final class DictationService: ObservableObject {
         audioQueue.async {
             guard (try? self.activateSession()) != nil else { return }
             audio.prepare()
+        }
+        // tinylid's web view (which language is spoken: Automatic, or a pair across two models), made while nothing
+        // moves: made at the press, its ~65 ms on the main thread was a hitch in the button's light
+        let codes = Bridge.recognizerLangs(langs).split(separator: ",")
+        guard codes.count > 1 || LanguageDetection.isCrossModel(Bridge.translatePair) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            guard self.state == .off, UIApplication.shared.applicationState == .active else { return }
+            MainActor.assumeIsolated { LanguageID.shared.prepare() }
         }
     }
 
@@ -866,7 +879,7 @@ final class DictationService: ObservableObject {
         let lang = r.currentLanguage
         DispatchQueue.main.async {
             self.apply(events)
-            if let lang { self.language = lang }
+            if let lang, lang != self.language { self.language = lang }
             self.publish()
         }
     }
@@ -887,7 +900,7 @@ final class DictationService: ObservableObject {
                     partial = words.joined(separator: " ")
                     feed.partial(partial)
                 case .language(let code):
-                    language = code
+                    if language != code { language = code }
                 case .endOfTurn(let p):
                     feed.endOfTurn(p)
                 }
@@ -948,12 +961,19 @@ final class DictationService: ObservableObject {
         publish()
     }
 
+    /// state.json's writes, one after another
+    private static let stateQueue = DispatchQueue(label: "hovir.shared-state", qos: .userInitiated)
+
     private func publish() {
         SessionActivity.shared.sync(state.rawValue)
-        Bridge.save(SharedState(
+        let shared = SharedState(
             state: state.rawValue, heartbeat: Date().timeIntervalSince1970, utterance: utterance,
-            committed: committed, partial: partial, lang: language, error: lastError, level: level))
-        Bridge.post(.update)
+            committed: committed, partial: partial, lang: language, error: lastError, level: level)
+        // written off the main thread (up to ~20 times a second while recording), in order, then the keyboard told
+        Self.stateQueue.async {
+            Bridge.save(shared)
+            Bridge.post(.update)
+        }
     }
 }
 
@@ -977,4 +997,3 @@ struct SilenceStop {
         pcm.isEmpty ? 0 : (pcm.reduce(Float(0)) { $0 + $1 * $1 } / Float(pcm.count)).squareRoot()
     }
 }
-

@@ -109,7 +109,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
 extension Bridge {
     private static var speakURL: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)!.appendingPathComponent("speak-off")
+        groupURL!.appendingPathComponent("speak-off")
     }
 
     /// Read translations aloud (app and keyboard). On unless turned off.
