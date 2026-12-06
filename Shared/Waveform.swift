@@ -83,45 +83,40 @@ struct Aura: View {
     }
 }
 
-/// A finer, smoother voice waveform, full width from the first word: every bar answers the voice at once (no
-/// history scrolling in from one edge). The loudness follows the voice (quick to rise, slower to fall); across the
-/// bars, a few slow waves moving at different speeds give each its own height, so it reads as a living voice and
-/// not a meter. Tallest by the mic (the canvas's leading edge), smaller outwards. Drawn in one Canvas (one layer,
-/// cheap in the keyboard), at the display's rate only while `active`.
+/// A finer, smoother voice waveform, full width from the first word, drawn flat (one colour, no glow) and moved by
+/// the voice alone: a flat line in silence. The loudness follows the voice (quick to rise, slower to fall) and
+/// travels out from the mic: the bars by it answer at once, the far ones a moment later, so a word rolls outwards.
+/// Each bar has its own fixed share of it (an uneven comb, not a block), tallest by the mic (the canvas's leading
+/// edge). Drawn in one Canvas (one layer, cheap in the keyboard), at the display's rate only while `active`.
 struct SmoothWaveform: View {
     var levels: [Float]
     var active: Bool
     var tint: Color = .live
     var barWidth: CGFloat = 2
     var gap: CGFloat = 2
-    /// lit as the voice keyboard's recording button: a soft light of its own colour around the bars, deeper by the
-    /// mic and lighter towards the far end
-    var glow = false
+
+    /// how long the voice takes from the mic to the far end
+    static let travel = 0.3
 
     @State private var loudness = Loudness()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(paused: !active)) { context in
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            let now = context.date.timeIntervalSinceReferenceDate
             Canvas { g, size in
-                let level = loudness.step(toward: Double(levels.last ?? 0), at: context.date.timeIntervalSinceReferenceDate)
+                _ = loudness.step(toward: Double(levels.last ?? 0), at: now)
                 let pitch = barWidth + gap
                 let count = max(1, Int((size.width + gap) / pitch))
                 let mid = size.height / 2
-                if glow { g.addFilter(.shadow(color: tint.opacity(0.55), radius: 3)) }
                 for i in 0..<count {
                     // 0 by the mic, 1 at the far end
                     let x = Double(i) / Double(max(1, count - 1))
-                    // each bar's share of the voice: slow waves across the bars, moving at their own speeds
-                    let w = 0.5 * sin(x * 9.0 - t * 5.0) + 0.3 * sin(x * 17.0 + t * 7.3) + 0.2 * sin(x * 4.1 - t * 2.1)
-                    let shape = 0.55 + 0.45 * w           // 0.1…1
-                    let taper = 1 - 0.35 * x              // tallest by the mic
-                    let v = level * shape * taper
+                    let level = loudness.value(ago: reduceMotion ? 0 : x * Self.travel, now: now)
+                    let v = level == Loudness.floor ? level : level * Self.share(i) * (1 - 0.35 * x)
                     let h = max(barWidth, CGFloat(v) * size.height)
                     let rect = CGRect(x: CGFloat(i) * pitch, y: mid - h / 2, width: barWidth, height: h)
-                    g.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                           with: .color(glow ? Self.lit(tint, x).opacity(1 - 0.5 * x) : tint.opacity(1 - 0.55 * x)))
+                    g.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(tint.opacity(1 - 0.45 * x)))
                 }
             }
         }
@@ -129,26 +124,42 @@ struct SmoothWaveform: View {
         .accessibilityHidden(true)
     }
 
-    /// the tint by the mic, mixed towards a lighter coral along the bars (the button's face: lighter at its top)
-    private static func lit(_ tint: Color, _ x: Double) -> Color {
-        tint.mix(with: Color(red: 1.0, green: 0.55, blue: 0.50), by: 0.6 * x)
+    /// a bar's fixed share of the voice, 0.55…1, uneven from bar to bar (the same every time)
+    static func share(_ i: Int) -> Double {
+        let h = sin(Double(i) * 12.9898 + 4.1) * 43758.5453
+        return 0.55 + 0.45 * (h - h.rounded(.down))
     }
 }
 
 /// The voice's loudness as the waveform shows it: rising quickly to a louder level, falling back slowly (a voice
-/// between syllables doesn't drop to nothing), a little lifted so quiet speech shows.
+/// between syllables doesn't drop to nothing), a little lifted so quiet speech shows. Kept for a moment, so the bars
+/// further from the mic can show it later.
 final class Loudness {
+    /// silence: the bars' least (a flat line of dots)
+    static let floor = 0.06
     private var value = 0.0
     private var last: Double?
+    /// the last second's values, oldest first
+    private var trail: [(t: Double, v: Double)] = []
 
-    func reset() { value = 0; last = nil }
+    func reset() { value = 0; last = nil; trail.removeAll() }
 
+    @discardableResult
     func step(toward target: Double, at now: Double) -> Double {
         let dt = min(0.1, max(0, now - (last ?? now)))
         last = now
         let goal = min(1, 1.3 * pow(max(0, min(1, target)), 0.7))  // ordinary speech near the full height
         let rate = goal > value ? 18.0 : 5.0        // per second: quick up, slower down
         value += (goal - value) * min(1, rate * dt)
-        return max(0.06, value)
+        trail.append((now, value))
+        if let first = trail.first, now - first.t > 1 { trail.removeAll { now - $0.t > 1 } }
+        return max(Self.floor, value)
+    }
+
+    /// what it was `ago` seconds before `now` (silence before the first step)
+    func value(ago: Double, now: Double) -> Double {
+        let at = now - ago
+        guard let i = trail.lastIndex(where: { $0.t <= at + 1e-9 }) else { return Self.floor }
+        return max(Self.floor, trail[i].v)
     }
 }

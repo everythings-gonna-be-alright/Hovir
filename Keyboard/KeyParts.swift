@@ -114,7 +114,7 @@ struct MicKeyFace: View {
     let level: CGFloat
     /// Settings › Mic Key Color: a plain key face (grey) instead of blue
     var grey = false
-    /// Settings › Key Style: the glass sheen and rim on its face
+    /// the Liquid Glass key style (not offered in Settings): the glass sheen and rim on its face
     var glass = true
     /// recording's colour: the app's red (the grey key: grey)
     private var recording: Color { grey ? .micGreyTint : .live }
@@ -132,14 +132,14 @@ struct MicKeyFace: View {
             shape.fill(listening ? recording
                        : grey ? (pressed ? Color.keyPressed : Color.keyGlass)
                        : Color.mic)
-            // recording: a soft light behind the stop, growing with the voice (inside the key: the bottom row's
-            // edge never cuts it)
+            // recording, as glass: a soft light behind the stop, growing with the voice (inside the key: the bottom
+            // row's edge never cuts it); flat keys stay one flat red
             Circle()
                 .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: .center,
                                      startRadius: 0, endRadius: 18))
                 .frame(width: 36, height: 36)
                 .scaleEffect(listening ? 0.75 + 0.6 * voice : 0.3)
-                .opacity(listening ? 1 : 0)
+                .opacity(listening && glass ? 1 : 0)
                 .animation(.easeOut(duration: 0.12), value: voice)
             // the stop only once the finger is off the key and recording goes on (a tap will stop it); under the
             // finger (the press that started it, or holding to talk) still the record dot
@@ -232,7 +232,7 @@ struct DeleteKey: View {
     var capsule = false
     /// no key face, just the icon (the emoji page's bottom bar, like its category icons)
     var plain = false
-    /// Settings › Key Style: the Liquid Glass face (sheen and rim) on its capsule
+    /// the Liquid Glass key style (not offered in Settings): the Liquid Glass face (sheen and rim) on its capsule
     var glass = false
     var action: () -> Void
     @State private var timer: Timer?

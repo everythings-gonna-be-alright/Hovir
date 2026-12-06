@@ -171,10 +171,10 @@ extension VoiceKeyboard {
     private var voiceWave: some View {
         HStack(spacing: 0) {
             SmoothWaveform(levels: model.levels, active: model.showsRecording,
-                           tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
+                           tint: model.showsRecording ? .live : .mic)
                 .scaleEffect(x: -1)  // mirrored: from the middle out to the left
             SmoothWaveform(levels: model.levels, active: model.showsRecording,
-                           tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
+                           tint: model.showsRecording ? .live : .mic)
         }
         .frame(height: 34)
     }
@@ -247,7 +247,7 @@ extension VoiceKeyboard {
 
 /// The language this keyboard dictates in: its one language, or MULTI for a keyboard set to Multilang (detected as you speak).
 struct VoiceLanguageTag: View {
-    /// Settings › Key Style: a clear glass capsule (only its sheen and rim: a label, not a key) for the outline
+    /// the Liquid Glass key style (not offered in Settings): a clear glass capsule (only its sheen and rim: a label, not a key) for the outline
     var glass = false
     @Environment(\.colorScheme) private var scheme
 

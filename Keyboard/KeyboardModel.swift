@@ -344,8 +344,8 @@ final class KeyboardModel: ObservableObject {
     var haptics = false
     /// Settings › Mic Key Color: grey instead of blue
     @Published var micGrey = false
-    /// Settings › Key Style: Liquid Glass keys (the default) or classic flat ones (published: the keys redraw)
-    @Published var glassKeys = true
+    /// the key style: flat keys (the default) or Liquid Glass ones, not offered in Settings (published: the keys redraw)
+    @Published var glassKeys = false
     private let keyTap = UIImpactFeedbackGenerator(style: .light)
     private let tick = UISelectionFeedbackGenerator()
 

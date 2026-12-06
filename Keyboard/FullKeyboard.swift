@@ -114,8 +114,8 @@ struct FullKeyboard: View {
     /// keyboard's height there, ~201 pt; taller keys squeezed the suggestion strip).
     static var keyHeight: CGFloat { KeyboardView.landscape ? 31.6 : 43 }
     static var rowGap: CGFloat { KeyboardView.landscape ? 8.4 : 11 }
-    /// Settings › Key Style: Liquid Glass keys (the default) or classic flat ones; read as the keyboard appears
-    static var glassKeys = true
+    /// the key style: flat keys (the default) or Liquid Glass ones (not offered in Settings); read as the keyboard appears
+    static var glassKeys = false
     /// glass keys a little rounder (iOS 26's softer keys); classic as iOS's own
     static var keyRadius: CGFloat { glassKeys ? 10 : 8.5 }
     static let sideMargin: CGFloat = 6

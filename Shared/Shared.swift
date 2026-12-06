@@ -459,15 +459,15 @@ extension Bridge {
         }
     }
 
-    private static var classicKeysURL: URL { dir.appendingPathComponent("keys-classic") }
+    private static var glassKeysURL: URL { dir.appendingPathComponent("keys-glass") }
 
-    /// The full keyboard's keys: Liquid Glass (a sheen and a light rim, rounder; the default) or classic (flat, as
-    /// iOS's own) (Settings › Key Style).
+    /// The keyboards' keys: flat, as iOS's own (the default), or Liquid Glass (a sheen and a light rim, rounder).
+    /// Not offered in Settings (kept for later; HOVIR_KEYS sets it in Debug builds).
     static var keyboardClassicKeys: Bool {
-        get { FileManager.default.fileExists(atPath: classicKeysURL.path) }
+        get { !FileManager.default.fileExists(atPath: glassKeysURL.path) }
         set {
-            if newValue { FileManager.default.createFile(atPath: classicKeysURL.path, contents: Data()) }
-            else { try? FileManager.default.removeItem(at: classicKeysURL) }
+            if newValue { try? FileManager.default.removeItem(at: glassKeysURL) }
+            else { FileManager.default.createFile(atPath: glassKeysURL.path, contents: Data()) }
         }
     }
 
