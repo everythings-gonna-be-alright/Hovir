@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import Hovir
 
@@ -24,5 +25,15 @@ struct KindChipOrderTests {
         #expect(KindChipOrder.move(.voiceNote, to: .article, in: order) == [.voiceNote, .article, .keyboard, .conversation])
         #expect(KindChipOrder.move(.article, to: .conversation, in: order) == [.keyboard, .conversation, .article, .voiceNote])
         #expect(KindChipOrder.move(.keyboard, to: .keyboard, in: order) == order)
+    }
+
+    /// held and slid: the chip passes each neighbour whose middle the finger crosses, one or several
+    @Test func slidingPastNeighbours() {
+        let order: [Dictation.Kind] = [.article, .keyboard, .conversation, .voiceNote]
+        let mids: [Dictation.Kind: CGFloat] = [.article: 100, .keyboard: 200, .conversation: 300, .voiceNote: 400]
+        #expect(KindChipOrder.dragged(.article, to: 150, mids: mids, in: order) == order)  // not past Keyboard's middle
+        #expect(KindChipOrder.dragged(.article, to: 210, mids: mids, in: order) == [.keyboard, .article, .conversation, .voiceNote])
+        #expect(KindChipOrder.dragged(.article, to: 410, mids: mids, in: order) == [.keyboard, .conversation, .voiceNote, .article])
+        #expect(KindChipOrder.dragged(.voiceNote, to: 90, mids: mids, in: order) == [.voiceNote, .article, .keyboard, .conversation])
     }
 }

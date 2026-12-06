@@ -139,6 +139,7 @@ the entry cards and the stack's edges under a day's top card, an entry's text an
 bubbles, as well as its controls (chips, search, toolbar and action buttons, the Undo bar) and header cards. Day
 headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
+- **An open stack** dims the other days to half (`dimmed(_:)`), back as it folds.
 - **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, real Liquid Glass, 10 pt between: a little more than the system's 8, for the glass's rim and shadow). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step
@@ -178,7 +179,7 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.
-- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid. The kinds after All are in the user's order: a long tap picks one up, dropped on another it takes that place (`KindChipOrder`, saved as `historyKindOrder`; VoiceOver: Move Left / Right), as the group chips.
+- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid. The kinds after All are in the user's order: held, a chip lifts (larger, a shadow); slid sideways, it passes the chips whose middle the finger crosses, they making room; let go, the order is kept (`KindChipOrder`, saved as `historyKindOrder`; VoiceOver: Move Left / Right). Not SwiftUI's drag and drop: it never started inside the list.
 - **Date filter.** The toolbar's filter button (filled while on): Any Time, Today, Last 7 Days, Last 30 Days, or
   Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
   tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).

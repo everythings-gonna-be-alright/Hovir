@@ -49,6 +49,9 @@ struct HistoryView: View {
 
     /// The days opened out of their stacks.
     private var stacksAllOpen: Bool { selecting || !query.isEmpty }
+    /// A day's stack opened: the other days a little dimmed, so the eye stays on its cards (back as it folds).
+    private func dimmed(_ day: Date) -> Bool { !stacksAllOpen && !openDays.isEmpty && !openDays.contains(day) }
+    private static let dimming = 0.5
 
     /// a day shown as a stack: several entries, not opened, and not searching or selecting (nothing hidden then)
     private func stacked(_ group: (day: Date, entries: [Entry])) -> Bool {
@@ -356,6 +359,7 @@ struct HistoryView: View {
                         // one ForEach either way: the stack is its top card's own row, so the list moves it rather
                         // than crossfading two rows (doubled text) when a day folds or opens
                         let isStack = stacked(group)
+                        let dim = dimmed(group.day)
                         ForEach(Array((isStack ? Array(group.entries.prefix(1)) : group.entries).enumerated()), id: \.element.id) { n, entry in
                             listRow(entry, slice: CardSlice(n, of: group.entries.count),
                                     stack: isStack ? DayStack(day: group.day, more: group.entries.count - 1) : nil)
@@ -368,6 +372,8 @@ struct HistoryView: View {
                                 .animation(veiled == group.day ? .easeIn(duration: 0.14) : .easeOut(duration: 0.24).delay(Double(min(n, 6)) * 0.035),
                                            value: veiled == group.day)  // one after another coming in; all at once going
                                 .zIndex(Double(-n))
+                                .opacity(dim ? Self.dimming : 1)
+                                .animation(.easeInOut(duration: 0.3), value: dim)
                         }
                     } header: {
                         // the day as Settings' headings: small capitals over its cards; an open stack folds back
@@ -391,6 +397,8 @@ struct HistoryView: View {
                         .textCase(nil)
                         .padding(.horizontal, Space.l)
                         .padding(.top, Space.s)
+                        .opacity(dimmed(group.day) ? Self.dimming : 1)
+                        .animation(.easeInOut(duration: 0.3), value: dimmed(group.day))
                     }
                 }
             }
@@ -915,8 +923,15 @@ private struct FilterChips: View {
     let deleteGroup: (HistoryGroup) -> Void
     /// the kinds' order, as arranged by dragging (KindChipOrder)
     @AppStorage("historyKindOrder") private var savedOrder = ""
-    /// the kind chip a dragged one is over
-    @State private var target: Dictation.Kind?
+    /// the kind chip held and being slid, the order as it goes, and where the finger is (its middle)
+    @State private var held: Dictation.Kind?
+    @State private var liveOrder: [Dictation.Kind]?
+    @State private var heldX: CGFloat = 0
+    @State private var heldStart: CGFloat = 0
+    /// each kind chip's middle, as laid out now
+    @State private var mids: [Dictation.Kind: CGFloat] = [:]
+    /// a chip was just held: its button's tap on letting go doesn't choose it
+    @State private var justHeld = false
 
     var body: some View {
         // one line: when it doesn't fit, it scrolls sideways (every chip keeps its name)
@@ -928,6 +943,8 @@ private struct FilterChips: View {
             .padding(.horizontal, 16)
             .fixedSize()
         }
+        // a chip held and slid: the row stays put under it
+        .scrollDisabled(held != nil)
         .scrollClipDisabled()
         // cut at the list's sides (on a phone, the screen's), not above and below: on iPhone Duo's cover
         // screen the chips ran on under the status column beside the list
@@ -938,12 +955,14 @@ private struct FilterChips: View {
     private var chips: some View {
         HStack(spacing: 6) {
             chip("All", icon: nil, kind: nil)
-            // the kinds in the user's order: a long tap picks a chip up, dropped on another it takes that place
-            ForEach(KindChipOrder.decode(savedOrder), id: \.self) { k in
+            // the kinds in the user's order: held, a chip lifts; slid sideways, the others make room
+            ForEach(liveOrder ?? KindChipOrder.decode(savedOrder), id: \.self) { k in
                 movable(chip(Self.title(k), icon: HistoryView.icon(k), kind: k), k)
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: target) { _, new in new != nil }
+        .coordinateSpace(.named("kindChips"))
+        .sensoryFeedback(.impact(weight: .medium), trigger: held) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: liveOrder)
     }
 
     private static func title(_ k: Dictation.Kind) -> LocalizedStringKey {
@@ -959,31 +978,60 @@ private struct FilterChips: View {
         withAnimation(.snappy) { savedOrder = KindChipOrder.encode(KindChipOrder.move(k, to: t, in: KindChipOrder.decode(savedOrder))) }
     }
 
-    /// A kind chip that can be picked up and dropped on another (as the group chips); VoiceOver: Move Left / Right.
+    /// A kind chip that can be held and slid to another place, as icons on the home screen: held, it lifts; slid,
+    /// it passes the chips whose middle the finger crosses, they making room; let go, the order is kept. (SwiftUI's
+    /// drag and drop never started here, inside the list.) VoiceOver: Move Left / Right.
     private func movable(_ chip: some View, _ k: Dictation.Kind) -> some View {
         let order = KindChipOrder.decode(savedOrder), i = order.firstIndex(of: k) ?? 0
+        let lifted = held == k
         return chip
-            // the chip it's dragged over makes room (a little larger), as a home screen icon does
-            .scaleEffect(target == k ? 1.08 : 1)
-            .animation(.snappy(duration: 0.2), value: target)
-            .draggable(KindChipOrder.encode([k])) {
-                self.chip(Self.title(k), icon: HistoryView.icon(k), kind: k).padding(4)
-            }
-            .dropDestination(for: String.self) { items, _ in
-                guard let from = items.first.flatMap(KindChipOrder.kind(named:)) else { return false }
-                move(from, to: k)
-                return true
-            } isTargeted: { over in
-                if over { target = k } else if target == k { target = nil }
-            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kindChips")).midX } action: { mids[k] = $0 }
+            // under the finger: from where it is laid out to where the finger has taken it
+            .offset(x: lifted ? heldX - (mids[k] ?? heldX) : 0)
+            .scaleEffect(lifted ? 1.1 : 1)
+            .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 8, y: 3)
+            .zIndex(lifted ? 1 : 0)
+            .animation(.snappy(duration: 0.2), value: lifted)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.35)
+                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("kindChips")))
+                    .onChanged { v in
+                        guard case .second(true, let drag) = v else { return }
+                        if held == nil {
+                            justHeld = true
+                            heldStart = mids[k] ?? 0
+                            heldX = heldStart
+                            liveOrder = order
+                            held = k
+                        }
+                        guard let drag, let live = liveOrder else { return }
+                        heldX = heldStart + drag.translation.width
+                        let next = KindChipOrder.dragged(k, to: heldX, mids: mids, in: live)
+                        if next != live { withAnimation(.snappy(duration: 0.25)) { liveOrder = next } }
+                    }
+                    .onEnded { _ in drop() }
+            )
             .accessibilityAction(named: "Move Left") { if i > 0 { move(k, to: order[i - 1]) } }
             .accessibilityAction(named: "Move Right") { if i + 1 < order.count { move(k, to: order[i + 1]) } }
+    }
+
+    /// Let go: the order kept, the chip settling into its place.
+    private func drop() {
+        guard held != nil else { return }
+        withAnimation(.snappy(duration: 0.25)) {
+            if let liveOrder { savedOrder = KindChipOrder.encode(liveOrder) }
+            liveOrder = nil
+            held = nil
+        }
+        // the chip's own tap comes with letting go: not a choice
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { justHeld = false }
     }
 
     private func chip(_ title: LocalizedStringKey, icon: String?, kind: Dictation.Kind?) -> some View {
         // All: nothing filtered, no kind and no group (it clears both)
         let on = kind == nil ? filter == nil && group == nil : filter == kind
         return Button {
+            if justHeld { return }  // it was held to be moved, not tapped
             withAnimation(.snappy(duration: 0.25)) {
                 filter = kind
                 if kind == nil { group = nil }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The order of History's kind chips after All, as the user arranged them (a long tap picks a chip up, dropped on
@@ -34,6 +35,17 @@ enum KindChipOrder {
         var out = order
         out.remove(at: from)
         out.insert(kind, at: to)
+        return out
+    }
+
+    /// Held and slid sideways to `x`: `kind` passes each neighbour whose middle (`mids`, where they are laid out
+    /// now) the finger has crossed.
+    static func dragged(_ kind: Dictation.Kind, to x: CGFloat, mids: [Dictation.Kind: CGFloat],
+                        in order: [Dictation.Kind]) -> [Dictation.Kind] {
+        var out = order
+        guard var i = out.firstIndex(of: kind) else { return order }
+        while i + 1 < out.count, let m = mids[out[i + 1]], x > m { out.swapAt(i, i + 1); i += 1 }
+        while i > 0, let m = mids[out[i - 1]], x < m { out.swapAt(i, i - 1); i -= 1 }
         return out
     }
 }
