@@ -606,13 +606,17 @@ private struct TabEntrance: ViewModifier {
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.settingsBackdrop) private var backdrop
+    /// which switch (Settings › Developer in Debug builds, to compare)
+    @AppStorage(TabAnimation.key) private var style = TabAnimation.light
 
     func body(content: Content) -> some View {
-        let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 56, height: 0)
+        let distance: CGFloat = style == .slide ? 56 : style == .light ? 24 : 0
+        let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * distance, height: 0)
         let shift = shown || reduceMotion ? .zero : away
         content
-            // the screen's light stays put, as if shared by the tabs: only what's on it slides
-            .environment(\.tabSlide, shift)
+            // the screen's light stays put, as if shared by the tabs: only what's on it slides (the slide; the light
+            // switch moves it along, 24 pt, nothing else to update)
+            .environment(\.tabSlide, style == .slide ? shift : .zero)
             .offset(shift)
             .background { if light, let backdrop { SharedLight(backdrop: backdrop, solid: solid) } }
             // the app opening: the screen comes from in front, a little larger, settling down into place
@@ -628,8 +632,17 @@ private struct TabEntrance: ViewModifier {
     }
 
     private func comeIn() {
-        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.6) : .smooth(duration: 0.28)) { shown = true } }
+        if from != 0 && style == .none { shown = true; return }
+        let animation: Animation = from == 0 ? .smooth(duration: 0.6) : style == .slide ? .smooth(duration: 0.28) : .easeOut(duration: 0.18)
+        DispatchQueue.main.async { withAnimation(animation) { shown = true } }
     }
+}
+
+/// How a tab's screen comes in: slid 56 pt with its light held still, a light 24 pt nudge (the default), or not at
+/// all (the system's switch). Debug builds choose in Settings › Developer, to compare.
+enum TabAnimation: String, CaseIterable {
+    case slide, light, none
+    static let key = "tabAnimation"
 }
 
 extension EnvironmentValues {

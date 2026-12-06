@@ -21,6 +21,7 @@ struct SettingsView: View {
     @State private var debugDictation = false
     @State private var debugHistory = false
     @State private var debugMemos = false
+    @AppStorage(TabAnimation.key) private var tabAnimation = TabAnimation.light
     #endif
 
     var body: some View {
@@ -54,6 +55,16 @@ struct SettingsView: View {
                     }
 
                     TipJarSection(card: true)
+
+                    #if DEBUG
+                    // Debug builds only: the tabs' switch, to compare
+                    SettingsSection("Developer") {
+                        SettingsPicker("Tab Animation", detail: "How a tab comes in", symbol: "rectangle.2.swap",
+                                       color: SettingsTint.grey, selection: $tabAnimation) {
+                            ForEach(TabAnimation.allCases, id: \.self) { Text(verbatim: $0.rawValue.capitalized).tag($0) }
+                        }
+                    }
+                    #endif
 
                     SettingsSection("About") {
                         // the welcome tour again, from its first page
