@@ -14,7 +14,12 @@ struct KeyboardView: View {
     var body: some View {
         Group {
             switch model.layout {
-            case .voice: VoiceKeyboard(model: model)
+            case .voice:
+                #if DEBUG
+                if let look = KeyboardModel.voiceLook { VoiceLookView(model: model, look: look) } else { VoiceKeyboard(model: model) }
+                #else
+                VoiceKeyboard(model: model)
+                #endif
             case .full: FullKeyboard(model: model)
             }
         }

@@ -146,10 +146,15 @@ final class KeyboardModel: ObservableObject {
     /// read again each time the keyboard appears (its process outlives the app's launches)
     static var previewState: String?
     private var previewLevels: Timer?
+    /// the app's HOVIR_KB_LOOK: a design study for the voice keyboard (`VoiceLooks.swift`; nil: the real one)
+    static var voiceLook: VoiceLook?
     func readPreviewState() {
         Self.previewState = Bridge.groupURL.flatMap {
             try? String(contentsOf: $0.appendingPathComponent("kb-preview-state"), encoding: .utf8)
         }
+        Self.voiceLook = Bridge.groupURL.flatMap {
+            try? String(contentsOf: $0.appendingPathComponent("kb-voice-look"), encoding: .utf8)
+        }.flatMap(VoiceLook.init)
         previewLevels?.invalidate(); previewLevels = nil
         // recording: a voice-like level for the waveform and the mic key's ring
         guard Self.previewState == "recording" else { return }
