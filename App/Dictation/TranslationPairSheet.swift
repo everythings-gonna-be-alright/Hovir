@@ -126,9 +126,7 @@ struct TranslationLanguages: View {
                     // every group's row here
                     if !groups.isEmpty {
                         NavigationLink {
-                            Form { SpeechLanguagesSection() }
-                                .navigationTitle("More Languages")
-                                .navigationBarTitleDisplayMode(.inline)
+                            SettingsPage("More Languages") { SpeechLanguagesSection() }
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.brand)

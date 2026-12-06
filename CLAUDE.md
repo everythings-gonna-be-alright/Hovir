@@ -51,7 +51,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not, voice not yet downloaded |
 | `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
-| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page |
+| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page (`=about`: the main page scrolled to its bottom) |
 | `HOVIR_TEST_WAV=/path` + `HOVIR_AUTOSTART=1` | presses the mic by itself; the file plays in as the mic, in real time |
 | `HOVIR_AUTOSTART=memo` | holds the mic by itself: a voice memo (the Voice Memo badge) |
 | `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
@@ -77,7 +77,9 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - Don't push to GitHub or upload a build unless asked. Don't commit secrets.
 - UI: Liquid Glass (`.glass`, `GlassGroup`, `bottomBar`, `softScrollEdge` in `Shared/Glass.swift`), the app's
   colours (`Color.brand` blue, `Color.accent` yellow, History's kind colours). Plain boxes, no red badges, no
-  hiding things behind icons when scrolling works. Every user-facing string gets a Ukrainian translation in
+  hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md`. Settings pages are
+  built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
+  are SF Symbols in `SettingsGlyph`'s soft round wash, never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).
 - Privacy is a feature: no network requests except what the user starts (a shared page, a voice download).
   ONNX Runtime's telemetry is switched off in `OnnxSession.mm`; keep it that way.

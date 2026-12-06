@@ -10,18 +10,19 @@ struct SpeechLanguagesSection: View {
     var showsHeader = false
 
     var body: some View {
-        // each group its own island: its row, and its Delete under it, apart from the other group's
+        // each group its own card (its row, and its Delete under it), close together under one heading
         let groups = SpeechModel.allCases.filter { !$0.bundled }
-        ForEach(groups, id: \.self) { m in
-            Section {
-                row(m)
-            } header: {
-                if showsHeader && m == groups.first { Text("More Languages") }
-            } footer: {
-                if m == groups.last { Text("Each group is downloaded once and then works offline, in the app and the keyboard.") }
+        VStack(spacing: Space.s) {
+            if showsHeader { SettingsHeading("More Languages") }
+            ForEach(groups, id: \.self) { m in
+                SettingsCard { row(m) }
             }
-            // the groups close together: one list in islands, not separate topics
-            .listSectionSpacing(m == groups.last ? .default : .compact)
+            Text("Each group is downloaded once and then works offline, in the app and the keyboard.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.l)
         }
         .onAppear { store.refresh() }
     }
@@ -35,15 +36,18 @@ struct SpeechLanguagesSection: View {
         switch store.status(of: m) {
         case .installed:
             // one line, the same in every island: the languages, a green ✓ at the right
-            HStack {
+            HStack(spacing: 14) {
+                SettingsGlyph(symbol: "globe", color: SettingsTint.green)
                 Text(verbatim: Self.title(m)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTint.green)
                     .accessibilityLabel("Downloaded")
             }
+            .settingsRow()
             .accessibilityElement(children: .combine)
+            SettingsDivider()
             // as the voices (Settings › Voice): a red Delete row under it, asked first (the question names it)
-            Button("Delete", role: .destructive) { confirmDelete = m }
+            SettingsAction("Delete", destructive: true) { confirmDelete = m }
                 // on the button itself: the question points at the Delete that was tapped
                 .confirmationDialog(String(format: "Delete %@?".localized, Self.title(m)),
                                     isPresented: Binding(get: { confirmDelete == m }, set: { if !$0 { confirmDelete = nil } }),
@@ -53,24 +57,26 @@ struct SpeechLanguagesSection: View {
                     Text("You can download it again at any time.")
                 }
         case .downloading(let p):
-            VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: Self.title(m))
-                ProgressView(value: p).tint(Color.primary)
-                Text(String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), m.downloadMB))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
+            SettingsProgressRow(title: Self.title(m), progress: p,
+                                note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), m.downloadMB))
         case .notInstalled, .failed:
-            LabeledContent {
-                Button(String(format: "Get · %lld MB".localized, m.downloadMB)) { store.download(m) }
-                    .buttonStyle(.borderless)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: Self.title(m))
-                    if case .failed(let why) = store.status(of: m) {
-                        Text(why).font(.caption).foregroundStyle(Color.live)
+            Button { store.download(m) } label: {
+                HStack(spacing: 14) {
+                    SettingsGlyph(symbol: "globe", color: SettingsTint.blue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: Self.title(m)).foregroundStyle(.primary)
+                        if case .failed(let why) = store.status(of: m) {
+                            Text(why).font(.caption).foregroundStyle(Color.live)
+                        }
                     }
+                    Spacer(minLength: 8)
+                    Text(String(format: "Get · %lld MB".localized, m.downloadMB))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.brand)
                 }
+                .settingsRow()
             }
+            .buttonStyle(SettingsRowPress())
         }
     }
 }

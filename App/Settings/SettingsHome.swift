@@ -1,24 +1,75 @@
 import AVFAudio
 import SwiftUI
 
-// Hovir Settings' main page in Hovir's own look (not iOS Settings' grouped list of coloured tiles, which App Review
-// took for a copy of it, 5.2.5): what's ready at the top, then glass cards of rows, each saying in plain words what
-// its page holds and what it's set to now.
+// Settings in Hovir's own look, every page alike (not iOS Settings' grouped list of coloured tiles, which App Review
+// took for a copy of it, 5.2.5): glass cards on the page colour, a small-capitals heading over each, a line under
+// it; rows with a glyph in one of Hovir's colours (no tile), their name, a line on what they do, their value.
+// The parts are here; the pages are in SettingsView.swift. The rules: CLAUDE.md › UI.
 
-/// A heading over a card: small capitals, as History's day headings are its dividers.
-struct SettingsHeading: View {
+/// The glyph colours of Settings: Hovir's own (the brand blue, the live red, History's kind colours), nothing else.
+enum SettingsTint {
+    static let blue = Color.brand
+    static let green = HistoryView.color(.conversation)
+    static let amber = HistoryView.color(.keyboard)
+    static let violet = HistoryView.color(.article)
+    static let red = Color.live
+    static let grey = Color.secondary
+}
+
+/// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
+struct SettingsPage<Content: View>: View {
     let title: String
-    init(_ title: String) { self.title = title }
+    @ViewBuilder var content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
 
     var body: some View {
-        Text(title.localized.uppercased())
-            .font(.caption.weight(.semibold))
-            .kerning(0.8)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.s)
-            .accessibilityAddTraits(.isHeader)
+        ScrollView {
+            VStack(spacing: Space.l) { content }
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.xs)
+                .padding(.bottom, Space.xl)
+        }
+        .readableColumn()
+        .background(Color.page.ignoresSafeArea())
+        .navigationTitle(title.localized)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// A heading over a card: small capitals, as History's day headings are its dividers. `beta`: the yellow Beta
+/// badge after it.
+struct SettingsHeading: View {
+    let title: String
+    var beta = false
+    init(_ title: String, beta: Bool = false) { self.title = title; self.beta = beta }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title.localized.uppercased())
+                .font(.caption.weight(.semibold))
+                .kerning(0.8)
+                .foregroundStyle(.secondary)
+            if beta { BetaBadge() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.l)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The small yellow "Beta" capsule (Hovir's accent).
+struct BetaBadge: View {
+    var body: some View {
+        Text("Beta")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1.5)
+            .background(Color.accent, in: .capsule)
     }
 }
 
@@ -33,32 +84,78 @@ struct SettingsCard<Content: View>: View {
     }
 }
 
-/// A hairline between rows, under their text (not their glyph).
-struct SettingsDivider: View {
+/// A heading (optional), a card of rows, a line under it (optional): one group on a page.
+struct SettingsSection<Content: View, Footer: View>: View {
+    var header: String?
+    var beta = false
+    @ViewBuilder var content: Content
+    @ViewBuilder var footer: Footer
+
+    init(_ header: String? = nil, beta: Bool = false, @ViewBuilder content: () -> Content,
+         @ViewBuilder footer: () -> Footer) {
+        self.header = header
+        self.beta = beta
+        self.content = content()
+        self.footer = footer()
+    }
+
     var body: some View {
-        Divider().padding(.leading, SettingsRow<EmptyView>.textInset)
+        VStack(spacing: Space.s) {
+            if let header { SettingsHeading(header, beta: beta) }
+            SettingsCard { content }
+            footer
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.l)
+        }
     }
 }
 
-/// A row: its glyph in Hovir's colour for it (no tile), its name, a line on what it holds, its current value.
-struct SettingsRow<Value: View>: View {
-    static var textInset: CGFloat { 16 + 28 + 14 }
+extension SettingsSection where Footer == EmptyView {
+    init(_ header: String? = nil, beta: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(header, beta: beta, content: content) { EmptyView() }
+    }
+}
+
+/// A hairline between rows, under their text (not their glyph); `inset: 16` between rows without a glyph.
+struct SettingsDivider: View {
+    var inset = SettingsRowLabel.textInset
+    var body: some View {
+        Divider().padding(.leading, inset)
+    }
+}
+
+extension View {
+    /// A row's padding and height (every row of a card: the same).
+    func settingsRow() -> some View {
+        padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(.rect)
+    }
+}
+
+/// A row's glyph (in its colour, no tile) and its name, with the line on what it does under it.
+struct SettingsRowLabel: View {
+    static var textInset: CGFloat { 16 + SettingsGlyph.size + 14 }
 
     let title: String
     var detail: String?
     let symbol: String
-    var color: Color = .brand
-    var chevron = true
-    @ViewBuilder var value: Value
+    var color: Color = SettingsTint.blue
+    var titleColor: Color = .primary
+    var beta = false
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 28)
+            SettingsGlyph(symbol: symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title.localized).foregroundStyle(.primary)
+                HStack(spacing: 6) {
+                    Text(title.localized).foregroundStyle(titleColor)
+                    if beta { BetaBadge() }
+                }
                 if let detail {
                     Text(detail.localized)
                         .font(.footnote)
@@ -67,6 +164,48 @@ struct SettingsRow<Value: View>: View {
                 }
             }
             .multilineTextAlignment(.leading)
+        }
+    }
+}
+
+/// A row's glyph: an SF Symbol in its colour, hierarchical (its layers in shades of that colour), on a soft
+/// round wash of the same colour with a hairline edge. Round and pale on purpose: never a solid square tile with a
+/// white symbol (iOS Settings' look, 5.2.5). Prefer the filled variant of a symbol where there is one.
+struct SettingsGlyph: View {
+    static let size: CGFloat = 32
+    let symbol: String
+    var color: Color = SettingsTint.blue
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(color)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: Self.size, height: Self.size)
+            .background {
+                Circle()
+                    .fill(LinearGradient(colors: [color.opacity(0.24), color.opacity(0.10)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(Circle().strokeBorder(color.opacity(0.22), lineWidth: 0.5))
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A row: its label, its current value at the right, a chevron when it opens a page.
+struct SettingsRow<Value: View>: View {
+    let title: String
+    var detail: String?
+    let symbol: String
+    var color: Color = SettingsTint.blue
+    var titleColor: Color = .primary
+    var chevron = true
+    @ViewBuilder var value: Value
+
+    var body: some View {
+        HStack(spacing: 14) {
+            SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color, titleColor: titleColor)
             Spacer(minLength: Space.s)
             value
                 .font(.subheadline)
@@ -78,16 +217,159 @@ struct SettingsRow<Value: View>: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(minHeight: 56)
-        .contentShape(.rect)
+        .settingsRow()
     }
 }
 
 extension SettingsRow where Value == EmptyView {
-    init(title: String, detail: String? = nil, symbol: String, color: Color = .brand, chevron: Bool = true) {
-        self.init(title: title, detail: detail, symbol: symbol, color: color, chevron: chevron) { EmptyView() }
+    init(title: String, detail: String? = nil, symbol: String, color: Color = SettingsTint.blue,
+         titleColor: Color = .primary, chevron: Bool = true) {
+        self.init(title: title, detail: detail, symbol: symbol, color: color, titleColor: titleColor,
+                  chevron: chevron) { EmptyView() }
+    }
+}
+
+/// A row with a switch.
+struct SettingsToggle: View {
+    let title: String
+    var detail: String?
+    let symbol: String
+    var color: Color = SettingsTint.blue
+    var beta = false
+    @Binding var isOn: Bool
+
+    init(_ title: String, detail: String? = nil, symbol: String, color: Color = SettingsTint.blue,
+         beta: Bool = false, isOn: Binding<Bool>) {
+        self.title = title; self.detail = detail; self.symbol = symbol; self.color = color; self.beta = beta
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color, beta: beta)
+        }
+        .tint(Color.brand)
+        .settingsRow()
+    }
+}
+
+/// A row choosing one of a few values: the choice at the right, a menu on a tap.
+struct SettingsPicker<Selection: Hashable, Options: View>: View {
+    let title: String
+    let symbol: String
+    var color: Color = SettingsTint.blue
+    @Binding var selection: Selection
+    @ViewBuilder var options: Options
+
+    init(_ title: String, symbol: String, color: Color = SettingsTint.blue, selection: Binding<Selection>,
+         @ViewBuilder options: () -> Options) {
+        self.title = title; self.symbol = symbol; self.color = color
+        _selection = selection
+        self.options = options()
+    }
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            SettingsRowLabel(title: title, symbol: symbol, color: color)
+            Spacer(minLength: Space.s)
+            Picker(selection: $selection) { options } label: { Text(title.localized) }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .tint(.secondary)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+    }
+}
+
+/// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one.
+struct SettingsChoice: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title.localized).foregroundStyle(.primary)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
+                }
+            }
+            .settingsRow()
+        }
+        .buttonStyle(SettingsRowPress())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A row doing something (not opening a page); `destructive`: red, with a bin (always asked first by the caller).
+struct SettingsAction: View {
+    let title: String
+    var symbol: String
+    var color: Color = SettingsTint.blue
+    var destructive = false
+    let action: () -> Void
+
+    init(_ title: String, symbol: String? = nil, color: Color = SettingsTint.blue, destructive: Bool = false,
+         action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol ?? (destructive ? "trash.fill" : "circle")
+        self.color = destructive ? SettingsTint.red : color
+        self.destructive = destructive
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            SettingsRow(title: title, symbol: symbol, color: color,
+                        titleColor: destructive ? SettingsTint.red : .primary, chevron: false)
+        }
+        .buttonStyle(SettingsRowPress())
+    }
+}
+
+/// Show More / Show Less under a list cut to its first few rows.
+struct SettingsShowMore: View {
+    @Binding var showAll: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.3)) { showAll.toggle() }
+        } label: {
+            HStack(spacing: 4) {
+                Text(showAll ? "Show Less" : "Show More")
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .rotationEffect(.degrees(showAll ? 180 : 0))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.brand)
+            .settingsRow()
+        }
+        .buttonStyle(SettingsRowPress())
+    }
+}
+
+/// A download in progress as a row: what, the bar, how far.
+struct SettingsProgressRow: View {
+    let title: String
+    let progress: Double
+    let note: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            SettingsGlyph(symbol: "arrow.down", color: SettingsTint.blue)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title.localized)
+                ProgressView(value: progress).tint(Color.brand)
+                Text(note).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .settingsRow()
     }
 }
 
@@ -100,9 +382,9 @@ struct SettingsRowPress: ButtonStyle {
     }
 }
 
-/// What's ready and what's left, at the top: the keyboard, the microphone, the natural voice. What's left has its
-/// one button right there.
-struct SetupStatusCard: View {
+/// Settings › About, its first row: is Hovir set up? One row: ready (a green seal), or what's left (the keyboard,
+/// the microphone, the natural voice) and the next step's button right there.
+struct SetupStatusRow: View {
     let keyboardReady: Bool
     @ObservedObject private var natural = NaturalVoice.shared
     @State private var mic = AVAudioApplication.shared.recordPermission
@@ -111,95 +393,67 @@ struct SetupStatusCard: View {
     init(keyboardReady: Bool) { self.keyboardReady = keyboardReady }
 
     private var voiceReady: Bool { natural.status == .installed }
-    private var allReady: Bool { keyboardReady && mic == .granted && voiceReady }
+
+    /// what's left, in order
+    private var left: [String] {
+        (keyboardReady ? [] : ["Hovir Keyboard"]) + (mic == .granted ? [] : ["Microphone"])
+            + (voiceReady ? [] : ["Natural voice"])
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.m) {
-                Image(systemName: allReady ? "checkmark.seal.fill" : "sparkles")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(allReady ? HistoryView.color(.conversation) : Color.brand)
-                    .symbolEffect(.bounce, value: allReady)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(allReady ? "Ready to dictate".localized : "Almost ready".localized)
-                        .font(.title3.weight(.bold))
-                    Text(allReady ? "Everything is set up on this iPhone.".localized
-                                  : "A step or two left to get the most out of Hovir.".localized)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            VStack(spacing: Space.s) {
-                item("Hovir Keyboard", symbol: "keyboard", ready: keyboardReady,
-                     state: keyboardReady ? "Ready" : "Not added yet", action: "Set Up") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                item("Microphone", symbol: "mic", ready: mic == .granted,
-                     state: mic == .granted ? "Allowed" : "Not allowed yet", action: mic == .denied ? "Set Up" : "Allow") {
-                    if mic == .undetermined {
-                        AVAudioApplication.requestRecordPermission { _ in
-                            Task { @MainActor in mic = AVAudioApplication.shared.recordPermission }
-                        }
-                    } else if let url = URL(string: UIApplication.openSettingsURLString) {
-                        UIApplication.shared.open(url)
-                    }
-                }
-                voiceItem
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
-        .onChange(of: scenePhase) { if scenePhase == .active { mic = AVAudioApplication.shared.recordPermission } }
-        .animation(.smooth, value: allReady)
-    }
-
-    /// The natural voice: downloaded, downloading (how far), or Get (its page, where it downloads).
-    @ViewBuilder private var voiceItem: some View {
-        if case .downloading(let p) = natural.status {
-            line("Natural voice", symbol: "waveform.and.person.filled", ready: false,
-                 state: String(format: "Downloading · %lld%%".localized, Int(p * 100))) { EmptyView() }
-        } else {
-            line("Natural voice", symbol: "waveform.and.person.filled", ready: voiceReady,
-                 state: voiceReady ? "Downloaded" : "Not downloaded") {
-                if !voiceReady {
-                    NavigationLink { VoiceSettings() } label: { Text("Get") }
-                        .font(.subheadline.weight(.semibold))
-                        .glassButtonStyle()
-                        .controlSize(.small)
-                }
-            }
-        }
-    }
-
-    private func item(_ title: String, symbol: String, ready: Bool, state: String, action: String,
-                      perform: @escaping () -> Void) -> some View {
-        line(title, symbol: symbol, ready: ready, state: state) {
-            if !ready {
-                Button(action.localized, action: perform)
-                    .font(.subheadline.weight(.semibold))
-                    .glassButtonStyle()
-                    .controlSize(.small)
-            }
-        }
-    }
-
-    private func line<Action: View>(_ title: String, symbol: String, ready: Bool, state: String,
-                                    @ViewBuilder action: () -> Action) -> some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: ready ? "checkmark.circle.fill" : symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(ready ? HistoryView.color(.conversation) : Color.secondary)
-                .frame(width: 24)
-                .contentTransition(.symbolEffect(.replace))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title.localized).font(.subheadline.weight(.semibold))
-                Text(state.localized).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 14) {
+            SettingsGlyph(symbol: left.isEmpty ? "checkmark.seal.fill" : "sparkles",
+                          color: left.isEmpty ? SettingsTint.green : SettingsTint.blue)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
+                Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
+                                  : String(format: "Still to do: %@".localized,
+                                           left.map(\.localized).joined(separator: " · ")))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.s)
-            action()
+            next
         }
+        .settingsRow()
         .accessibilityElement(children: .contain)
+        .onChange(of: scenePhase) { if scenePhase == .active { mic = AVAudioApplication.shared.recordPermission } }
+        .animation(.smooth, value: left)
+    }
+
+    /// The next step's one button: add the keyboard, allow the microphone, get the voice (or how far it's got).
+    @ViewBuilder private var next: some View {
+        if !keyboardReady {
+            step("Set Up") { openSettings() }
+        } else if mic != .granted {
+            step(mic == .denied ? "Set Up" : "Allow") {
+                if mic == .undetermined {
+                    AVAudioApplication.requestRecordPermission { _ in
+                        Task { @MainActor in mic = AVAudioApplication.shared.recordPermission }
+                    }
+                } else {
+                    openSettings()
+                }
+            }
+        } else if case .downloading(let p) = natural.status {
+            Text(verbatim: "\(Int(p * 100))%").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+        } else if !voiceReady {
+            NavigationLink { VoiceSettings() } label: { Text("Get") }
+                .font(.subheadline.weight(.semibold))
+                .glassButtonStyle()
+                .controlSize(.small)
+        }
+    }
+
+    private func step(_ title: String, perform: @escaping () -> Void) -> some View {
+        Button(title.localized, action: perform)
+            .font(.subheadline.weight(.semibold))
+            .glassButtonStyle()
+            .controlSize(.small)
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 }

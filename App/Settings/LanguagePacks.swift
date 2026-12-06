@@ -37,25 +37,17 @@ private struct LanguagePacksList: View {
     }
 
     var body: some View {
-        Section {
+        let shown = showAll ? pairs : Array(pairs.prefix(3))
+        SettingsSection("Language Packs") {
             // three (the one in use first), the rest behind Show More
-            ForEach(showAll ? pairs : Array(pairs.prefix(3)), id: \.self) { row($0) }
-            if pairs.count > 3 {
-                Button {
-                    withAnimation(.smooth(duration: 0.3)) { showAll.toggle() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(showAll ? "Show Less" : "Show More")
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(showAll ? 180 : 0))
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.brand)
-                }
+            ForEach(shown, id: \.self) { pair in
+                if pair != shown.first { SettingsDivider(inset: 16) }
+                row(pair)
             }
-        } header: {
-            Text("Language Packs")
+            if pairs.count > 3 {
+                SettingsDivider(inset: 16)
+                SettingsShowMore(showAll: $showAll)
+            }
         } footer: {
             Text("✓ works offline. Remove packs in iOS Settings › Apps › Translate.")
         }
@@ -94,7 +86,7 @@ private struct LanguagePacksList: View {
                 if downloading == pair || dirs.contains(.checking) {
                     ProgressView().controlSize(.small)
                 } else if dirs.allSatisfy({ $0 == .installed }) {
-                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(SettingsTint.green)
                         .accessibilityLabel("Works offline")
                 } else if dirs.contains(.unsupported) {
                     Text("Not available").font(.footnote).foregroundStyle(.tertiary)
@@ -109,7 +101,7 @@ private struct LanguagePacksList: View {
                 }
             }
         }
-        .padding(.vertical, 2)
+        .settingsRow()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(l.map(Bridge.languageName).joined(separator: " ⇄ "))
     }

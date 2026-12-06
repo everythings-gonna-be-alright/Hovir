@@ -131,11 +131,18 @@ struct TipJarSection: View {
                     if jar.tipped {
                         HeartBadge(size: 42)
                     } else {
+                        // Settings' glyph style, larger: a hierarchical heart on a soft round wash (no tile)
                         Image(systemName: "heart.fill")
                             .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(.white)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(Color.live)
                             .frame(width: 42, height: 42)
-                            .background(Color.pink.gradient, in: .rect(cornerRadius: 12, style: .continuous))
+                            .background {
+                                Circle()
+                                    .fill(LinearGradient(colors: [Color.live.opacity(0.26), Color.live.opacity(0.10)],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .overlay(Circle().strokeBorder(Color.live.opacity(0.22), lineWidth: 0.5))
+                            }
                             .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
                     }
                     Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")
