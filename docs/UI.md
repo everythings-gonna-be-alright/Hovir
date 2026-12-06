@@ -159,12 +159,8 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), interactive.
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
-  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). A sideways swipe goes to the tab beside (left: the next, right: the one before; `TabSwipe`: one pan on the window). The
-  screen follows the finger, eased (`TabDrag`, added to `TabEntrance`'s offset; barely at the first and last tab); let
-  go past 70 pt or flicked, the next tab slides in, else it springs back. From anywhere, except what moves sideways itself:
-  a row that scrolls sideways (the chips), sliders and switches, and a list's rows (swipe actions) away from the
-  screen's sides (28 pt). Only clearly sideways moves start it (a scroll stays a scroll); not while a sheet is up or a
-  page is pushed. The screen's light stays put, as if shared:
+  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). No swipe between tabs: the tab bar only (the owner's call: swiping between
+  tabs was confusing; tried from the screen's edges, unreliable, then from anywhere, following the finger). The screen's light stays put, as if shared:
   only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
   much). A new screen's own background must do the same. The app opening, the first screen comes from in front
   instead: 8 % larger and a little higher, settling into place. The light's colour fades over 1 s from the tab left

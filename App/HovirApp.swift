@@ -215,8 +215,6 @@ struct RootView: View {
     @StateObject private var backdrop = SettingsBackdrop()
     /// switches tabs for the screens (the main screen's download island opens Settings)
     @State private var router = TabRouter()
-    /// a swipe between tabs in progress: how far the screen is pulled
-    @StateObject private var drag = TabDrag()
     #if DEBUG
     @State private var debugRewrite: String?
     #endif
@@ -257,11 +255,6 @@ struct RootView: View {
         #endif
     }
 
-    /// a swipe: the tab beside this one (none past the ends)
-    private func swipeTab(_ step: Int) {
-        if let t = AppTab(rawValue: tab.rawValue + step) { go(t) }
-    }
-
     private func go(_ new: AppTab) {
         guard new != tab else { return }
         tabFrom = tab
@@ -280,20 +273,18 @@ struct RootView: View {
         TabView(selection: Binding(get: { tab }, set: go)) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
-                DictateView(tabs: router).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate), drag: drag)
+                DictateView(tabs: router).tint(Color("AccentColor")).tabEntrance(tab == .dictate, from: edge(.dictate))
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), drag: drag, light: true)
+                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), drag: drag, light: true)
+                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), light: true)
             }
         }
         .environment(\.settingsBackdrop, backdrop)
         .onAppear { router.go = { go($0) } }
-        // a sideways swipe: the tab beside, the screen following the finger
-        .background { TabSwipe(drag: drag, can: { AppTab(rawValue: tab.rawValue + $0) != nil }, go: swipeTab) }
     }
 
     private var tabs: some View {
@@ -596,8 +587,6 @@ private struct TabEntrance: ViewModifier {
     let selected: Bool
     /// 1: in from the right, -1: from the left, 0: from in front (the app opening)
     let from: CGFloat
-    /// a swipe pulling the screen (only the selected tab's moves)
-    @ObservedObject var drag: TabDrag
     /// the shared light also behind the sliding screen (History, Settings): a page's own is drawn inside its list,
     /// clipped at the list's edge, which left a hard vertical edge and a dark strip mid-slide
     var light = false
@@ -608,8 +597,7 @@ private struct TabEntrance: ViewModifier {
 
     func body(content: Content) -> some View {
         let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 70, height: 0)
-        let slid = shown || reduceMotion ? .zero : away
-        let shift = CGSize(width: slid.width + (selected ? drag.dx : 0), height: slid.height)
+        let shift = shown || reduceMotion ? .zero : away
         content
             // the screen's light stays put, as if shared by the tabs: only what's on it slides
             .environment(\.tabSlide, shift)
@@ -655,7 +643,7 @@ extension View {
 }
 
 private extension View {
-    func tabEntrance(_ selected: Bool, from: CGFloat, drag: TabDrag, light: Bool = false, solid: Bool = false) -> some View {
-        modifier(TabEntrance(selected: selected, from: from, drag: drag, light: light, solid: solid))
+    func tabEntrance(_ selected: Bool, from: CGFloat, light: Bool = false, solid: Bool = false) -> some View {
+        modifier(TabEntrance(selected: selected, from: from, light: light, solid: solid))
     }
 }
