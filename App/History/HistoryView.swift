@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
+    @Environment(\.colorScheme) private var scheme
     @State private var query = ""
     /// the days opened out of their stacks (this visit)
     @State private var openDays: Set<Date> = []
@@ -137,13 +138,17 @@ struct HistoryView: View {
         // same row instead of swapping two (which the list crossfades: doubled text).
         .overlay(alignment: .bottomTrailing) {
             if let stack {
-                Text(String(format: "%lld more".localized, stack.more))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .frame(height: 22)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
-                    .padding(10)
+                // noticed, not loud: the app's blue on a pale wash of it, a chevron saying it opens
+                HStack(spacing: 3) {
+                    Text(String(format: "%lld more".localized, stack.more))
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(scheme == .dark ? Color.brand.mix(with: .white, by: 0.35) : Color.brand)
+                .padding(.horizontal, 9)
+                .frame(height: 22)
+                .background(Color.brand.opacity(scheme == .dark ? 0.24 : 0.12), in: Capsule())
+                .padding(10)
             }
         }
         .background(alignment: .bottom) {
@@ -913,6 +918,10 @@ private struct FilterChips: View {
     let newGroup: () -> Void
     let editGroup: (HistoryGroup) -> Void
     let deleteGroup: (HistoryGroup) -> Void
+    /// the kinds' order, as arranged by dragging (KindChipOrder)
+    @AppStorage("historyKindOrder") private var savedOrder = ""
+    /// the kind chip a dragged one is over
+    @State private var target: Dictation.Kind?
 
     var body: some View {
         // one line: when it doesn't fit, it scrolls sideways (every chip keeps its name)
@@ -934,11 +943,46 @@ private struct FilterChips: View {
     private var chips: some View {
         HStack(spacing: 6) {
             chip("All", icon: nil, kind: nil)
-            chip("Articles", icon: HistoryView.icon(.article), kind: .article)
-            chip("Keyboard", icon: HistoryView.icon(.keyboard), kind: .keyboard)
-            chip("Translation", icon: HistoryView.icon(.conversation), kind: .conversation)
-            chip("Voice", icon: HistoryView.icon(.voiceNote), kind: .voiceNote)
+            // the kinds in the user's order: a long tap picks a chip up, dropped on another it takes that place
+            ForEach(KindChipOrder.decode(savedOrder), id: \.self) { k in
+                movable(chip(Self.title(k), icon: HistoryView.icon(k), kind: k), k)
+            }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: target) { _, new in new != nil }
+    }
+
+    private static func title(_ k: Dictation.Kind) -> LocalizedStringKey {
+        switch k {
+        case .article: "Articles"
+        case .keyboard: "Keyboard"
+        case .conversation: "Translation"
+        case .voiceNote: "Voice"
+        }
+    }
+
+    private func move(_ k: Dictation.Kind, to t: Dictation.Kind) {
+        withAnimation(.snappy) { savedOrder = KindChipOrder.encode(KindChipOrder.move(k, to: t, in: KindChipOrder.decode(savedOrder))) }
+    }
+
+    /// A kind chip that can be picked up and dropped on another (as the group chips); VoiceOver: Move Left / Right.
+    private func movable(_ chip: some View, _ k: Dictation.Kind) -> some View {
+        let order = KindChipOrder.decode(savedOrder), i = order.firstIndex(of: k) ?? 0
+        return chip
+            // the chip it's dragged over makes room (a little larger), as a home screen icon does
+            .scaleEffect(target == k ? 1.08 : 1)
+            .animation(.snappy(duration: 0.2), value: target)
+            .draggable(KindChipOrder.encode([k])) {
+                self.chip(Self.title(k), icon: HistoryView.icon(k), kind: k).padding(4)
+            }
+            .dropDestination(for: String.self) { items, _ in
+                guard let from = items.first.flatMap(KindChipOrder.kind(named:)) else { return false }
+                move(from, to: k)
+                return true
+            } isTargeted: { over in
+                if over { target = k } else if target == k { target = nil }
+            }
+            .accessibilityAction(named: "Move Left") { if i > 0 { move(k, to: order[i - 1]) } }
+            .accessibilityAction(named: "Move Right") { if i + 1 < order.count { move(k, to: order[i + 1]) } }
     }
 
     private func chip(_ title: LocalizedStringKey, icon: String?, kind: Dictation.Kind?) -> some View {

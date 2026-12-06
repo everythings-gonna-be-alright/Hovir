@@ -176,7 +176,7 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.
-- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid.
+- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid. The kinds after All are in the user's order: a long tap picks one up, dropped on another it takes that place (`KindChipOrder`, saved as `historyKindOrder`; VoiceOver: Move Left / Right), as the group chips.
 - **Date filter.** The toolbar's filter button (filled while on): Any Time, Today, Last 7 Days, Last 30 Days, or
   Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
   tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).

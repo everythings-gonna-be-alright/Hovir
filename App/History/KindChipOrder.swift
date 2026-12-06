@@ -1,0 +1,39 @@
+import Foundation
+
+/// The order of History's kind chips after All, as the user arranged them (a long tap picks a chip up, dropped on
+/// another it takes that place), saved by name.
+enum KindChipOrder {
+    static let standard: [Dictation.Kind] = [.article, .keyboard, .conversation, .voiceNote]
+
+    private static func name(_ k: Dictation.Kind) -> String {
+        switch k {
+        case .article: "article"
+        case .keyboard: "keyboard"
+        case .conversation: "conversation"
+        case .voiceNote: "voiceNote"
+        }
+    }
+
+    /// a dragged chip's kind, from its name (nil: something else was dropped, a group chip)
+    static func kind(named n: String) -> Dictation.Kind? { standard.first { name($0) == n } }
+
+    static func encode(_ order: [Dictation.Kind]) -> String { order.map(name).joined(separator: ",") }
+
+    /// The saved order; kinds it doesn't name join at the end, in their standard order; unknown names are dropped.
+    static func decode(_ saved: String) -> [Dictation.Kind] {
+        var out: [Dictation.Kind] = []
+        for n in saved.split(separator: ",") {
+            if let k = standard.first(where: { name($0) == n }), !out.contains(k) { out.append(k) }
+        }
+        return out + standard.filter { !out.contains($0) }
+    }
+
+    /// `kind` dropped onto `target`: it takes the target's place.
+    static func move(_ kind: Dictation.Kind, to target: Dictation.Kind, in order: [Dictation.Kind]) -> [Dictation.Kind] {
+        guard kind != target, let from = order.firstIndex(of: kind), let to = order.firstIndex(of: target) else { return order }
+        var out = order
+        out.remove(at: from)
+        out.insert(kind, at: to)
+        return out
+    }
+}
