@@ -29,6 +29,9 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Space.l) {
+                    // the page's name and whether Hovir is set up (green: ready; amber: what's left, and its button)
+                    SetupStatusIntro(keyboardReady: keyboardReady)
+
                     // one card, a row per area: its name and what it's set to (the page itself explains)
                     SettingsCard {
                         link(DictationSettings(), "Dictation", symbol: "waveform.and.mic", color: SettingsTint.blue,
@@ -54,11 +57,7 @@ struct SettingsView: View {
 
                     TipJarSection(card: true)
 
-                    // is Hovir set up: its own card, solid green (ready) or amber (what's left), then About's rows
-                    SettingsHeading("About")
-                        .padding(.bottom, -Space.s)
-                    SetupStatusRow(keyboardReady: keyboardReady)
-                    SettingsSection {
+                    SettingsSection("About") {
                         // the welcome tour again, from its first page
                         SettingsAction("Welcome Tour", symbol: "hand.wave.fill", color: SettingsTint.grey) {
                             UserDefaults.standard.set(0, forKey: "onboardingStep")
@@ -89,17 +88,17 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.horizontal, Space.l)
-                .padding(.top, Space.xs)
+                .padding(.top, Space.s)
                 .padding(.bottom, Space.xl)
             }
             #if DEBUG
-            // HOVIR_SETTINGS=about: opened at the bottom (About, the setup row)
+            // HOVIR_SETTINGS=about: opened at the bottom (About)
             .defaultScrollAnchor(ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] == "about" ? .bottom : nil)
             #endif
             .readableColumn()
             .settingsBackground(.grey)
             // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
-            .navigationTitle("Hovir Settings")
+            .settingsTitle("Hovir Settings", inIntro: true)
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }

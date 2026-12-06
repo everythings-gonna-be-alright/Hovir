@@ -33,7 +33,6 @@ struct SettingsPage<Content: View>: View {
     var area: SettingsBackdrop.Tint = .grey
     var intro: Intro?
     @ViewBuilder var content: Content
-    @State private var introGone = false
 
     init(_ title: String, area: SettingsBackdrop.Tint = .grey, intro: Intro? = nil,
          @ViewBuilder content: () -> Content) {
@@ -56,32 +55,56 @@ struct SettingsPage<Content: View>: View {
             .padding(.top, intro == nil ? Space.xs : Space.s)
             .padding(.bottom, Space.xl)
         }
-        .onScrollGeometryChange(for: Bool.self) { g in
-            g.contentOffset.y + g.contentInsets.top > 90
-        } action: { _, gone in
-            withAnimation(.easeInOut(duration: 0.2)) { introGone = gone }
-        }
         .readableColumn()
         .settingsBackground(area)
-        .navigationTitle(title.localized)
-        .navigationBarTitleDisplayMode(intro == nil ? .large : .inline)
-        .toolbar {
-            if intro != nil {
-                ToolbarItem(placement: .principal) {
-                    Text(title.localized).font(.headline).opacity(introGone ? 1 : 0)
+        .settingsTitle(title, inIntro: intro != nil)
+    }
+}
+
+/// The page's title: large, or (`inIntro`) inside the page's intro block, shown small in the bar only once the block
+/// has scrolled away.
+private struct SettingsTitle: ViewModifier {
+    let title: String
+    let inIntro: Bool
+    @State private var introGone = false
+
+    func body(content: Content) -> some View {
+        if inIntro {
+            content
+                .onScrollGeometryChange(for: Bool.self) { g in
+                    g.contentOffset.y + g.contentInsets.top > 90
+                } action: { _, gone in
+                    withAnimation(.easeInOut(duration: 0.2)) { introGone = gone }
                 }
-            }
+                .navigationTitle(title.localized)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(title.localized).font(.headline).opacity(introGone ? 1 : 0)
+                    }
+                }
+        } else {
+            content
+                .navigationTitle(title.localized)
+                .navigationBarTitleDisplayMode(.large)
         }
     }
 }
 
-/// The block at the top of a sub-page: the area's icon, larger, its name and one sentence on what the page is for,
-/// on glass tinted with the area's own colour, so each page is recognisably its area.
-struct SettingsIntro: View {
+extension View {
+    /// a Settings page's title: large, or inside its intro block (see `SettingsTitle`)
+    func settingsTitle(_ title: String, inIntro: Bool) -> some View {
+        modifier(SettingsTitle(title: title, inIntro: inIntro))
+    }
+}
+
+/// The block at the top of a page: the area's icon, larger, the page's name and, under it, one sentence on what the
+/// page is for (or, on the main page, the setup status), on glass tinted with the area's own colour.
+struct SettingsIntro<Detail: View>: View {
     let title: String
     let symbol: String
     let color: Color
-    let text: String
+    @ViewBuilder var detail: Detail
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -91,20 +114,35 @@ struct SettingsIntro: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(color.gradient, in: .circle)
+                .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title.localized)
                     .font(.title2.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
-                Text(text.localized)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary.opacity(0.75))
-                    .fixedSize(horizontal: false, vertical: true)
+                detail
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
         .settingsSurface(tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
+    }
+}
+
+extension SettingsIntro where Detail == SettingsIntroText {
+    init(title: String, symbol: String, color: Color, text: String) {
+        self.init(title: title, symbol: symbol, color: color) { SettingsIntroText(text: text) }
+    }
+}
+
+/// the intro's sentence
+struct SettingsIntroText: View {
+    let text: String
+    var body: some View {
+        Text(text.localized)
+            .font(.subheadline)
+            .foregroundStyle(.primary.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -571,7 +609,7 @@ struct SettingsRowPress: ButtonStyle {
 
 /// Settings › About: is Hovir set up? A card of its own, set apart quietly by a pale wash of its colour (not a solid
 /// block): green when everything is ready (a seal), amber while something's left (what, and the next step's button).
-struct SetupStatusRow: View {
+struct SetupStatusIntro: View {
     let keyboardReady: Bool
     @ObservedObject private var natural = NaturalVoice.shared
     @State private var mic = AVAudioApplication.shared.recordPermission
@@ -588,25 +626,24 @@ struct SetupStatusRow: View {
     }
 
     private var tint: Color { left.isEmpty ? SettingsTint.green : SettingsTint.amber }
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: 14) {
-            SettingsGlyph(symbol: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark", color: tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
-                Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
-                                  : String(format: "Still to do: %@".localized,
-                                           left.map(\.localized).joined(separator: " · ")))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        SettingsIntro(title: "Hovir Settings", symbol: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark",
+                      color: tint) {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
+                        .font(.subheadline.weight(.semibold))
+                    Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
+                                      : String(format: "Still to do: %@".localized,
+                                               left.map(\.localized).joined(separator: " · ")))
+                        .font(.subheadline)
+                        .foregroundStyle(.primary.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                next
             }
-            Spacer(minLength: Space.s)
-            next
         }
-        .settingsRow()
-        .settingsSurface(tint: tint.opacity(scheme == .dark ? 0.22 : 0.14))
         .accessibilityElement(children: .contain)
         .onChange(of: scenePhase) { if scenePhase == .active { mic = AVAudioApplication.shared.recordPermission } }
         .animation(.smooth, value: left)
