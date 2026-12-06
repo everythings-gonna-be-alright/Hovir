@@ -24,10 +24,13 @@ enum SettingsTint {
 /// A settings page: its cards in a scroll view on the page colour, in the readable column, under a large title.
 struct SettingsPage<Content: View>: View {
     let title: String
+    /// the page's light, rising from the bottom as on the main screen: the area's colour
+    var tint: Color = SettingsTint.grey
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, tint: Color = SettingsTint.grey, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.tint = tint
         self.content = content()
     }
 
@@ -39,7 +42,7 @@ struct SettingsPage<Content: View>: View {
                 .padding(.bottom, Space.xl)
         }
         .readableColumn()
-        .background(Color.page.ignoresSafeArea())
+        .settingsBackground(tint)
         .navigationTitle(title.localized)
         // a large title, as the main page's: the cards start at the same height on every page
         .navigationBarTitleDisplayMode(.large)
@@ -123,6 +126,18 @@ struct SettingsCard<Content: View>: View {
 }
 
 extension View {
+    /// Settings' background: the page colour with the main screen's light rising from the bottom (`ButtonLight`,
+    /// still and dimmed), in `tint`: grey on Settings' main page, the area's colour on each of its pages.
+    func settingsBackground(_ tint: Color) -> some View {
+        background {
+            ZStack {
+                Color.page
+                ButtonLight(fromBottom: 60, ambient: true, tint: tint)
+            }
+            .ignoresSafeArea()
+        }
+    }
+
     /// Settings' flat surface: a soft solid fill on the page (History's flat bubbles' grey), no glass, no shadow,
     /// no gradient. Glass is for controls floating above content (the tab bar, the player's controls), not for
     /// the content itself.

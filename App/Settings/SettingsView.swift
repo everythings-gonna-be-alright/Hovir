@@ -95,7 +95,7 @@ struct SettingsView: View {
             .defaultScrollAnchor(ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] == "about" ? .bottom : nil)
             #endif
             .readableColumn()
-            .background(Color.page.ignoresSafeArea())
+            .settingsBackground(SettingsTint.grey)
             // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
             .navigationTitle("Hovir Settings")
             #if DEBUG
@@ -156,7 +156,7 @@ private struct DictationSettings: View {
     @State private var replacementCount = Bridge.replacements.count
 
     var body: some View {
-        SettingsPage("Dictation") {
+        SettingsPage("Dictation", tint: SettingsTint.blue) {
             SettingsIntro(symbol: "waveform.and.mic", color: SettingsTint.blue,
                           text: "How Hovir hears you: the language, when it stops, and fixing what it heard.")
             // how it listens: the language, when it stops, what happens to the text
@@ -296,7 +296,7 @@ private struct VoiceMemoSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Recordings") {
+        SettingsPage("Recordings", tint: SettingsTint.red) {
             SettingsIntro(symbol: "recordingtape", color: SettingsTint.red,
                           text: "Keep your voice with the text, to listen back later. It stays on this iPhone.")
             // the one switch: everything else only matters when it's on
@@ -339,7 +339,7 @@ private struct TranslationSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Translation") {
+        SettingsPage("Translation", tint: SettingsTint.green) {
             SettingsIntro(symbol: "translate", color: SettingsTint.green,
                           text: "Speak one language, get the other, translated on this iPhone.")
             // which two languages: the same chooser as holding Translate on the main screen
@@ -392,7 +392,7 @@ struct VoiceSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Voice") {
+        SettingsPage("Voice", tint: SettingsTint.violet) {
             SettingsIntro(symbol: "person.wave.2.fill", color: SettingsTint.violet,
                           text: "The voice that reads translations, web pages and History aloud.")
             SettingsSection("Natural Voice") {
@@ -619,7 +619,7 @@ private struct KeyboardSettings: View {
     @State private var micGrey = Bridge.keyboardMicGrey
 
     var body: some View {
-        SettingsPage("Keyboard") {
+        SettingsPage("Keyboard", tint: SettingsTint.amber) {
             SettingsIntro(symbol: "keyboard.fill", color: SettingsTint.amber,
                           text: "Hovir's keyboard, for dictating in any app: its look and its languages.")
             SettingsSection {
@@ -749,7 +749,7 @@ private struct HistorySettings: View {
     @State private var confirmFirst = false
 
     var body: some View {
-        SettingsPage("History") {
+        SettingsPage("History", tint: SettingsTint.teal) {
             SettingsIntro(symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90", color: SettingsTint.teal,
                           text: "Everything you dictate, kept only on this iPhone.")
             SettingsSection {

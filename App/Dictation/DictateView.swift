@@ -664,6 +664,8 @@ struct ButtonLight: View {
     var warm: Double = 0
     /// 0…1 violet in place of blue: the welcome tour's sharing page (warm + violet ≤ 1)
     var violet: Double = 0
+    /// a colour of its own in place of blue (Settings: grey on its main page, each area's colour on its page)
+    var tint: Color? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -694,7 +696,11 @@ struct ButtonLight: View {
                 let t = context.date.timeIntervalSinceReferenceDate
                 ZStack {
                     // blue at rest and red while recording, cross-faded (colours themselves don't animate smoothly)
-                    light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
+                    if let tint {
+                        light(deep: tint, core: tint.mix(with: .white, by: 0.45), w: w, t: t)
+                    } else {
+                        light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
+                    }
                     if violet > 0 {
                         light(deep: .violetDeep, core: .violetCore, w: w, t: t).opacity(on ? 0 : violet)
                     }
