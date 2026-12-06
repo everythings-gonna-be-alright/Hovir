@@ -467,6 +467,19 @@ final class NaturalVoice: NSObject, ObservableObject {
     /// engine, voice, language and text. A few at most. Queue only.
     nonisolated(unsafe) private var prepared: [String: Ahead] = [:]
     nonisolated(unsafe) private var preparedOrder: [String] = []
+    /// The line being read while its audio is still being made: it has the queue to itself. Lines made ahead for
+    /// later wait (`parked`) until it's done or stopped; sharing the CPU with them, it fell behind the player and
+    /// the reading went silent while its clock ran on.
+    nonisolated(unsafe) private var reading: Ahead?
+    nonisolated(unsafe) private var parked: [() -> Void] = []
+
+    /// `ahead` no longer needs the queue to itself: what was waiting carries on. Queue only.
+    private func resumeParked(after ahead: Ahead? = nil) {
+        if let ahead { guard reading === ahead else { return }; reading = nil }
+        let waiting = parked
+        parked = []
+        for step in waiting { queue.async(execute: step) }
+    }
 
     /// One line's audio being made ahead, piece by piece. Queue only.
     private final class Ahead {
@@ -543,12 +556,15 @@ final class NaturalVoice: NSObject, ObservableObject {
         #endif
         func step(_ k: Int) {
             if let reader = ahead.claimedBy {
-                if !requests.isCurrent(reader) { return }
-            } else if prepared[key] !== ahead {
-                return
+                if !requests.isCurrent(reader) { resumeParked(after: ahead); return }
+            } else {
+                if prepared[key] !== ahead { return }
+                // a line being read comes first
+                if let other = reading, other !== ahead { parked.append { step(k) }; return }
             }
             guard k < pieces.count else {
                 ahead.done = true
+                resumeParked(after: ahead)
                 #if DEBUG
                 Self.log("prepared ahead: \(ahead.pieces.reduce(0) { $0 + $1.count } * 1000 / rate) ms of audio in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
                 #endif
@@ -588,6 +604,11 @@ final class NaturalVoice: NSObject, ObservableObject {
         ahead.claimedBy = mine
         let ready = ahead.pieces, done = ahead.done
         ahead.delivered = ready.count
+        if !done {
+            // it has the queue now (its own next step may be among the waiting ones)
+            reading = ahead
+            resumeParked()
+        }
         DispatchQueue.main.async {
             guard self.requests.isCurrent(mine) else { return }
             for (n, samples) in ready.enumerated() { self.enqueue(samples, sampleRate: ahead.rate, restart: n == 0) }
@@ -614,6 +635,8 @@ final class NaturalVoice: NSObject, ObservableObject {
             self.stressor = nil
             self.prepared = [:]
             self.preparedOrder = []
+            self.reading = nil
+            self.parked = []
         }
     }
 
@@ -707,6 +730,9 @@ final class NaturalVoice: NSObject, ObservableObject {
             audioEngine.connect(timePitch, to: audioEngine.mainMixerNode, format: format)
             engineFormat = format
         }
+        #if DEBUG
+        Self.log("enqueue \(samples.count * 1000 / sampleRate) ms restart=\(restart) request=\(requests.current) pending=\(pending)")
+        #endif
         if restart { playerNode.stop(); pending = 0; allQueued = false }
         if !audioEngine.isRunning { try? audioEngine.start() }
         pending += 1
