@@ -525,7 +525,10 @@ private struct CustomVoicesSection: View {
                 .settingsRow()
                 SettingsDivider()
             }
-            SettingsAction("Add Voice…", symbol: "plus", color: SettingsTint.grey) { importing = true }
+            SettingsAction("Add Voice…", detail: "A Supertonic voice file (.json)", symbol: "plus",
+                           color: SettingsTint.grey) { importing = true }
+        } footer: {
+            Text("Pick one from Files, and the Natural Voice reads in it.")
         }
         .confirmationDialog("Delete this voice?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible, presenting: pendingDelete) { v in

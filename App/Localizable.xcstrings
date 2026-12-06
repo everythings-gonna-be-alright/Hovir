@@ -30041,6 +30041,98 @@
           }
         }
       }
+    },
+    "A Supertonic voice file (.json)": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл голосу Supertonic (.json)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo de voz de Supertonic (.json)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un file di voce Supertonic (.json)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um ficheiro de voz Supertonic (.json)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um arquivo de voz Supertonic (.json)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier de voix Supertonic (.json)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Supertonic-Stimmdatei (.json)"
+          }
+        }
+      }
+    },
+    "Pick one from Files, and the Natural Voice reads in it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть його у Файлах — і природний голос читатиме ним."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige uno en Archivos y la voz natural leerá con él."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegline uno da File e la voce naturale leggerà con quella."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um em Ficheiros e a voz natural passa a ler com ele."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um em Arquivos e a voz natural passa a ler com ele."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez-en un dans Fichiers, et la voix naturelle lira avec."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählen Sie eine in „Dateien“, und die natürliche Stimme liest damit."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
