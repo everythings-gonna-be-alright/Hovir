@@ -95,9 +95,9 @@ struct KeyboardCheckBanner: View {
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "keyboard")
-                    .font(.title3)
-                    .foregroundStyle(.primary)   // black / white: a note, not a call to action
+                // a warning: "!" on an orange circle, as Settings' "Almost ready"
+                SettingsGlyph(symbol: "exclamationmark", color: SettingsTint.amber)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Check the Hovir Keyboard").font(.subheadline.weight(.semibold))
                     Text("After an update iOS can turn off its Full Access. If the keyboard's mic doesn't work, turn Allow Full Access off and on.")
