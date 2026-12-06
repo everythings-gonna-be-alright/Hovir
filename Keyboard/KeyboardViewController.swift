@@ -101,6 +101,8 @@ final class KeyboardViewController: UIInputViewController {
         model.layout = Bridge.keyboardLayout
         model.haptics = Bridge.keyboardHaptics
         model.micGrey = Bridge.keyboardMicGrey
+        FullKeyboard.glassKeys = !Bridge.keyboardClassicKeys
+        model.glassKeys = FullKeyboard.glassKeys
         // back in the same text field after a keyboard switch: iOS adds space above us (see switchBackPadding);
         // a switch from another keyboard in a new field is detected in viewDidLayoutSubviews
         currentDocument = Self.documentID(of: textDocumentProxy)  // fresh each appearance

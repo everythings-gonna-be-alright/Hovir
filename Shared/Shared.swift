@@ -459,6 +459,18 @@ extension Bridge {
         }
     }
 
+    private static var classicKeysURL: URL { dir.appendingPathComponent("keys-classic") }
+
+    /// The full keyboard's keys: Liquid Glass (a sheen and a light rim, rounder; the default) or classic (flat, as
+    /// iOS's own) (Settings › Key Style).
+    static var keyboardClassicKeys: Bool {
+        get { FileManager.default.fileExists(atPath: classicKeysURL.path) }
+        set {
+            if newValue { FileManager.default.createFile(atPath: classicKeysURL.path, contents: Data()) }
+            else { try? FileManager.default.removeItem(at: classicKeysURL) }
+        }
+    }
+
     private static var micGreyURL: URL { dir.appendingPathComponent("mic-grey") }
 
     /// The full keyboard's mic key in grey (like the other keys) instead of blue (Settings › Mic Key Color).

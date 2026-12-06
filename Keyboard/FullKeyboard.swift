@@ -114,8 +114,10 @@ struct FullKeyboard: View {
     /// keyboard's height there, ~201 pt; taller keys squeezed the suggestion strip).
     static var keyHeight: CGFloat { KeyboardView.landscape ? 31.6 : 43 }
     static var rowGap: CGFloat { KeyboardView.landscape ? 8.4 : 11 }
-    /// a little rounder than iOS 18's 8.5: iOS 26's softer keys
-    static let keyRadius: CGFloat = 10
+    /// Settings › Key Style: Liquid Glass keys (the default) or classic flat ones; read as the keyboard appears
+    static var glassKeys = true
+    /// glass keys a little rounder (iOS 26's softer keys); classic as iOS's own
+    static var keyRadius: CGFloat { glassKeys ? 10 : 8.5 }
     static let sideMargin: CGFloat = 6
     /// The whole keyboard's height (the controller sizes the view to this, so nothing floats above the bottom).
     /// The suggestion strip, which is also the room above the top row for its key callouts (iOS clips anything
@@ -498,7 +500,7 @@ struct FullKeyboard: View {
             // the stop face only once recording has really started (not on the press that starts it)
             MicKeyFace(listening: model.listening && !model.stopPending, finishing: model.finishing && !model.showsRecording, pressed: pressed.contains(.mic),
                        starting: model.micPending && !model.listening && !model.stopPending,
-                       level: CGFloat(model.levels.last ?? 0), grey: model.micGrey)
+                       level: CGFloat(model.levels.last ?? 0), grey: model.micGrey, glass: model.glassKeys)
                 // rewriting: the spinner in the mic's place (the mic itself hidden)
                 .opacity(model.rewriting ? 0 : 1)
                 .overlay { if model.rewriting { ProgressView().controlSize(.small).tint(.primary) } }
@@ -680,7 +682,7 @@ struct FullKeyboard: View {
             // characters: Apple's callout (the key grows a bubble above it with the character); other keys
             // brighten while held
             // a Liquid Glass face (the mic key, drawn clear here, has its own)
-            .background(KeyFace(fill: fill ?? (isDown ? Color.keyPressed : Color.keyGlass), rim: fill != .clear))
+            .background(KeyFace(fill: fill ?? (isDown ? Color.keyPressed : Color.keyGlass), rim: fill != .clear && model.glassKeys))
             .overlay(alignment: .bottomLeading) {
                 if altPanelKey == k, let w = width {
                     // above the key (top row: as high as the room above it allows), its first choice centred on it

@@ -111,6 +111,8 @@ struct MicKeyFace: View {
     let level: CGFloat
     /// Settings › Mic Key Color: a plain key face (grey) instead of blue
     var grey = false
+    /// Settings › Key Style: the glass sheen and rim on its face
+    var glass = true
     /// recording's colour: the app's red (the grey key: grey)
     private var recording: Color { grey ? .micGreyTint : .live }
     /// 1 right after recording stops, fading to 0: the flash inside the key
@@ -153,7 +155,7 @@ struct MicKeyFace: View {
             // stopping: a soft flash, inside the key's shape
             shape.fill(Color.white.opacity(0.35 * flash))
             // as glass: a sheen from the top and a light rim (the other keys' rim, brighter on the colour)
-            if !grey {
+            if !grey && glass {
                 shape.fill(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
                     .allowsHitTesting(false)
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.12), .white.opacity(0.05)],
