@@ -69,6 +69,7 @@ struct VoiceKeyboard: View {
                 // recording is shown from the press (showsRecording), not when the engine confirms it ~0.5 s later:
                 // the button reacts at once, like the full layout's mic key
                 side(0) {
+                    // mirrored: by the mic at its right edge
                     SmoothWaveform(levels: model.levels, active: model.showsRecording, tint: .mic)
                         .scaleEffect(x: -1)
                 }

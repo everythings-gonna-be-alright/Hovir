@@ -83,80 +83,63 @@ struct Aura: View {
     }
 }
 
-/// A finer, smoother voice waveform: many thin bars that glide, newest at the right. The levels arrive in steps
-/// (~10 a second); each one is time-stamped as it comes, and every frame the bars read the voice at their own moment
-/// in the last `window` seconds, eased between those steps: the wave flows to the left instead of jumping bar by bar.
-/// Drawn in one Canvas (one layer, cheap in the keyboard), at the display's rate only while `active`.
+/// A finer, smoother voice waveform, full width from the first word: every bar answers the voice at once (no
+/// history scrolling in from one edge). The loudness follows the voice (quick to rise, slower to fall); across the
+/// bars, a few slow waves moving at different speeds give each its own height, so it reads as a living voice and
+/// not a meter. Tallest by the mic (the canvas's leading edge), smaller outwards. Drawn in one Canvas (one layer,
+/// cheap in the keyboard), at the display's rate only while `active`.
 struct SmoothWaveform: View {
     var levels: [Float]
     var active: Bool
     var tint: Color = .live
-    /// seconds of voice across the width
-    var window: Double = 2.4
     var barWidth: CGFloat = 2
     var gap: CGFloat = 2
 
-    @State private var history = WaveHistory()
+    @State private var loudness = Loudness()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: !active || reduceMotion)) { context in
-            let now = context.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(paused: !active)) { context in
+            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
             Canvas { g, size in
+                let level = loudness.step(toward: Double(levels.last ?? 0), at: context.date.timeIntervalSinceReferenceDate)
                 let pitch = barWidth + gap
                 let count = max(1, Int((size.width + gap) / pitch))
                 let mid = size.height / 2
                 for i in 0..<count {
-                    // i = 0 at the right edge (now), older to the left
-                    let t = now - 0.12 - Double(i) / Double(count) * window
-                    let v = reduceMotion ? history.latest(back: i) : history.value(at: t)
-                    // a little height even in silence, the rest from the voice (a soft curve: quiet sounds show)
-                    let h = max(barWidth, CGFloat(pow(Double(v), 0.8)) * size.height)
-                    let x = size.width - CGFloat(i) * pitch - barWidth
-                    let rect = CGRect(x: x, y: mid - h / 2, width: barWidth, height: h)
-                    // fading out to the left: the newest strongest
-                    let fade = 1 - Double(i) / Double(count)
+                    // 0 by the mic, 1 at the far end
+                    let x = Double(i) / Double(max(1, count - 1))
+                    // each bar's share of the voice: slow waves across the bars, moving at their own speeds
+                    let w = 0.5 * sin(x * 9.0 - t * 5.0) + 0.3 * sin(x * 17.0 + t * 7.3) + 0.2 * sin(x * 4.1 - t * 2.1)
+                    let shape = 0.55 + 0.45 * w           // 0.1…1
+                    let taper = 1 - 0.35 * x              // tallest by the mic
+                    let v = level * shape * taper
+                    let h = max(barWidth, CGFloat(v) * size.height)
+                    let rect = CGRect(x: CGFloat(i) * pitch, y: mid - h / 2, width: barWidth, height: h)
                     g.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                           with: .color(tint.opacity(0.18 + 0.82 * fade * fade)))
+                           with: .color(tint.opacity(1 - 0.55 * x)))
                 }
             }
         }
-        .onChange(of: levels) { _, new in
-            if let v = new.last { history.add(v) }
-        }
-        .onChange(of: active) { _, on in if on { history.reset() } }
+        .onChange(of: active) { _, on in if on { loudness.reset() } }
         .accessibilityHidden(true)
     }
 }
 
-/// The voice's recent levels with the moment each arrived, read back smoothly at any moment.
-final class WaveHistory {
-    private var samples: [(t: Double, v: Float)] = []
-    private static let floor: Float = 0.05
+/// The voice's loudness as the waveform shows it: rising quickly to a louder level, falling back slowly (a voice
+/// between syllables doesn't drop to nothing), a little lifted so quiet speech shows.
+final class Loudness {
+    private var value = 0.0
+    private var last: Double?
 
-    func add(_ v: Float) {
-        let now = Date.timeIntervalSinceReferenceDate
-        samples.append((now, max(Self.floor, min(1, v))))
-        // a few seconds is all any width shows
-        if let first = samples.first, now - first.t > 6 { samples.removeFirst(samples.count / 4) }
-    }
+    func reset() { value = 0; last = nil }
 
-    func reset() { samples.removeAll() }
-
-    /// the level at `t`, eased (smoothstep) between the two levels around it; silence before the first
-    func value(at t: Double) -> Float {
-        guard let last = samples.last else { return Self.floor }
-        if t >= last.t { return last.v }
-        guard let j = samples.lastIndex(where: { $0.t <= t }) else { return Self.floor }
-        let a = samples[j], b = samples[j + 1]
-        let u = Float((t - a.t) / max(0.001, b.t - a.t))
-        let s = u * u * (3 - 2 * u)
-        return a.v + (b.v - a.v) * s
-    }
-
-    /// Reduce Motion: plain steps, the `back`th level from the newest
-    func latest(back: Int) -> Float {
-        let i = samples.count - 1 - back
-        return i >= 0 ? samples[i].v : Self.floor
+    func step(toward target: Double, at now: Double) -> Double {
+        let dt = min(0.1, max(0, now - (last ?? now)))
+        last = now
+        let goal = min(1, 1.3 * pow(max(0, min(1, target)), 0.7))  // ordinary speech near the full height
+        let rate = goal > value ? 18.0 : 5.0        // per second: quick up, slower down
+        value += (goal - value) * min(1, rate * dt)
+        return max(0.06, value)
     }
 }
