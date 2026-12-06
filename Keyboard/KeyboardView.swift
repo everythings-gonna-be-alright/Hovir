@@ -60,7 +60,7 @@ struct VoiceKeyboard: View {
     /// the hold opened the menu: the button's tap on lift is not a tap
     @State private var swallowTap = false
     private static let hold: TimeInterval = 0.3
-    /// each side's waveform: wide, most of the room beside the mic (two of them + the 84 pt mic fit a 375 pt screen)
+    /// each side of the mic: wide, most of the room beside it (two of them + the 84 pt mic fit a 375 pt screen)
     static let waveWidth: CGFloat = 128
     /// the language tag's and delete key's distance from the keyboard's sides (its corners are well rounded)
     static let corner: CGFloat = 18
@@ -70,12 +70,7 @@ struct VoiceKeyboard: View {
             HStack(spacing: 12) {
                 // recording is shown from the press (showsRecording), not when the engine confirms it ~0.5 s later:
                 // the button reacts at once, like the full layout's mic key
-                side(0) {
-                    // mirrored: by the mic at its right edge
-                    SmoothWaveform(levels: model.levels, active: model.showsRecording,
-                                   tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
-                        .scaleEffect(x: -1)
-                }
+                side(0)
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
                        working: (model.finishing && !model.showsRecording) || model.rewriting,
                        level: model.level, size: OrbSize.keyboard, glowRecording: true) {
@@ -99,10 +94,25 @@ struct VoiceKeyboard: View {
                             }
                             .onEnded { _ in touchUp() }
                     )
-                side(1) {
-                    SmoothWaveform(levels: model.levels, active: model.showsRecording,
-                                   tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
+                side(1)
+            }
+            // the voice: one waveform across the row, passing under the mic, tallest at the middle and going out both
+            // ways; sharp out at the sides, melting into a blur as it nears the button
+            .background {
+                ZStack {
+                    voiceWave
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.27),
+                                                     .init(color: .clear, location: 0.38), .init(color: .clear, location: 0.62),
+                                                     .init(color: .black, location: 0.73), .init(color: .black, location: 1)],
+                                             startPoint: .leading, endPoint: .trailing))
+                    voiceWave
+                        .blur(radius: 5)
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 0.36),
+                                                     .init(color: .black, location: 0.64), .init(color: .clear, location: 0.75)],
+                                             startPoint: .leading, endPoint: .trailing))
                 }
+                // pressed, the mic not live yet: faint (when they turn full, speak)
+                .opacity(model.showsRecording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
             }
             .opacity(model.hasFullAccess ? 1 : 0.4)
             .animation(.smooth(duration: 0.2), value: model.showsRecording)
@@ -157,13 +167,21 @@ struct VoiceKeyboard: View {
 }
 
 extension VoiceKeyboard {
-    /// One side of the mic: the waveform while recording, or (menu open) its option: ↺ left, ✦ right.
-    @ViewBuilder private func side<W: View>(_ i: Int, @ViewBuilder waveform: () -> W) -> some View {
+    /// The row's waveform: two halves, each from the middle outwards
+    private var voiceWave: some View {
+        HStack(spacing: 0) {
+            SmoothWaveform(levels: model.levels, active: model.showsRecording,
+                           tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
+                .scaleEffect(x: -1)  // mirrored: from the middle out to the left
+            SmoothWaveform(levels: model.levels, active: model.showsRecording,
+                           tint: model.showsRecording ? .live : .mic, glow: model.showsRecording)
+        }
+        .frame(height: 34)
+    }
+
+    /// One side of the mic's room (the waveform runs under the row): with the menu open, its option: ↺ left, ✦ right.
+    @ViewBuilder private func side(_ i: Int) -> some View {
         ZStack {
-            waveform()
-                .frame(width: Self.waveWidth, height: 34)
-                // pressed, the mic not live yet: faint (when they turn full, speak)
-                .opacity(model.showsRecording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
             if redoMenu, i == 0 || model.canRewrite {
                 HStack(spacing: 6) {
                     // the cursor inside the message: from there
