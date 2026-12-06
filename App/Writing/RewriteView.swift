@@ -54,6 +54,7 @@ struct RewriteView: View {
                     .padding(.bottom, 32)   // the last line clears the floating buttons
                     .animation(.smooth, value: result)
                 }
+                    .readableColumn()
                 // Liquid Glass: the text scrolls on under the floating buttons, softly faded at the edge
                 .softScrollEdge(.bottom)
                 .bottomBar { actions }

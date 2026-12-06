@@ -630,60 +630,63 @@ struct ListenView: View {
 
     private func reader(_ session: ReadingSession) -> some View {
         VStack(spacing: 0) {
-            // Now Playing: what's playing as a card (the site's initial, the title, where in it; a recording: its
-            // date and length)
-            if model.recording != nil {
-                NowPlayingCard(kind: ListenFacts.kind(model), title: "Recording".localized,
-                               subtitle: [model.recordedAt?.formatted(date: .abbreviated, time: .shortened),
-                                          model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil, queuePosition]
-                                   .compactMap { $0 }.joined(separator: " · "))
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 6)
-            } else if hasHeadline {
-                // as a recording's card: what it is, how long, where in the queue (the site and title are on the page)
-                NowPlayingCard(kind: ListenFacts.kind(model), title: HistoryView.name(.article),
-                               subtitle: [Self.clock(ListenFacts.duration(model, session)), queuePosition]
-                                   .compactMap { $0 }.joined(separator: " · "))
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 6)
-            } else {
-                NowPlayingCard(kind: ListenFacts.kind(model), title: title,
-                               subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 6)
-            }
-            if session.voiceFailed {
-                // the voice couldn't play a line: stopped there, rather than racing on in silence
-                Label("Couldn't play this paragraph. Tap ▶ to try again.", systemImage: "speaker.slash")
-                    .font(.footnote)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                // Now Playing: what's playing as a card (the site's initial, the title, where in it; a recording: its
+                // date and length)
+                if model.recording != nil {
+                    NowPlayingCard(kind: ListenFacts.kind(model), title: "Recording".localized,
+                                   subtitle: [model.recordedAt?.formatted(date: .abbreviated, time: .shortened),
+                                              model.recordingDuration > 0 ? Self.clock(model.recordingDuration) : nil, queuePosition]
+                                       .compactMap { $0 }.joined(separator: " · "))
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
+                } else if hasHeadline {
+                    // as a recording's card: what it is, how long, where in the queue (the site and title are on the page)
+                    NowPlayingCard(kind: ListenFacts.kind(model), title: HistoryView.name(.article),
+                                   subtitle: [Self.clock(ListenFacts.duration(model, session)), queuePosition]
+                                       .compactMap { $0 }.joined(separator: " · "))
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
+                } else {
+                    NowPlayingCard(kind: ListenFacts.kind(model), title: title,
+                                   subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
+                }
+                if session.voiceFailed {
+                    // the voice couldn't play a line: stopped there, rather than racing on in silence
+                    Label("Couldn't play this paragraph. Tap ▶ to try again.", systemImage: "speaker.slash")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 14))
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                }
+                if session.translationFailed, let to = model.target {
+                    // no language pack yet: read as written, and offer the download
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.bubble")
+                        Text("Translation isn't downloaded yet, so it's read as written.")
+                            .font(.footnote)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button("Download") {
+                            download = .init(source: Locale.Language(identifier: session.article.lang),
+                                             target: Locale.Language(identifier: to))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .glassButtonStyle()
+                    }
                     .padding(12)
                     .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 14))
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-            }
-            if session.translationFailed, let to = model.target {
-                // no language pack yet: read as written, and offer the download
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.bubble")
-                    Text("Translation isn't downloaded yet, so it's read as written.")
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Download") {
-                        download = .init(source: Locale.Language(identifier: session.article.lang),
-                                         target: Locale.Language(identifier: to))
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .glassButtonStyle()
                 }
-                .padding(12)
-                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 14))
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
             }
+            .readableColumn(scroll: false)  // large screens: over the text's column
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
@@ -702,6 +705,7 @@ struct ListenView: View {
                     .padding(20)
                     .padding(.bottom, 28)   // clear of the fade at the end (fadingEdges)
                 }
+                .readableColumn()
                 .scrollPosition($scroll)
                 .onScrollGeometryChange(for: CGSize.self) { CGSize(width: $0.visibleRect.height, height: $0.contentOffset.y) } action: { _, g in
                     geo.visible = g.width; geo.offset = g.height
@@ -739,7 +743,10 @@ struct ListenView: View {
                 // Liquid Glass: the controls float on the page as a bar, the faint trace of the text under them
                 // softened by the system's edge, so the glass has something to bend
                 .bottomBar {
-                    if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    Group {
+                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+                    }
+                    .readableColumn(scroll: false)
                 }
                 .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)

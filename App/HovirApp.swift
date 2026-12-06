@@ -255,6 +255,9 @@ struct RootView: View {
         .tint(.primary)
         // something reading with its player swiped down: a Liquid Glass mini player above the tab bar
         .miniPlayer(nowPlaying)
+        #if DEBUG
+        .modifier(FakeFoldMark())  // HOVIR_FAKE_FOLD: where the pretend fold runs
+        #endif
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
         #if DEBUG
         .task {
@@ -329,6 +332,8 @@ struct RootView: View {
             if let model = nowPlaying.model {
                 ListenView(model: model)
                     .id(ObjectIdentifier(model))
+                    // large screens (iPhone Duo unfolded): the full-height page, not a small card in the middle
+                    .presentationSizing(.page)
                     // our own grab handle, a little lower than the system's (which can't be moved)
                     .presentationDragIndicator(.hidden)
                     .overlay(alignment: .top) {

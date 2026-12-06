@@ -130,6 +130,7 @@ struct SettingsView: View {
                         .padding(.top, Space.s)
                 }
             }
+                .readableColumn()
             .navigationTitle("Settings")
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
@@ -235,6 +236,7 @@ private struct DictationSettings: View {
                 Text("Fixes words it often gets wrong, in the app and the keyboard.")
             }
         }
+            .readableColumn()
         .navigationTitle("Dictation")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { replacementCount = Bridge.replacements.count }
@@ -289,6 +291,7 @@ private struct WordReplacementsView: View {
                 }
             }
         }
+            .readableColumn()
         .navigationTitle("Word Replacements")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if !list.isEmpty { EditButton() } }
@@ -382,6 +385,7 @@ private struct VoiceMemoSettings: View {
                 }
             }
         }
+            .readableColumn()
         .navigationTitle("Recordings")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -429,6 +433,7 @@ private struct TranslationSettings: View {
 
             LanguagePacksSection()
         }
+            .readableColumn()
         .navigationTitle("Translation")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -541,6 +546,7 @@ private struct VoiceSettings: View {
 
             UkrainianVoiceSection()
         }
+            .readableColumn()
         .navigationTitle("Voice")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { natural.preload() }
@@ -797,6 +803,7 @@ private struct KeyboardSettings: View {
                 Text("Pick a language for each. Add keyboards in Settings › General › Keyboard; switch with \(Image(systemName: "globe")).")
             }
         }
+            .readableColumn()
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -910,6 +917,7 @@ private struct HistorySettings: View {
                 }
             }
         }
+            .readableColumn()
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -993,6 +1001,7 @@ struct AcknowledgementsView: View {
             }
             .padding(.vertical, Space.xs)
         }
+            .readableColumn()
         .navigationTitle("Acknowledgements")
         .navigationBarTitleDisplayMode(.inline)
     }

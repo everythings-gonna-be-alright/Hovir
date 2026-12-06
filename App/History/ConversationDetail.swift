@@ -71,6 +71,7 @@ struct ConversationDetail: View {
                     .phraseActions(p.phrase, remove: { withAnimation(.smooth) { history.removePhrase(p.id) } })
             }
         }
+            .readableColumn()
         // as the History list: plain, on the page colour, hairline separators
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

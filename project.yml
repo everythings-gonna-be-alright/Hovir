@@ -95,8 +95,9 @@ targets:
             UIApplicationShortcutItemTitle: Read Clipboard
             UIApplicationShortcutItemIconSymbolName: doc.on.clipboard  # past tips (consumables) in Transaction.all: the thank-you survives a reinstall
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIRequiresFullScreen: true  # portrait-only iPhone app: opts out of iPad multitasking (needs all orientations)
+        # portrait on phones; iPhone Duo's large inner screen turns too (AppDelegate: ReadableLayout.orientations).
+        # Not UIRequiresFullScreen: on iPhone Duo the app is laid out for each screen, folded or unfolded.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         NSSupportsLiveActivities: true
         NSMicrophoneUsageDescription: Hovir turns your speech into text on this iPhone. Audio never leaves the device.

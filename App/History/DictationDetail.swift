@@ -38,6 +38,7 @@ struct DictationDetail: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
+            .readableColumn()
         .navigationTitle(HistoryView.dayTitle(Calendar.current.startOfDay(for: item.date)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

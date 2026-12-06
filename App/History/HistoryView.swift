@@ -167,6 +167,7 @@ struct HistoryView: View {
                     }
                 }
             }
+                .readableColumn()  // large screens (iPhone Duo unfolded): readable width, off the fold
             // Plain list, each card drawn by its row: a swipe slides the whole card (an inset-grouped list keeps the
             // card in place and slides only its contents, clipped at its edge)
             .listStyle(.plain)

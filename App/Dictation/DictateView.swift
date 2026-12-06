@@ -60,6 +60,7 @@ struct DictateView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 DownloadIsland(open: openSettings)
                     .padding(.bottom, Space.s)
+                    .readableColumn(scroll: false)
             }
             .background {
                 ButtonLight(active: listening, level: service.level, warm: warm)
@@ -78,6 +79,7 @@ struct DictateView: View {
                     controls
                 }
                 .animation(.smooth, value: feed.lastRemoved?.phrase.id)
+                .readableColumn(scroll: false)  // large screens: under the text, off the fold
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
@@ -148,6 +150,7 @@ struct DictateView: View {
         .fadingEdges()
         // no rubber-band drag while everything fits (the empty page, a short transcript)
         .scrollBounceBehavior(.basedOnSize)
+        .readableColumn()
     }
 
     private func errorLabel(_ error: String) -> some View {
@@ -233,6 +236,7 @@ struct DictateView: View {
                 Color.clear.frame(height: Space.s).conversationRow().id("end")
             }
             .conversationList()
+            .readableColumn()
             .environment(\.defaultMinListRowHeight, 1)
             .animation(.smooth(duration: 0.25), value: phrases.map(\.id))
             // keep the newest phrase in view as the conversation grows

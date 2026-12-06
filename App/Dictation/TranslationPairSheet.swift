@@ -10,6 +10,7 @@ struct TranslationPairSheet: View {
             ScrollView {
                 TranslationLanguages(speakTranslation: $speakTranslation, onTurnOff: { dismiss() })
             }
+                .readableColumn()
             .navigationTitle("Translation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

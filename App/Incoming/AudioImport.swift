@@ -148,6 +148,7 @@ struct TranscribeSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
+                .readableColumn()
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     Button {

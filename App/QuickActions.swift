@@ -41,6 +41,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         config.delegateClass = QuickActionSceneDelegate.self
         return config
     }
+
+    /// Portrait on phones; iPhone Duo's large inner screen also turns to landscape (`ReadableLayout`).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        ReadableLayout.orientations(screen: (window?.windowScene?.screen ?? UIScreen.main).bounds.size)
+    }
 }
 
 final class QuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {

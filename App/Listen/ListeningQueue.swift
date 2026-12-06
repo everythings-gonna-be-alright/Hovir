@@ -281,6 +281,7 @@ struct UpNextView: View {
                         }
                     }
                 }
+                    .readableColumn()
                 .onAppear { if let id = queue.current?.id { proxy.scrollTo(id, anchor: .center) } }
             }
             .navigationTitle("Queue")
