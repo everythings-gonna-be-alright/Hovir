@@ -25,12 +25,12 @@ enum SettingsTint {
 struct SettingsPage<Content: View>: View {
     let title: String
     /// the page's light, rising from the bottom as on the main screen: the area's colour
-    var tint: Color = SettingsTint.grey
+    var area: SettingsBackdrop.Tint = .grey
     @ViewBuilder var content: Content
 
-    init(_ title: String, tint: Color = SettingsTint.grey, @ViewBuilder content: () -> Content) {
+    init(_ title: String, area: SettingsBackdrop.Tint = .grey, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.tint = tint
+        self.area = area
         self.content = content()
     }
 
@@ -42,7 +42,7 @@ struct SettingsPage<Content: View>: View {
                 .padding(.bottom, Space.xl)
         }
         .readableColumn()
-        .settingsBackground(tint)
+        .settingsBackground(area)
         .navigationTitle(title.localized)
         // a large title, as the main page's: the cards start at the same height on every page
         .navigationBarTitleDisplayMode(.large)
@@ -125,17 +125,106 @@ struct SettingsCard<Content: View>: View {
     }
 }
 
-extension View {
-    /// Settings' background: the page colour with the main screen's light rising from the bottom (`ButtonLight`,
-    /// still and dimmed), in `tint`: grey on Settings' main page, the area's colour on each of its pages.
-    func settingsBackground(_ tint: Color) -> some View {
-        background {
-            ZStack {
-                Color.page
-                ButtonLight(fromBottom: 60, ambient: true, tint: tint)
+/// Settings' light, one for all its pages: the colour the pages show, changed smoothly (a cross-fade) as you move
+/// between them, so a page never slides in with a light of its own. Opening Settings fades the main screen's blue to
+/// grey; opening a page fades to its area's colour, and back.
+@MainActor
+final class SettingsBackdrop: ObservableObject {
+    enum Tint: Hashable {
+        /// the main screen's blue (where Settings is entered from)
+        case rest, grey, blue, red, green, violet, amber, teal
+
+        var color: Color? {
+            switch self {
+            case .rest: nil
+            case .grey: SettingsTint.grey
+            case .blue: SettingsTint.blue
+            case .red: SettingsTint.red
+            case .green: SettingsTint.green
+            case .violet: SettingsTint.violet
+            case .amber: SettingsTint.amber
+            case .teal: SettingsTint.teal
             }
-            .ignoresSafeArea()
         }
+    }
+
+    @Published private(set) var tint: Tint = .rest
+    static let fade = Animation.easeInOut(duration: 0.7)
+
+    /// a page came into view: its colour, faded in
+    func show(_ t: Tint) {
+        guard t != tint else { return }
+        withAnimation(Self.fade) { tint = t }
+    }
+
+    /// Settings' main page came into view. From another tab: start at the main screen's blue and fade to grey;
+    /// back from one of its pages: fade from that page's colour to grey.
+    func enterMain() {
+        if tint == .grey {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { tint = .rest }
+            DispatchQueue.main.async { self.show(.grey) }
+        } else {
+            show(.grey)
+        }
+    }
+}
+
+private struct SettingsBackdropKey: EnvironmentKey {
+    static let defaultValue: SettingsBackdrop? = nil
+}
+
+extension EnvironmentValues {
+    /// Settings' shared light (nil outside Settings: a page then draws its own, still)
+    var settingsBackdrop: SettingsBackdrop? {
+        get { self[SettingsBackdropKey.self] }
+        set { self[SettingsBackdropKey.self] = newValue }
+    }
+}
+
+/// The light itself: the page colour, the main screen's light (`ButtonLight`, still and dimmed) rising from the
+/// bottom in the current colour, the old one fading out under the new.
+private struct SettingsBackdropView: View {
+    @ObservedObject var backdrop: SettingsBackdrop
+
+    var body: some View {
+        ZStack {
+            Color.page
+            ForEach([backdrop.tint], id: \.self) { t in
+                ButtonLight(fromBottom: 60, ambient: true, tint: t.color)
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+private struct SettingsBackground: ViewModifier {
+    let area: SettingsBackdrop.Tint
+    @Environment(\.settingsBackdrop) private var backdrop
+
+    func body(content: Content) -> some View {
+        if let backdrop {
+            content
+                .background { SettingsBackdropView(backdrop: backdrop) }
+                .onAppear { area == .grey ? backdrop.enterMain() : backdrop.show(area) }
+        } else {
+            content.background {
+                ZStack {
+                    Color.page
+                    ButtonLight(fromBottom: 60, ambient: true, tint: area.color)
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
+}
+
+extension View {
+    /// Settings' background: the shared light in Settings (its colour faded to `area` when the page appears; grey
+    /// is the main page's), or a still one elsewhere.
+    func settingsBackground(_ area: SettingsBackdrop.Tint) -> some View {
+        modifier(SettingsBackground(area: area))
     }
 
     /// Settings' flat surface: a soft solid fill on the page (History's flat bubbles' grey), no glass, no shadow,
