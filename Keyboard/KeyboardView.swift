@@ -37,7 +37,7 @@ private func statusText(_ model: KeyboardModel) -> String {
         if case .failed(let why) = model.webState { String(format: "%@ · tap to use the app".localized, why) } else { "Tap to start Hovir".localized }
     case .ready: model.webState == .loading && !model.shared.alive ? "Getting ready…".localized : model.shared.error ?? "Tap and speak".localized
     case .listening: model.partial.isEmpty ? "Listening…".localized : model.partial
-    case .finishing: "…"
+    case .finishing: "Finishing…".localized
     }
 }
 
@@ -68,6 +68,7 @@ struct VoiceKeyboard: View {
                         .scaleEffect(x: -1)
                 }
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
+                       working: (model.finishing && !model.showsRecording) || model.rewriting,
                        level: model.level, size: OrbSize.keyboard) {
                     if swallowTap { swallowTap = false; return }
                     model.micTapped()
@@ -126,6 +127,16 @@ struct VoiceKeyboard: View {
             .padding(.leading, model.needsGlobe ? 4 : 10)
             .padding(.bottom, 10)
         }
+        .overlay(alignment: .bottom) {
+            // stopped, the words still coming: said under the mic, level with the language tag and delete key
+            if model.finishing && !model.showsRecording && model.phase != .noAccess {
+                FinishingLabel()
+                    .frame(height: 24)
+                    .padding(.bottom, 4)  // low, clear of the mic above it
+                    .transition(.blurReplace)
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: model.finishing)
         .overlay(alignment: .bottomTrailing) {
             DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
                 .padding(10)

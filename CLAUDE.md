@@ -77,6 +77,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_HISTORY_STACK=4` (with `HOVIR_DEMO_HISTORY`) | opens the first day's stack after 4 s, as a tap would (`HOVIR_HISTORY_STACK_CLOSE=2`: folds it back 2 s later) |
 | `HOVIR_HISTORY_SEARCH=2` | taps History's search field after 2 s (the keyboard, Cancel in Select's place) |
 | `HOVIR_HISTORY_GROUPS=1` (with `HOVIR_DEMO_HISTORY`) | two sample groups, Work and Ideas, holding the first entries (never saved) |
+| `HOVIR_KB_PREVIEW=1 HOVIR_KB_FINISHING=1` | the keyboard drawn finishing a message (Finishing…, the mic's dots), in the preview field (a flag file in the App Group; launch the preview once without it to clear) |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
 | `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B, the main screen's blue drift off (to measure its cost) |
 

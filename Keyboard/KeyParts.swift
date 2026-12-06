@@ -16,6 +16,19 @@ struct StartingLabel: View {
     }
 }
 
+/// Stopped, the words still coming (the last of the speech being decoded and typed): on the space bar and under the
+/// voice keyboard's mic, as Starting… is before the mic opens.
+struct FinishingLabel: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.mini)
+            Text("Finishing…").font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct RecordingBar: View {
     @ObservedObject var model: KeyboardModel
     let startedAt: Date

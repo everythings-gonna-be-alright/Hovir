@@ -558,6 +558,9 @@ struct FullKeyboard: View {
                         // recording and the language label cross-dissolve in place, through a blur
                         RecordingBar(model: model, startedAt: listeningSince ?? Date())
                             .transition(.blurReplace)
+                    } else if model.finishing {
+                        // stopped, the last words still being decoded and typed: not done yet
+                        FinishingLabel().transition(.blurReplace)
                     } else {
                         // the typing language, as on Apple's space bar; swipe it sideways to switch (it slides
                         // out with the swipe and the new one slides in, either way); after recording it fades in
@@ -597,6 +600,7 @@ struct FullKeyboard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Self.keyRadius, style: .continuous))
             }
             .animation(.smooth(duration: 0.2), value: model.showsRecording)  // into and out of recording, from the press
+            .animation(.smooth(duration: 0.2), value: model.finishing)
             .modifier(LanguageSwitchAction(typingLang: typingLang, action: switchLanguage))
             }
             // search: a magnifying glass; inactive (dimmed) while a field that asks for it is empty, blue when an

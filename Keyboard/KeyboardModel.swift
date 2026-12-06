@@ -63,6 +63,7 @@ final class KeyboardModel: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
         web.onState = { [weak self] s in
             self?.webState = s
+            if s != .listening { self?.webFinishing = false }
             if case .failed = s { self?.micPending = false }
             self?.settlePending()
             if case .failed(let why) = s { NSLog("Hovir web engine: %@", why) }
@@ -87,6 +88,7 @@ final class KeyboardModel: ObservableObject {
         }
         web.onStopped = { [weak self] in
             guard let self else { return }
+            webFinishing = false
             webPartial = ""
             let audio = web.takeRecording()
             let duration = Date().timeIntervalSince(webStarted)
@@ -119,7 +121,7 @@ final class KeyboardModel: ObservableObject {
         #if DEBUG
         if previewListening { return true }
         #endif
-        return webListening || (shared.alive && shared.state == "listening")
+        return (webListening && !webFinishing) || (shared.alive && shared.state == "listening")
     }
 
     #if DEBUG
@@ -128,12 +130,30 @@ final class KeyboardModel: ObservableObject {
     var previewPage: String?
     func setPreviewSuggestions(_ s: [Suggestion]) { suggestions = s }
     #endif
-    var finishing: Bool { shared.alive && shared.state == "finishing" }
+    /// stopped, the words still coming: the last of the speech decoded (beam search over the whole utterance) and
+    /// typed, by the app or by the keyboard's own engine (a second or two after a long message). Shown, so the
+    /// keyboard doesn't look done (or stuck) before the text is in.
+    var finishing: Bool {
+        #if DEBUG
+        // the app's HOVIR_KB_FINISHING (with HOVIR_KB_PREVIEW): drawn finishing, to look at in the simulator
+        if Self.previewFinishing { return true }
+        #endif
+        return webFinishing || (shared.alive && shared.state == "finishing")
+    }
+    #if DEBUG
+    static let previewFinishing = Bridge.groupURL.map {
+        FileManager.default.fileExists(atPath: $0.appendingPathComponent("kb-preview-finishing").path)
+    } ?? false
+    #endif
+    /// the keyboard's own engine was told to stop and hasn't said it has (its "stopped" comes after the last words)
+    @Published private(set) var webFinishing = false
+    private var webFinishTimeout: DispatchWorkItem?
 
     enum Phase { case noAccess, off, ready, listening, finishing }
 
     var phase: Phase {
         if !hasFullAccess { return .noAccess }
+        if webFinishing { return .finishing }
         if webListening { return .listening }
         if webUsable && !(shared.alive && shared.state != "idle") { return .ready }
         if !shared.alive { return .off }
@@ -182,6 +202,8 @@ final class KeyboardModel: ObservableObject {
                                      listening ? 1 : 0, webListening ? 1 : 0, micPending ? 1 : 0, shared.alive ? 1 : 0,
                                      shared.state, webUsable ? 1 : 0))
         #endif
+        // still finishing the last message: wait for its words (a new start now would race the engine)
+        if webFinishing { return }
         // pressed again before the engine started: cancel
         if micPending && !listening {
             micPending = false
@@ -199,7 +221,15 @@ final class KeyboardModel: ObservableObject {
             sessionText = ""; sessionHeld = false
             discarding = false
         }
-        if webListening { return web.stop() }
+        if webListening {
+            webFinishing = true
+            // never stuck showing it: the engine's "stopped" always comes, but not if its process died
+            webFinishTimeout?.cancel()
+            let timeout = DispatchWorkItem { [weak self] in self?.webFinishing = false }
+            webFinishTimeout = timeout
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
+            return web.stop()
+        }
         // the full layout dictates in the language on its UA/EN key; the voice layout in the app's choice
         let typing = UserDefaults.standard.string(forKey: "typingLang") ?? typingLang
         let dictationLang = keyboardFixedLanguage ?? (layout == .full ? typing : "")

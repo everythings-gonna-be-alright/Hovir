@@ -5,6 +5,9 @@ import SwiftUI
 struct MicOrb: View {
     var listening: Bool
     var busy = false
+    /// busy with the words just spoken (the keyboard finishing a message, rewriting): three dots lighting in turn in
+    /// place of the mic, so it's clear something is still happening
+    var working = false
     var level: Float = 0
     var size: CGFloat = OrbSize.app
     /// breathe (grow and shrink slowly) while waiting to be tapped: the app's main button, not the keyboard's
@@ -27,7 +30,8 @@ struct MicOrb: View {
         } label: { EmptyView() }
             // the hold is timed from the button's own press (no second gesture on it: one slowed the tap); with
             // nothing to hold for, the style has no press callback at all
-            .buttonStyle(OrbStyle(listening: listening, busy: busy, level: level, size: size, breathing: breathing,
+            .buttonStyle(OrbStyle(listening: listening, busy: busy, working: working && !listening, animate: !reduceMotion,
+                                  level: level, size: size, breathing: breathing,
                                   pressed: onHold == nil || listening ? nil : { down in pressChanged(down) }))
             .disabled(busy)
             .sensoryFeedback(.impact(weight: .medium), trigger: listening)
@@ -67,6 +71,8 @@ private final class HoldTracker {
 private struct OrbStyle: ButtonStyle {
     let listening: Bool
     let busy: Bool
+    let working: Bool
+    let animate: Bool
     let level: Float
     let size: CGFloat
     let breathing: Bool
@@ -94,13 +100,15 @@ private struct OrbStyle: ButtonStyle {
             TimelineView(.animation(paused: !breathing || pressed)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let grow = breathing && !pressed ? 0.035 * (1 - cos(t * 2 * .pi / 2.6)) : 0
-                Image(systemName: listening ? "stop.fill" : "mic.fill")
+                Image(systemName: listening ? "stop.fill" : working ? "ellipsis" : "mic.fill")
                     .font(.system(size: size * 0.32, weight: .semibold))
+                    .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: working && animate)
                     // blue mic, red stop: on a solid white face it stands out from the light behind
                     .foregroundStyle(listening ? Color.live : Color.brand)
                     // the old icon fades out in place, the new one rises in: no downward slide
                     .contentTransition(.symbolEffect(.replace.offUp))
                     .animation(.snappy(duration: 0.25), value: listening)
+                    .animation(.snappy(duration: 0.25), value: working)
                     .frame(width: size, height: size)
                     .background {
                         Circle().fill(Color.white)
