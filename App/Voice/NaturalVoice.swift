@@ -342,7 +342,7 @@ final class NaturalVoice: NSObject, ObservableObject {
             guard let self else { return }
             if self.playPrepared(key, request: mine) { return }
             if self.holos == nil {
-                self.kokoro = nil  // one enhanced voice in memory at a time
+                if !Self.roomForBoth(loadingMB: Self.holosMB) { self.kokoro = nil }  // the other kept only with room to spare
                 DispatchQueue.main.async { HolosVoice.shared.loading = true }
                 defer { DispatchQueue.main.async { HolosVoice.shared.loading = false } }
                 do { self.holos = try HolosEngine(dir: HolosVoice.dir) } catch {
@@ -442,6 +442,23 @@ final class NaturalVoice: NSObject, ObservableObject {
     nonisolated private static func kokoroPieces(_ text: String) -> [String] { KokoroText.textPieces(text) }
 
     /// Kokoro in memory, loaded on first use. On `queue`.
+    /// what each enhanced voice takes in memory, about
+    static let holosMB = 550, kokoroMB = 650
+
+    /// Whether the other enhanced voice can stay in memory while this one loads: it fits with 600 MB to spare
+    /// under what iOS still allows the app. Both kept, a Ukrainian ⇄ English conversation never waits for a voice to
+    /// load again; short of room, the other goes first (iOS ends the app past its limit). MemoryRelief lets go of
+    /// both on a memory warning.
+    nonisolated static func keepsBoth(availableMB: Int, loadingMB: Int) -> Bool { availableMB >= loadingMB + 600 }
+
+    nonisolated private static func roomForBoth(loadingMB: Int) -> Bool {
+        let ok = keepsBoth(availableMB: Int(os_proc_available_memory() / 1_048_576), loadingMB: loadingMB)
+        #if DEBUG
+        log("room for both voices: \(ok) (\(os_proc_available_memory() / 1_048_576) MB left)")
+        #endif
+        return ok
+    }
+
     private func loadKokoro() -> KokoroTTS? {
         if kokoro == nil {
             DispatchQueue.main.async { KokoroVoice.shared.loading = true }
@@ -449,7 +466,7 @@ final class NaturalVoice: NSObject, ObservableObject {
             #if DEBUG
             let t0 = Date()
             #endif
-            holos = nil  // one enhanced voice in memory at a time (HolosTTS ~550 MB, Kokoro ~650 MB)
+            if !Self.roomForBoth(loadingMB: Self.kokoroMB) { holos = nil }  // the other kept only with room to spare
             do { kokoro = try KokoroTTS(dir: KokoroVoice.dir) } catch {
                 NSLog("Hovir Kokoro: %@", error.localizedDescription)
                 return nil
@@ -507,7 +524,10 @@ final class NaturalVoice: NSObject, ObservableObject {
             let voice = HolosVoice.vector(HolosVoice.shared.voice)
             queue.async { [weak self] in
                 guard let self, self.prepared[key] == nil else { return }
-                if self.holos == nil { self.kokoro = nil; self.holos = try? HolosEngine(dir: HolosVoice.dir) }
+                if self.holos == nil {
+                    if !Self.roomForBoth(loadingMB: Self.holosMB) { self.kokoro = nil }
+                    self.holos = try? HolosEngine(dir: HolosVoice.dir)
+                }
                 guard let holos = self.holos else { return }
                 let pieces = Supertonic.chunks(text, maxLen: 350)
                 self.generateAhead(key, rate: holos.tts.sampleRate, pieces: pieces.isEmpty ? [text] : pieces) {
@@ -764,7 +784,7 @@ final class NaturalVoice: NSObject, ObservableObject {
         return d
     }
 
-    private static func log(_ s: String) {
+    nonisolated private static func log(_ s: String) {
         #if DEBUG
         FileHandle.standardError.write(Data("HovirTTS \(s)\n".utf8))
         #endif

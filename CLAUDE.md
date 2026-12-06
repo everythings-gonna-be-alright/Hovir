@@ -105,8 +105,8 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   ~1.6 GB). Long text is chunked (`Supertonic` chunks of ≤ 500 characters).
 - Memory: on iOS's memory warning and on going to the background, `MemoryRelief` lets go of what isn't in use
   (the speech recognizer, the voices' models, tinylid's web view; each reloads on next use). The Ukrainian voice alone
-  is ~550 MB, the English one (Kokoro, fp32) ~650 MB: only one of the two is kept in memory at a time
-  (`NaturalVoice.loadKokoro` / the Holos load). Anything new that holds a model gets a release there.
+  is ~550 MB, the English one (Kokoro, fp32) ~650 MB: both are kept in memory when the app has room
+  for the one loading plus 600 MB (`NaturalVoice.keepsBoth`, from `os_proc_available_memory`), else the other goes first. Anything new that holds a model gets a release there.
 - English enhanced voice (Kokoro-82M, onnx-community's fp32 export, pinned + SHA-256; not the fp16 one: NaN, silence, for many
   sentences in some voices): text through misaki
   (`App/Voice/Kokoro/Misaki`, vendored from MisakiSwift @ b7477b15 and fixed against Python's misaki 0.9.4: numbers,
