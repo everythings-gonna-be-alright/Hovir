@@ -157,7 +157,9 @@ headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came ou
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), interactive.
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
-  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). The screen's light stays put, as if shared:
+  switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). A swipe in from the screen's right edge goes to the next tab, from its left edge
+  to the one before (`TabSwipe`: edge swipes on the window, first in line; not while a sheet is up, and the left
+  edge stays Back while a page is pushed). From the edges only: across the screen, swipes are the rows' and the chips'. The screen's light stays put, as if shared:
   only what's on it slides (`tabSlide` in the environment; `settingsBackground` and Dictate's light move back by as
   much). A new screen's own background must do the same. The app opening, the first screen comes from in front
   instead: 8 % larger and a little higher, settling into place. The light's colour fades over 1 s from the tab left

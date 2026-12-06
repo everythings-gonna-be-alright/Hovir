@@ -249,6 +249,11 @@ struct RootView: View {
         #endif
     }
 
+    /// a swipe from the screen's edge: the tab beside this one (none past the ends)
+    private func swipeTab(_ step: Int) {
+        if let t = AppTab(rawValue: tab.rawValue + step) { go(t) }
+    }
+
     private func go(_ new: AppTab) {
         guard new != tab else { return }
         tabFrom = tab
@@ -262,7 +267,8 @@ struct RootView: View {
         return tabFrom.rawValue < t.rawValue ? 1 : -1
     }
 
-    private var tabs: some View {
+    /// the three tabs, sharing one light (split from `tabs`: one expression too long to type-check)
+    private var tabView: some View {
         TabView(selection: Binding(get: { tab }, set: go)) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
@@ -277,6 +283,12 @@ struct RootView: View {
             }
         }
         .environment(\.settingsBackdrop, backdrop)
+        // a swipe in from the screen's right edge: the next tab; from its left: the one before
+        .background { TabSwipe(go: swipeTab) }
+    }
+
+    private var tabs: some View {
+        tabView
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
         // something reading with its player swiped down: a Liquid Glass mini player above the tab bar

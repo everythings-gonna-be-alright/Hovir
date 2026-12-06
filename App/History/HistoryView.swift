@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
-    @Environment(\.colorScheme) private var scheme
     @State private var query = ""
     /// the days opened out of their stacks (this visit)
     @State private var openDays: Set<Date> = []
@@ -138,17 +137,13 @@ struct HistoryView: View {
         // same row instead of swapping two (which the list crossfades: doubled text).
         .overlay(alignment: .bottomTrailing) {
             if let stack {
-                // noticed, not loud: the app's blue on a pale wash of it, a chevron saying it opens
-                HStack(spacing: 3) {
-                    Text(String(format: "%lld more".localized, stack.more))
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(scheme == .dark ? Color.brand.mix(with: .white, by: 0.35) : Color.brand)
-                .padding(.horizontal, 9)
-                .frame(height: 22)
-                .background(Color.brand.opacity(scheme == .dark ? 0.24 : 0.12), in: Capsule())
-                .padding(10)
+                Text(String(format: "%lld more".localized, stack.more))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .padding(10)
             }
         }
         .background(alignment: .bottom) {
