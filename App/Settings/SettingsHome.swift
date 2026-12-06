@@ -125,7 +125,8 @@ struct SettingsIntro<Detail: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        .settingsSurface(tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
+        // the page's header, tinted Liquid Glass (the owner's choice; the cards of rows under it are solid)
+        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
     }
 }
 

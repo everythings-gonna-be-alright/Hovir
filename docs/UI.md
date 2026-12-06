@@ -15,8 +15,9 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
 - **Surfaces.** Apple's rule: Liquid Glass is for the controls floating above content, never the content itself, and
   never glass on glass. So Settings' and History's cards are solid, as Apple's grouped lists (`settingsSurface()`:
-  `secondarySystemGroupedBackground`, no shadow or gradient). The intro blocks (and the main page's status block) are
-  the same card with their colour laid over it. Glass is for controls: the tab bar, toolbar buttons, the player's
+  `secondarySystemGroupedBackground`, no shadow or gradient). The intro blocks (`SettingsIntro`: each Settings page's
+  header, the main page's status block, an opened History entry's header) are tinted Liquid Glass, the one exception
+  (the owner's choice). Glass is for controls: the tab bar, toolbar buttons, the player's
   and Dictate's controls, History's search field, filter chips and Undo bar. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass. Plain boxes: no red badges, nothing hidden behind an icon where
   scrolling works.
