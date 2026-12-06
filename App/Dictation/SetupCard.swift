@@ -124,7 +124,8 @@ struct KeyboardCheckBanner: View {
                 .accessibilityLabel("Dismiss")
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.06)))
+            // Liquid Glass over the main screen's light, as Settings' cards
+            .glass(in: .rect(cornerRadius: Radius.card, style: .continuous))
             // swipe it away, either side, as a notification
             .offset(x: drag)
             .opacity(1 - min(abs(drag) / 300, 0.6))

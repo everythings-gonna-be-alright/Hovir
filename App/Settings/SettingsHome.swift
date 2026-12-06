@@ -642,12 +642,12 @@ struct SetupStatusIntro: View {
             + (voiceReady ? [] : ["Natural voice"])
     }
 
-    /// quiet when all is well (Settings' grey, its gear); amber when something is left to do
+    /// quiet when all is well (grey glass, a green tick); amber when something is left to do
     private var tint: Color { left.isEmpty ? SettingsTint.grey : SettingsTint.amber }
 
     var body: some View {
         SettingsIntro(title: left.isEmpty ? "Ready to dictate" : "Almost ready",
-                      symbol: left.isEmpty ? "gearshape.fill" : "exclamationmark", color: tint) {
+                      symbol: left.isEmpty ? "checkmark" : "exclamationmark", color: left.isEmpty ? SettingsTint.green : tint) {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsIntroText(text: left.isEmpty ? "Everything is set up on this iPhone."
                                   : String(format: "Still to do: %@".localized,
