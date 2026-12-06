@@ -249,7 +249,7 @@ struct RootView: View {
                 // high contrast: pure black in dark mode, pure white in light mode
                 HistoryView().tint(Color("AccentColor"))
             }
-            Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView().tint(Color("AccentColor")) }
+            Tab("Hovir Settings", systemImage: "gearshape", value: .settings) { SettingsView().tint(Color("AccentColor")) }
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
