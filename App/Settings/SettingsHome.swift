@@ -21,7 +21,7 @@ enum SettingsTint {
     static let grey = Color.dynamic(light: 0x8E8E95, dark: 0x8E8E95)
 }
 
-/// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
+/// A settings page: its cards in a scroll view on the page colour, in the readable column, under a large title.
 struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -41,7 +41,33 @@ struct SettingsPage<Content: View>: View {
         .readableColumn()
         .background(Color.page.ignoresSafeArea())
         .navigationTitle(title.localized)
-        .navigationBarTitleDisplayMode(.inline)
+        // a large title, as the main page's: the cards start at the same height on every page
+        .navigationBarTitleDisplayMode(.large)
+    }
+}
+
+/// The block at the top of a sub-page: the area's icon, larger, and one sentence on what the page is for.
+struct SettingsIntro: View {
+    let symbol: String
+    let color: Color
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(color.gradient, in: .circle)
+                .accessibilityHidden(true)
+            Text(text.localized)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .settingsSurface()
     }
 }
 

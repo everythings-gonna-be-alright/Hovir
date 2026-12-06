@@ -29765,6 +29765,282 @@
           }
         }
       }
+    },
+    "How Hovir hears you: the language, when it stops, and fixing what it heard.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як Hovir вас чує: мова, коли зупинятися і як виправляти почуте."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo te oye Hovir: el idioma, cuándo se detiene y cómo corrige lo que oyó."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come ti sente Hovir: la lingua, quando fermarsi e come correggere ciò che ha sentito."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como o Hovir o ouve: a língua, quando para e como corrige o que ouviu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como o Hovir ouve você: o idioma, quando para e como corrige o que ouviu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment Hovir vous entend : la langue, quand s’arrêter et comment corriger ce qu’il a entendu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie Hovir dich hört: die Sprache, wann es stoppt und wie es Gehörtes korrigiert."
+          }
+        }
+      }
+    },
+    "Keep your voice with the text, to listen back later. It stays on this iPhone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберігайте свій голос разом із текстом, щоб прослухати пізніше. Він залишається на цьому iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda tu voz con el texto para escucharla después. Se queda en este iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva la tua voce con il testo, per riascoltarla. Resta su questo iPhone."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde a sua voz com o texto, para ouvir mais tarde. Fica neste iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde sua voz com o texto, para ouvir depois. Fica neste iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardez votre voix avec le texte, pour la réécouter. Elle reste sur cet iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalte deine Stimme mit dem Text, um sie später anzuhören. Sie bleibt auf diesem iPhone."
+          }
+        }
+      }
+    },
+    "Speak one language, get the other, translated on this iPhone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говоріть однією мовою, отримуйте іншу — переклад просто на цьому iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habla un idioma y obtén el otro, traducido en este iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parla una lingua e ottieni l’altra, tradotta su questo iPhone."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fale uma língua e obtenha a outra, traduzida neste iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fale um idioma e receba o outro, traduzido neste iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parlez une langue, obtenez l’autre, traduite sur cet iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprich eine Sprache, erhalte die andere, übersetzt auf diesem iPhone."
+          }
+        }
+      }
+    },
+    "The voice that reads translations, web pages and History aloud.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голос, що читає вголос переклади, вебсторінки та Історію."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voz que lee en voz alta traducciones, páginas web y el Historial."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voce che legge ad alta voce traduzioni, pagine web e Cronologia."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A voz que lê em voz alta traduções, páginas web e o Histórico."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A voz que lê em voz alta traduções, páginas web e o Histórico."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voix qui lit à voix haute les traductions, les pages web et l’Historique."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Stimme, die Übersetzungen, Webseiten und den Verlauf vorliest."
+          }
+        }
+      }
+    },
+    "Hovir's keyboard, for dictating in any app: its look and its languages.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клавіатура Hovir для диктування в будь-якій програмі: її вигляд і мови."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teclado de Hovir, para dictar en cualquier app: su aspecto y sus idiomas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tastiera di Hovir, per dettare in qualsiasi app: aspetto e lingue."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teclado do Hovir, para ditar em qualquer app: o aspeto e as línguas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teclado do Hovir, para ditar em qualquer app: a aparência e os idiomas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le clavier de Hovir, pour dicter dans n’importe quelle app : son apparence et ses langues."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Tastatur von Hovir zum Diktieren in jeder App: ihr Aussehen und ihre Sprachen."
+          }
+        }
+      }
+    },
+    "Everything you dictate, kept only on this iPhone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усе, що ви диктуєте, зберігається лише на цьому iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo que dictas, guardado solo en este iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto ciò che detti, salvato solo su questo iPhone."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que dita, guardado apenas neste iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que você dita, salvo apenas neste iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que vous dictez, gardé uniquement sur cet iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles, was du diktierst, nur auf diesem iPhone gespeichert."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

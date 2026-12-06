@@ -157,6 +157,8 @@ private struct DictationSettings: View {
 
     var body: some View {
         SettingsPage("Dictation") {
+            SettingsIntro(symbol: "waveform.and.mic", color: SettingsTint.blue,
+                          text: "How Hovir hears you: the language, when it stops, and fixing what it heard.")
             // how it listens: the language, when it stops, what happens to the text
             SettingsCard {
                 SettingsPicker("Language", symbol: "globe", selection: $service.langs) {
@@ -295,6 +297,8 @@ private struct VoiceMemoSettings: View {
 
     var body: some View {
         SettingsPage("Recordings") {
+            SettingsIntro(symbol: "recordingtape", color: SettingsTint.red,
+                          text: "Keep your voice with the text, to listen back later. It stays on this iPhone.")
             // the one switch: everything else only matters when it's on
             SettingsSection {
                 SettingsToggle("Keep Recordings", detail: "Your voice, saved with the text in History", symbol: "recordingtape",
@@ -336,13 +340,15 @@ private struct TranslationSettings: View {
 
     var body: some View {
         SettingsPage("Translation") {
+            SettingsIntro(symbol: "translate", color: SettingsTint.green,
+                          text: "Speak one language, get the other, translated on this iPhone.")
             // which two languages: the same chooser as holding Translate on the main screen
             SettingsSection {
                 NavigationLink {
                     ScrollView { TranslationLanguages() }
                         .background(Color.page.ignoresSafeArea())
                         .navigationTitle("Languages")
-                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationBarTitleDisplayMode(.large)
                 } label: {
                     SettingsRow(title: "Languages", symbol: "character.bubble.fill") { Text(verbatim: pairName) }
                 }
@@ -387,6 +393,8 @@ struct VoiceSettings: View {
 
     var body: some View {
         SettingsPage("Voice") {
+            SettingsIntro(symbol: "person.wave.2.fill", color: SettingsTint.violet,
+                          text: "The voice that reads translations, web pages and History aloud.")
             SettingsSection("Natural Voice") {
                 switch natural.status {
                 case .notInstalled, .failed:
@@ -612,6 +620,8 @@ private struct KeyboardSettings: View {
 
     var body: some View {
         SettingsPage("Keyboard") {
+            SettingsIntro(symbol: "keyboard.fill", color: SettingsTint.amber,
+                          text: "Hovir's keyboard, for dictating in any app: its look and its languages.")
             SettingsSection {
                 SettingsPicker("Layout", symbol: "keyboard.badge.ellipsis", color: SettingsTint.amber,
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
@@ -740,6 +750,8 @@ private struct HistorySettings: View {
 
     var body: some View {
         SettingsPage("History") {
+            SettingsIntro(symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90", color: SettingsTint.teal,
+                          text: "Everything you dictate, kept only on this iPhone.")
             SettingsSection {
                 SettingsToggle("Keep History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
                                color: SettingsTint.teal, isOn: $saveHistory)

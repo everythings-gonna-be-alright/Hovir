@@ -64,7 +64,8 @@ these, not `Form` or `List`:
 
 | Part | Use |
 |---|---|
-| `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, inline title |
+| `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, large title (content starts at the main page's height) |
+| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt, its colour) and one sentence on what the page is for |
 | `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a flat card of rows, a one-sentence footer (only when needed) |
 | `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |
 | `SettingsToggle`, `SettingsPicker`, `SettingsChoice` | a switch (brand-tinted), a choice in a menu, one of a few (blue tick) |
@@ -90,6 +91,9 @@ Rules:
 
 A settings page is read at a glance, not studied. Every page follows these rules:
 
+0. **Every sub-page opens with its intro** (`SettingsIntro`): the area's icon and one sentence, about twelve words,
+   on what the page is for ("Everything you dictate, kept only on this iPhone."). It sits above the first card,
+   names the purpose and not the controls, and is the only sentence-length text on the page.
 1. **Name, value, control.** Each row is an icon, a short name and its current value or switch. You can read a page
    by scanning down its left edge.
 2. **A detail line only where the name isn't enough.** Two to six words under the name, saying what the name can't:
