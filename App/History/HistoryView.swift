@@ -70,7 +70,7 @@ struct HistoryView: View {
     /// How far a day's nth card sits up while tucked: a short way toward the top card, not all the way under it (the
     /// cards are see-through: travelling the whole way, they showed through each other, texts overlapped).
     private func tuckOffset(_ n: Int, in entries: [Entry]) -> CGFloat {
-        let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 8 }
+        let above = entries.prefix(n).reduce(CGFloat(0)) { $0 + (cardHeights[$1.id] ?? 90) + 10 }
         return -min(above, 36)
     }
 
@@ -321,9 +321,6 @@ struct HistoryView: View {
         } secondary: {
             detailPane
         }
-        // History's content is solid, on the grouped grey (the owner's choice: no Liquid Glass on content here);
-        // glass only on its controls (chips, buttons, the Undo bar) and the entries' header cards
-        .environment(\.solidSurfaces, true)
     }
 
     private var list: some View {
@@ -378,7 +375,9 @@ struct HistoryView: View {
                             Text(Self.dayTitle(group.day).uppercased())
                                 .font(.caption.weight(.semibold))
                                 .kerning(0.8)
-                                .foregroundStyle(.secondary)
+                                // the system's secondary grey, as Settings' headings (.secondary came out paler in a
+                                // list's header, too faint to read)
+                                .foregroundStyle(Color(uiColor: .secondaryLabel))
                             Spacer()
                             if group.entries.count > 1 && openDays.contains(group.day) && !stacksAllOpen {
                                 Button("Show Less") {
@@ -1175,7 +1174,7 @@ private extension View {
     /// air between cards.
     @ViewBuilder func historyCardRow() -> some View {
         let row = self
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: HistoryLook.current == .cards ? 8 : 0, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: HistoryLook.current == .cards ? 10 : 0, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }
@@ -1188,7 +1187,7 @@ private extension View {
 
 }
 
-/// How History's list is drawn: `cards` (shipping: a card per entry, Liquid Glass lite, a day stacked until tapped).
+/// How History's list is drawn: `cards` (shipping: a card per entry, Liquid Glass, a day stacked until tapped).
 /// The others are design previews in Debug builds only (HOVIR_HISTORY_LOOK=glass / grouped / plain).
 enum HistoryLook: String {
     case glass, grouped, plain, cards
@@ -1216,7 +1215,8 @@ private struct DayCardSurface: View {
             LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .plain: Color.clear
         case .cards:
-            LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
+            // real Liquid Glass over the page's light, as Settings' cards
+            Color.clear.glass(in: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .glass: glassLike
         }
     }
@@ -1410,6 +1410,9 @@ private struct StackedCardBehind: View {
 
     var body: some View {
         let shape = CardSlice.only.shape, dark = scheme == .dark
-        shape.fill(dark ? Color.white.opacity(0.13 - 0.035 * Double(depth)) : Color.white.opacity(0.95 - 0.2 * Double(depth)))
+        // glass too, as the card on top (in light mode a white fill was lost on the page under the glass); each
+        // further one fainter
+        Color.clear.glass(in: shape)
+            .opacity(dark ? 0.9 - 0.25 * Double(depth) : 1 - 0.2 * Double(depth))
     }
 }

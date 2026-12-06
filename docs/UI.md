@@ -133,14 +133,13 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 ## History
 
-History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **"Liquid Glass lite", not real
-glass** (the owner's choice; `.environment(\.solidSurfaces, true)`: `settingsSurface()` draws `LiteGlass`, a
-see-through fill with a hairline rim lit from the top (no shadow), and `settingsBackground` the
-grouped grey under it; seamless when drawn in slices, unlike real glass): the day cards, the search field, an entry's text and info cards,
-a conversation's bubbles. Glass stays on its controls (chips, toolbar and action buttons, the Undo bar) and on the
-header cards (`SettingsIntro`, always tinted glass).
+History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **real Liquid Glass**
+over the page's light, as Settings' (the owner's choice, December 2026; it was "Liquid Glass lite", `LiteGlass`, before):
+the entry cards and the stack's edges under a day's top card, an entry's text and info cards, a conversation's
+bubbles, as well as its controls (chips, search, toolbar and action buttons, the Undo bar) and header cards. Day
+headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
-- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 8 pt between: the system's standard spacing). A day of
+- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, real Liquid Glass, 10 pt between: a little more than the system's 8, for the glass's rim and shadow). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step
   lower and narrower, hanging into the gap before the next day), "4 more"; a tap opens it into a card each, Show
@@ -155,7 +154,7 @@ header cards (`SettingsIntro`, always tinted glass).
   `onGeometryChange` on the row outside `historyCardRow()`: the List loses the row's settings and draws solid white
   rows, grey headings and its own separators. (Rows folded to nothing don't work either: a List row won't shrink
   below its minimum height.)
-- **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), not the cards' lite glass.
+- **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), interactive.
 - **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
   right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
   switch goes through `go(_:)`, which remembers the tab left (`tabFrom`). The screen's light stays put, as if shared:

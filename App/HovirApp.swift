@@ -270,7 +270,7 @@ struct RootView: View {
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true, solid: true)
+                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), light: true)
