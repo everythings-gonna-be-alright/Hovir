@@ -257,6 +257,12 @@ struct RootView: View {
         .miniPlayer(nowPlaying)
         #if DEBUG
         .modifier(FakeFoldMark())  // HOVIR_FAKE_FOLD: where the pretend fold runs
+        // HOVIR_TAB_LATER=settings|history: switch to that tab after 4 s, as a tap would (a first opening, to record)
+        .task {
+            guard let later = ProcessInfo.processInfo.environment["HOVIR_TAB_LATER"] else { return }
+            try? await Task.sleep(for: .seconds(4))
+            tab = later == "history" ? .history : .settings
+        }
         #endif
         // the tab bar always stays full size (shrinking it to one button on scroll hid the other tabs)
         #if DEBUG

@@ -214,33 +214,32 @@ final class SettingsBackdrop: ObservableObject {
     }
 
     @Published private(set) var tint: Tint = .rest
-    /// the colour before it, which the new one fades in over (kept here, not in each page's view: a page's light
-    /// is new when the page opens, and one keeping it itself cut straight to the new colour)
-    private(set) var previous: Tint = .rest
-    /// the last change is a cut, not a fade (back to the main screen's blue, out of sight)
-    private(set) var instant = false
-    /// a slow, even fade: one second from the old colour to the new
-    static let fade = Animation.easeInOut(duration: 1)
+    /// the colour it's turning from
+    private(set) var from: Tint = .rest
+    /// counts the fades: each new one plays the light's 1 s turn from `from` to `tint`
+    @Published private(set) var fades = 0
+    static let fadeSeconds = 1.0
 
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
         guard t != tint else { return }
-        instant = false
-        previous = tint
-        tint = t   // faded by the light itself: never animates the page's layout
+        from = tint
+        tint = t
+        fades += 1
     }
 
     /// Settings' main page came into view. From another tab: start at the main screen's blue and fade to grey;
     /// back from one of its pages: fade from that page's colour to grey.
     func enterMain() {
         if tint == .grey {
-            instant = true
-            previous = .rest
+            from = .rest
             tint = .rest
         }
-        // after the first layout has settled, or the light would grow in with the page
         DispatchQueue.main.async { self.show(.grey) }
     }
+
+    /// a colour's light (the main screen's blue for `.rest`)
+    static func colors(_ t: Tint) -> ButtonLight.Colors { t.color.map(ButtonLight.colors) ?? ButtonLight.rest }
 }
 
 private struct SettingsBackdropKey: EnvironmentKey {
@@ -256,23 +255,28 @@ extension EnvironmentValues {
 }
 
 /// The light itself: the page colour, the main screen's light (`ButtonLight`, still and dimmed) rising from the
-/// bottom in the current colour. A new colour fades in over the old one, which stays at full strength under it until
-/// it's covered: one colour turning into the other, never dimming through the dark in between (as two lights fading
-/// out and in at once did). Colours in a gradient don't interpolate smoothly, so it's two layers.
+/// bottom. A new colour is mixed in from the old one over a second: the colour itself turns, one light, never two
+/// fading across each other (which dimmed through the dark between them). Nothing but the colour is animated: a
+/// fade carried in the transaction also animated the light's first layout, sliding it in from the top-left corner.
 private struct SettingsBackdropView: View {
     @ObservedObject var backdrop: SettingsBackdrop
 
     var body: some View {
+        let from = SettingsBackdrop.colors(backdrop.from), to = SettingsBackdrop.colors(backdrop.tint)
         ZStack {
             Color.page
-            // the colour being covered: changes at once, hidden under the new one as it starts to fade in
-            ButtonLight(fromBottom: 60, ambient: true, tint: backdrop.previous.color)
-                .animation(nil, value: backdrop.previous)
-            ButtonLight(fromBottom: 60, ambient: true, tint: backdrop.tint.color)
-                .id(backdrop.tint)
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            // 1 at rest (and on a page that opens after the fade), 0 → 1 over each new fade
+            Color.clear.keyframeAnimator(initialValue: 1.0, trigger: backdrop.fades) { _, p in
+                ButtonLight(fromBottom: 60, ambient: true,
+                            colors: .init(deep: from.deep.mix(with: to.deep, by: p),
+                                          core: from.core.mix(with: to.core, by: p)))
+            } keyframes: { _ in
+                KeyframeTrack(\.self) {
+                    MoveKeyframe(0.0)
+                    LinearKeyframe(1.0, duration: SettingsBackdrop.fadeSeconds, timingCurve: .easeInOut)
+                }
+            }
         }
-        .animation(backdrop.instant ? nil : SettingsBackdrop.fade, value: backdrop.tint)
         .ignoresSafeArea()
     }
 }

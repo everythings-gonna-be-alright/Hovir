@@ -67,7 +67,7 @@ struct DictateView: View {
                 }
                 .background {
                     if split == .single {
-                        ButtonLight(active: listening, level: service.level, warm: warm)
+                        ButtonLight(active: listening, level: service.level, warm: warm, shades: true)
                             .ignoresSafeArea()
                     }
                 }
@@ -136,7 +136,8 @@ struct DictateView: View {
                 .background {
                     // the light's centre from the pane's bottom edge (it reaches past the safe area): about the mic
                     ButtonLight(active: listening, level: service.level,
-                                fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm)
+                                fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm,
+                                shades: true)
                         .ignoresSafeArea()
                 }
         }
@@ -666,6 +667,16 @@ struct ButtonLight: View {
     var violet: Double = 0
     /// a colour of its own in place of blue (Settings: grey on its main page, each area's colour on its page)
     var tint: Color? = nil
+    /// its two colours given outright (Settings mixes them from one page's colour to the next)
+    var colors: Colors? = nil
+    /// at rest, the blue drifts slowly through its shades (the main screen): azure, indigo, sky, round again
+    var shades = false
+
+    struct Colors { var deep: Color; var core: Color }
+    /// the main screen's blue
+    static let rest = Colors(deep: .restDeep, core: .restCore)
+    /// a colour's own light: itself deep, lighter at the core
+    static func colors(_ tint: Color) -> Colors { Colors(deep: tint, core: tint.mix(with: .white, by: 0.45)) }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -696,8 +707,12 @@ struct ButtonLight: View {
                 let t = context.date.timeIntervalSinceReferenceDate
                 ZStack {
                     // blue at rest and red while recording, cross-faded (colours themselves don't animate smoothly)
-                    if let tint {
+                    if let colors {
+                        light(deep: colors.deep, core: colors.core, w: w, t: t)
+                    } else if let tint {
                         light(deep: tint, core: tint.mix(with: .white, by: 0.45), w: w, t: t)
+                    } else if shades && !reduceMotion && !ambient {
+                        restShades(w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
                     } else {
                         light(deep: .restDeep, core: .restCore, w: w, t: t).opacity(on ? 0 : max(0, 1 - warm - violet))
                     }
@@ -721,6 +736,21 @@ struct ButtonLight: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The rest light drifting through blues: a layer per shade, each faded into the next over 7 s, round and round.
+    /// Only their opacity changes (the gradients aren't redrawn, so it costs next to nothing), and the outgoing and
+    /// incoming shade overlap a little more than half each, so the light doesn't thin out between them.
+    private func restShades(w: CGFloat, t: Double) -> some View {
+        let shades: [Colors] = [Self.rest, .init(deep: .indigoDeep, core: .indigoCore), .init(deep: .skyDeep, core: .skyCore)]
+        return PhaseAnimator(shades.indices) { phase in
+            ZStack {
+                ForEach(shades.indices, id: \.self) { i in
+                    light(deep: shades[i].deep, core: shades[i].core, w: w, t: t)
+                        .modifier(ShadeWeight(weight: phase == i ? 1 : 0))
+                }
+            }
+        } animation: { _ in .easeInOut(duration: 7) }
     }
 
     private func light(deep: Color, core: Color, w: CGFloat, t: Double) -> some View {
@@ -792,13 +822,30 @@ struct ButtonLight: View {
     }
 }
 
+/// A shade's share of the light, 0…1, shown a little stronger than linear (half way, each of the two is at ~0.6):
+/// two translucent lights at half strength each look dimmer than one at full.
+private struct ShadeWeight: ViewModifier, Animatable {
+    var weight: Double
+    var animatableData: Double {
+        get { weight }
+        set { weight = newValue }
+    }
+    func body(content: Content) -> some View { content.opacity(1 - pow(1 - weight, 1.3)) }
+}
+
 private extension View {
-    /// grows and shrinks slowly while `on`
-    func breathing(_ on: Bool, by scale: CGFloat, period: Double) -> some View {
-        phaseAnimator([false, true]) { v, up in
-            v.scaleEffect(on && up ? scale : 1)
-        } animation: { _ in
-            .easeInOut(duration: period)
+    /// grows and shrinks slowly while `on`. Off, no phase animator at all: one left running (scaling by 1) put
+    /// every change under it in its slow animation, so a light's first layout glided in from the top-left corner
+    /// (Settings' still light, the first time Settings opened).
+    @ViewBuilder func breathing(_ on: Bool, by scale: CGFloat, period: Double) -> some View {
+        if on {
+            phaseAnimator([false, true]) { v, up in
+                v.scaleEffect(up ? scale : 1)
+            } animation: { _ in
+                .easeInOut(duration: period)
+            }
+        } else {
+            self
         }
     }
 }
@@ -815,6 +862,11 @@ private extension Color {
     /// violet: the welcome tour's sharing page (History's article colour)
     static let violetDeep = Color(red: 0.42, green: 0.16, blue: 0.85)
     static let violetCore = Color(red: 0.72, green: 0.55, blue: 1.0)
+    /// the main screen's other blues, drifted through at rest: a deeper indigo blue, a lighter sky blue
+    static let indigoDeep = Color(red: 0.16, green: 0.20, blue: 0.86)
+    static let indigoCore = Color(red: 0.50, green: 0.56, blue: 1.0)
+    static let skyDeep = Color(red: 0.0, green: 0.44, blue: 0.88)
+    static let skyCore = Color(red: 0.30, green: 0.80, blue: 1.0)
     static let liveDeep = Color(red: 0.75, green: 0.08, blue: 0.10)
     static let liveCore = Color(red: 1.0, green: 0.38, blue: 0.32)
 }
