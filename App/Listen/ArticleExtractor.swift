@@ -105,15 +105,20 @@ final class ArticleExtractor: NSObject, WKNavigationDelegate {
 
     // MARK: details
 
-    /// The page's declared language ("de" from "de-DE"), else the one Apple's on-device recogniser finds in the text.
+    /// The language Apple's on-device recogniser finds in the text, when it's sure (and there's a sentence or more to
+    /// go on); else the page's declared one ("de" from "de-DE"); else its best guess. Text over declaration: many
+    /// sites' templates declare "en" over Ukrainian text, and the player then offered the English voice for it.
     nonisolated static func language(declared: String?, text: [String]) -> String {
-        if let code = declared?.lowercased().split(separator: "-").first, (2...3).contains(code.count),
-           code.allSatisfy(\.isLetter) {
-            return String(code)
-        }
+        let sample = String(text.joined(separator: " ").prefix(4000))
         let recognizer = NLLanguageRecognizer()
-        recognizer.processString(String(text.joined(separator: " ").prefix(4000)))
-        return recognizer.dominantLanguage.map { String($0.rawValue.split(separator: "-")[0]) } ?? "en"
+        recognizer.processString(sample)
+        let found = recognizer.languageHypotheses(withMaximum: 1).first
+        let code = { (l: NLLanguage) in String(l.rawValue.split(separator: "-")[0]) }
+        if let found, found.value >= 0.8, sample.split(separator: " ").count >= 6 { return code(found.key) }
+        if let d = declared?.lowercased().split(separator: "-").first, (2...3).contains(d.count), d.allSatisfy(\.isLetter) {
+            return String(d)
+        }
+        return recognizer.dominantLanguage.map(code) ?? "en"
     }
 
     private static var ruleList: WKContentRuleList?

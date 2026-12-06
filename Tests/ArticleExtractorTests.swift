@@ -83,4 +83,19 @@ struct ArticleExtractorTests {
             try await ArticleExtractor().extract(home)
         }
     }
+
+    /// A page's declared language unless its text plainly says otherwise: many sites' templates declare "en" over
+    /// Ukrainian text (and the player then offered the English voice for it).
+    @Test func declaredLanguageGivesWayToPlainText() {
+        let uk = ["Сьогодні в Києві відбулася зустріч міністрів закордонних справ, на якій обговорили питання безпеки.",
+                  "Учасники домовилися продовжити переговори наступного тижня."]
+        let en = ["The ministers met in Kyiv today to discuss security and agreed to continue talks next week."]
+        #expect(ArticleExtractor.language(declared: "en", text: uk) == "uk")
+        #expect(ArticleExtractor.language(declared: "en-US", text: en) == "en")
+        #expect(ArticleExtractor.language(declared: "uk", text: uk) == "uk")
+        #expect(ArticleExtractor.language(declared: nil, text: en) == "en")
+        // too little text to be sure: the declaration stands
+        #expect(ArticleExtractor.language(declared: "de", text: ["OK"]) == "de")
+    }
 }
+

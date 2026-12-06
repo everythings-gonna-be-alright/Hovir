@@ -1033,6 +1033,7 @@ private struct FilterChips: View {
             .animation(lifted ? nil : .snappy(duration: 0.25), value: liveOrder)
             // UIKit's long press, not SwiftUI's: it lets go of a touch that moves before it fires, so the row still
             // scrolls sideways (SwiftUI's press-then-drag claimed every touch on a chip)
+            // beside the chip's tap gesture (on a Button it never fired: the button's tap came first)
             .gesture(ChipHold(
                 began: {
                     justHeld = true
@@ -1074,14 +1075,15 @@ private struct FilterChips: View {
     private func chip(_ title: LocalizedStringKey, icon: String?, kind: Dictation.Kind?) -> some View {
         // All: nothing filtered, no kind and no group (it clears both)
         let on = kind == nil ? filter == nil && group == nil : filter == kind
-        return Button {
+        let choose = {
             if justHeld { return }  // it was held to be moved, not tapped
             withAnimation(.snappy(duration: 0.25)) {
                 filter = kind
                 if kind == nil { group = nil }
             }
-        } label: {
-            HStack(spacing: 5) {
+        }
+        // a tap gesture, not a Button: a Button's tap kept the hold (ChipHold) from ever firing
+        return HStack(spacing: 5) {
                 if let icon, let kind {
                     Image(systemName: icon)
                         .font(.caption.weight(.semibold))
@@ -1097,10 +1099,12 @@ private struct FilterChips: View {
             // glass, as Settings' cards; the chosen one solid
             .background(on ? Color(uiColor: .label) : .clear, in: .capsule)
             .glass(in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(on ? .isSelected : [])
+            .contentShape(Capsule())
+            .onTapGesture(perform: choose)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, choose)
     }
 }
 
