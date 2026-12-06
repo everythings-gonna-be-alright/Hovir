@@ -70,7 +70,8 @@ final class TipJar: ObservableObject {
     /// A tip in the purchase history (an earlier install, another device): thanked here too.
     private func checkHistory() async {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["HOVIR_TIPPED"] != nil { tipped = true; return }
+        // HOVIR_TIPPED=1: thanked (the heart badge); =0: never tipped (the pitch and its sparkles)
+        if let v = ProcessInfo.processInfo.environment["HOVIR_TIPPED"] { tipped = v != "0"; return }
         #endif
         guard !tipped else { return }
         for await result in Transaction.all {
@@ -144,7 +145,7 @@ struct TipJarSection: View {
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.trailing, sparkles ? 44 : 0)   // the sparkles' corner
+                .padding(.trailing, sparkles ? 40 : 0)   // the sparkles' corner
                 Text(jar.tipped ? "Your tip keeps it free, private and growing."
                                 : "Hovir is free, with no ads and no account. If it helps you, a tip keeps it going. Tips are optional and don't unlock anything.")
                     .font(.footnote)
@@ -206,18 +207,19 @@ private extension View {
     }
 }
 
-/// A few sparkles in the card's top corner, twinkling slowly (still with Reduce Motion).
+/// Three small sparkles in the card's top corner, twinkling slowly (still with Reduce Motion): in the heart's pink,
+/// the card's one colour (as each Settings area keeps to its own), softer and fewer than the app's yellow ones were,
+/// so they light the card without pulling the eye from the rest of the page.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            star(size: 22, x: -24, y: 18, delay: 0)
-            star(size: 12, x: -62, y: 12, delay: 0.8)
-            star(size: 9, x: -16, y: 52, delay: 1.6)
-            star(size: 14, x: -96, y: 30, delay: 2.2)
+            star(size: 16, x: -22, y: 20, delay: 0)
+            star(size: 10, x: -46, y: 12, delay: 1.0)
+            star(size: 8, x: -18, y: 46, delay: 2.0)
         }
-        .frame(width: 120, height: 70, alignment: .topTrailing)
+        .frame(width: 90, height: 64, alignment: .topTrailing)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -225,10 +227,10 @@ private struct Sparkles: View {
     private func star(size: CGFloat, x: CGFloat, y: CGFloat, delay: Double) -> some View {
         Image(systemName: "sparkle")
             .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(Color.accent)
-            .phaseAnimator(reduceMotion ? [0.7] : [0.35, 0.95]) { view, o in
+            .foregroundStyle(SettingsTint.pink.gradient)
+            .phaseAnimator(reduceMotion ? [0.6] : [0.3, 0.85]) { view, o in
                 view.opacity(o).scaleEffect(0.85 + 0.15 * o)
-            } animation: { _ in .easeInOut(duration: 1.4).delay(delay * 0.3) }
+            } animation: { _ in .easeInOut(duration: 1.6).delay(delay * 0.3) }
             .offset(x: x + size / 2, y: y)
     }
 }
