@@ -51,7 +51,9 @@ final class KokoroTTS {
                 "speed": HVTensor.floats(Data(bytes: [Float(1)], count: 4), shape: [1]),
             ], outputs: ["waveform"])
             guard let wave = out["waveform"] else { throw Failure(message: "Kokoro gave no audio") }
-            audio += wave.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            // the model pads each run with ~0.35 s of silence before and ~0.55 s after: almost a second at every
+            // join. Trimmed to a natural pause between sentences
+            audio += KokoroText.trimSilence(wave.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }, rate: sampleRate)
         }
         return audio
     }
@@ -100,6 +102,16 @@ enum KokoroText {
             pieces.insert(sentences.dropFirst().joined(separator: " "), at: 1)
         }
         return pieces
+    }
+
+    /// Silence before the first sound and after the last cut down to `lead` and `tail` seconds (sound: above
+    /// `threshold`); quiet audio comes back as it is.
+    static func trimSilence(_ audio: [Float], rate: Int, threshold: Float = 0.01, lead: Double = 0.1, tail: Double = 0.25) -> [Float] {
+        guard let first = audio.firstIndex(where: { abs($0) > threshold }),
+              let last = audio.lastIndex(where: { abs($0) > threshold }) else { return audio }
+        let start = max(0, first - Int(lead * Double(rate)))
+        let end = min(audio.count, last + 1 + Int(tail * Double(rate)))
+        return Array(audio[start..<end])
     }
 
     private static let time = try! NSRegularExpression(pattern: #"\b([01]?\d|2[0-3]):([0-5]\d)\b"#)

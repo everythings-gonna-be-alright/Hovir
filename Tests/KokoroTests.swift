@@ -93,7 +93,7 @@ struct KokoroTests {
         let tts = try KokoroTTS(dir: KokoroVoice.dir)
         let audio = try tts.synthesize("The meeting moved to three o'clock on Tuesday.", voice: "af_heart")
         let seconds = Double(audio.count) / Double(tts.sampleRate)
-        #expect(seconds > 1.5 && seconds < 6, "\(seconds) s")
+        #expect(seconds > 1.5 && seconds < 5, "\(seconds) s")
         let loud = audio.reduce(0) { max($0, abs($1)) }
         #expect(loud > 0.05 && loud <= 1.5, "peak \(loud)")
         try? Self.wav(audio, rate: tts.sampleRate).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("kokoro-test.wav"))
@@ -108,6 +108,15 @@ struct KokoroTests {
         d.append(contentsOf: Array("data".utf8)); u32(s.count * 2)
         for x in s { withUnsafeBytes(of: Int16(max(-1, min(1, x)) * 32767).littleEndian) { d.append(contentsOf: $0) } }
         return d
+    }
+
+    @Test func paddingIsTrimmedToANaturalPause() {
+        // 0.4 s of silence, 1 s of sound, 0.6 s of silence at 100 samples a second
+        let audio = [Float](repeating: 0, count: 40) + [Float](repeating: 0.5, count: 100) + [Float](repeating: 0.001, count: 60)
+        let out = KokoroText.trimSilence(audio, rate: 100)
+        #expect(out.count == 10 + 100 + 25)
+        #expect(out.first == 0 && out[10] == 0.5)
+        #expect(KokoroText.trimSilence([0, 0.001, 0], rate: 100) == [0, 0.001, 0])  // nothing to go by
     }
 
     @Test func phonemesBecomeIDs() throws {

@@ -465,8 +465,20 @@ final class NaturalVoice: NSObject, ObservableObject {
 
     /// Audio generated ahead of time (ReadingSession asks for the next paragraph while one is read), by key:
     /// engine, voice, language and text. A few at most. Queue only.
-    nonisolated(unsafe) private var prepared: [String: (pieces: [[Float]], rate: Int)] = [:]
+    nonisolated(unsafe) private var prepared: [String: Ahead] = [:]
     nonisolated(unsafe) private var preparedOrder: [String] = []
+
+    /// One line's audio being made ahead, piece by piece. Queue only.
+    private final class Ahead {
+        let rate: Int
+        var pieces: [[Float]] = []
+        var done = false
+        /// the request reading it, once speak() has asked for it: pieces made after that go straight to the player
+        var claimedBy: Int?
+        /// pieces handed to the player so far
+        var delivered = 0
+        init(rate: Int) { self.rate = rate }
+    }
 
     nonisolated private static func preparedKey(_ engine: String, _ voice: String, _ lang: String, _ text: String) -> String {
         "\(engine)|\(voice)|\(lang)|\(text)"
@@ -485,8 +497,9 @@ final class NaturalVoice: NSObject, ObservableObject {
                 if self.holos == nil { self.kokoro = nil; self.holos = try? HolosEngine(dir: HolosVoice.dir) }
                 guard let holos = self.holos else { return }
                 let pieces = Supertonic.chunks(text, maxLen: 350)
-                let audio = (pieces.isEmpty ? [text] : pieces).compactMap { try? Self.holosAudio(holos, $0, voice: voice) }
-                self.keep(key, audio, rate: holos.tts.sampleRate)
+                self.generateAhead(key, rate: holos.tts.sampleRate, pieces: pieces.isEmpty ? [text] : pieces) {
+                    try? Self.holosAudio(holos, $0, voice: voice)
+                }
             }
             return
         }
@@ -495,8 +508,9 @@ final class NaturalVoice: NSObject, ObservableObject {
             let key = Self.preparedKey("kokoro", voice, "en", text)
             queue.async { [weak self] in
                 guard let self, self.prepared[key] == nil, let kokoro = self.loadKokoro() else { return }
-                let audio = Self.kokoroPieces(text).compactMap { try? kokoro.synthesize($0, voice: voice) }.filter { !$0.isEmpty }
-                self.keep(key, audio, rate: kokoro.sampleRate)
+                self.generateAhead(key, rate: kokoro.sampleRate, pieces: Self.kokoroPieces(text)) {
+                    try? kokoro.synthesize($0, voice: voice)
+                }
             }
             return
         }
@@ -508,34 +522,82 @@ final class NaturalVoice: NSObject, ObservableObject {
             var t = text
             if lang == "uk", let stressed = self.stressed(t) { t = stressed }
             let pieces = Supertonic.chunks(t, maxLen: Self.supertonicMaxLength)
-            let audio = (pieces.isEmpty ? [t] : pieces).compactMap { try? tts.synthesize($0, lang: lang, voice: voice) }
-            self.keep(key, audio, rate: tts.sampleRate)
+            self.generateAhead(key, rate: tts.sampleRate, pieces: pieces.isEmpty ? [t] : pieces) {
+                try? tts.synthesize($0, lang: lang, voice: voice)
+            }
         }
     }
 
-    /// On `queue`.
-    private func keep(_ key: String, _ pieces: [[Float]], rate: Int) {
-        guard !pieces.isEmpty else { return }
-        prepared[key] = (pieces, rate)
+    /// Makes a line's pieces one at a time, each step its own block on the queue: a speak() asked for meanwhile runs
+    /// between two pieces and plays what's made so far, the rest following as it's made, rather than waiting for
+    /// the whole line (a long pause between paragraphs when the voice is only a little faster than real time).
+    /// Stops when it's been pushed out unclaimed, or its reading was stopped. On `queue`.
+    private func generateAhead(_ key: String, rate: Int, pieces: [String], make: @escaping (String) -> [Float]?) {
+        let ahead = Ahead(rate: rate)
+        prepared[key] = ahead
+        preparedOrder.removeAll { $0 == key }
         preparedOrder.append(key)
         while preparedOrder.count > 3 { prepared[preparedOrder.removeFirst()] = nil }
         #if DEBUG
-        Self.log("prepared ahead: \(pieces.reduce(0) { $0 + $1.count } * 1000 / rate) ms of audio")
+        let t0 = Date()
         #endif
+        func step(_ k: Int) {
+            if let reader = ahead.claimedBy {
+                if !requests.isCurrent(reader) { return }
+            } else if prepared[key] !== ahead {
+                return
+            }
+            guard k < pieces.count else {
+                ahead.done = true
+                #if DEBUG
+                Self.log("prepared ahead: \(ahead.pieces.reduce(0) { $0 + $1.count } * 1000 / rate) ms of audio in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+                #endif
+                if let reader = ahead.claimedBy {
+                    DispatchQueue.main.async {
+                        guard self.requests.isCurrent(reader) else { return }
+                        self.allQueued = true
+                        self.finishIfDrained()
+                    }
+                }
+                return
+            }
+            if let audio = make(pieces[k]), !audio.isEmpty {
+                ahead.pieces.append(audio)
+                if let reader = ahead.claimedBy {
+                    let first = ahead.delivered == 0
+                    ahead.delivered += 1
+                    DispatchQueue.main.async {
+                        guard self.requests.isCurrent(reader) else { return }
+                        self.enqueue(audio, sampleRate: rate, restart: first)
+                    }
+                }
+            }
+            queue.async { step(k + 1) }
+        }
+        step(0)
     }
 
-    /// Plays prepared audio for this key, if there is some (and forgets it). On `queue`.
+    /// Plays the audio prepared for this key, if any: what's made so far at once, the rest as it comes (and forgets
+    /// it). On `queue`.
     private func playPrepared(_ key: String, request mine: Int) -> Bool {
-        guard let ready = prepared.removeValue(forKey: key) else { return false }
+        guard let ahead = prepared[key] else { return false }
+        // made in full, and none of it came out: say it the usual way
+        if ahead.done && ahead.pieces.isEmpty { prepared[key] = nil; return false }
+        prepared[key] = nil
         preparedOrder.removeAll { $0 == key }
+        ahead.claimedBy = mine
+        let ready = ahead.pieces, done = ahead.done
+        ahead.delivered = ready.count
         DispatchQueue.main.async {
             guard self.requests.isCurrent(mine) else { return }
-            for (n, samples) in ready.pieces.enumerated() { self.enqueue(samples, sampleRate: ready.rate, restart: n == 0) }
-            self.allQueued = true
-            self.finishIfDrained()
+            for (n, samples) in ready.enumerated() { self.enqueue(samples, sampleRate: ahead.rate, restart: n == 0) }
+            if done {
+                self.allQueued = true
+                self.finishIfDrained()
+            }
         }
         #if DEBUG
-        Self.log("played prepared audio")
+        Self.log("played prepared audio: \(ready.count) pieces ready\(done ? "" : ", the rest on its way")")
         #endif
         return true
     }
