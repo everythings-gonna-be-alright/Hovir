@@ -15,6 +15,8 @@ struct MicOrb: View {
     /// recording drawn the newer way (the keyboard): the face itself turns red with a white stop, a soft red light
     /// behind it swells with the voice and slow ripples leave it, in place of the pale halo ring
     var glowRecording = false
+    /// drawn flat, as the keyboard's keys: one colour a face, no rim or shadow
+    var flat = false
     /// touch and hold (while not listening): something else than a tap (the app: a voice memo); nil: none
     var onHold: (() -> Void)? = nil
     var action: () -> Void
@@ -34,7 +36,7 @@ struct MicOrb: View {
             // the hold is timed from the button's own press (no second gesture on it: one slowed the tap); with
             // nothing to hold for, the style has no press callback at all
             .buttonStyle(OrbStyle(listening: listening, busy: busy, working: working && !listening, animate: !reduceMotion,
-                                  level: level, size: size, breathing: breathing, glow: glowRecording,
+                                  level: level, size: size, breathing: breathing, glow: glowRecording, flat: flat,
                                   pressed: onHold == nil || listening ? nil : { down in pressChanged(down) }))
             .disabled(busy)
             .sensoryFeedback(.impact(weight: .medium), trigger: listening)
@@ -80,6 +82,7 @@ private struct OrbStyle: ButtonStyle {
     let size: CGFloat
     let breathing: Bool
     var glow = false
+    var flat = false
 
     /// the finger down / up (MicOrb times a hold from it)
     var pressed: ((Bool) -> Void)? = nil
@@ -123,14 +126,14 @@ private struct OrbStyle: ButtonStyle {
                     .frame(width: size, height: size)
                     .background {
                         Circle().fill(Color.white)
-                            // a glass-like rim: a fine light edge over a soft shadow
+                            // a glass-like rim: a fine light edge over a soft shadow (flat: neither)
                             .overlay(Circle().strokeBorder(
-                                LinearGradient(colors: [.white, .black.opacity(0.08)], startPoint: .top, endPoint: .bottom),
-                                lineWidth: 1))
-                            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                                LinearGradient(colors: [.white, .black.opacity(flat ? 0 : 0.08)], startPoint: .top, endPoint: .bottom),
+                                lineWidth: flat ? 0 : 1))
+                            .shadow(color: .black.opacity(flat ? 0 : 0.12), radius: 10, y: 4)
                             // recording (glow): the face turns red, lit from above like glass, with a fine rim
                             .overlay {
-                                if glow { RedFace().opacity(red ? 1 : 0) }
+                                if glow { RedFace(flat: flat).opacity(red ? 1 : 0) }
                             }
                             .animation(.smooth(duration: 0.3), value: red)
                     }
@@ -153,7 +156,14 @@ private struct OrbStyle: ButtonStyle {
 /// The recording face (glow): Hovir's red, a touch lighter at the top (no glossy highlight: that's the old gel
 /// look), and a fine rim catching the light, as the full keyboard's keys
 private struct RedFace: View {
+    /// one flat red, no rim or shadow (the keyboard's flat keys)
+    var flat = false
+
     var body: some View {
+        if flat { Circle().fill(Color.live) } else { lit }
+    }
+
+    private var lit: some View {
         Circle()
             .fill(LinearGradient(colors: [Color(red: 1.0, green: 0.40, blue: 0.36), Color(red: 0.92, green: 0.20, blue: 0.20)],
                                  startPoint: .top, endPoint: .bottom))

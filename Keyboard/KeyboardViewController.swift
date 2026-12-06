@@ -78,6 +78,7 @@ final class KeyboardViewController: UIInputViewController {
         model.loadMemory()  // what the user types after which words (a reset in the app's Settings is seen here)
         // its language may have been changed in the app since
         keyboardFixedLanguage = slotLanguage()
+        model.fixedLanguage = keyboardFixedLanguage
         super.viewWillAppear(animated)
         // WebKit's audio running while the keyboard is up: a press then opens the mic in ~70 ms, not ~0.8 s
         if model.hasFullAccess { model.web.wake() }

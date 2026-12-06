@@ -177,6 +177,13 @@ enum Bridge {
     /// a Primary / Secondary keyboard set to work as Multilang
     static let multiSlot = "multi"
 
+    /// The next choice for a keyboard's language, as a tap on the Voice Only keyboard's tag goes: Multilang, then
+    /// each language offered, in order, then Multilang again (a language no longer here: the first)
+    static func nextKeyboardLanguage(after current: String, offered: [String]) -> String {
+        guard let i = offered.firstIndex(of: current) else { return offered.first ?? multiSlot }
+        return i + 1 < offered.count ? offered[i + 1] : multiSlot
+    }
+
     static func setKeyboardLanguage(_ lang: String, slot: String) {
         try? lang.write(to: dir.appendingPathComponent("keyboard-\(slot).txt"), atomically: true, encoding: .utf8)
     }

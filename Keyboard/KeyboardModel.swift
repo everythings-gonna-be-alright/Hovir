@@ -365,6 +365,21 @@ final class KeyboardModel: ObservableObject {
     }
 
     /// Always on for the gestures (trackpad, swipes): they have no sound to confirm them.
+    /// this keyboard's own language (Settings › Available Keyboards, or a tap on the Voice Only keyboard's tag);
+    /// nil: Multilang. Published: the tag redraws
+    @Published var fixedLanguage: String? = keyboardFixedLanguage
+
+    /// The Voice Only keyboard's tag tapped: the next language (MULTI → each language here → MULTI), kept for this
+    /// keyboard as Settings' choice is (the full layout and the app's Settings follow). Not while recording.
+    func nextLanguage() {
+        guard let slot = keyboardSlot, !showsRecording, !finishing else { return }
+        let next = Bridge.nextKeyboardLanguage(after: keyboardFixedLanguage ?? Bridge.multiSlot, offered: Bridge.typingLanguagesAll)
+        Bridge.setKeyboardLanguage(next, slot: slot)
+        keyboardFixedLanguage = slotLanguage()
+        fixedLanguage = keyboardFixedLanguage
+        gestureHaptic()
+    }
+
     func gestureHaptic() {
         guard hasFullAccess else { return }
         tick.selectionChanged()

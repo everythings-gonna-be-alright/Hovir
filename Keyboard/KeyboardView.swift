@@ -73,7 +73,7 @@ struct VoiceKeyboard: View {
                 side(0)
                 MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
                        working: (model.finishing && !model.showsRecording) || model.rewriting,
-                       level: model.level, size: OrbSize.keyboard, glowRecording: true) {
+                       level: model.level, size: OrbSize.keyboard, glowRecording: true, flat: !model.glassKeys) {
                     if swallowTap { swallowTap = false; return }
                     model.micTapped()
                 }
@@ -141,7 +141,9 @@ struct VoiceKeyboard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Next keyboard")
                 }
-                VoiceLanguageTag(glass: model.glassKeys)
+                // a tap: the next language (MULTI, then each one here), for this keyboard
+                VoiceLanguageTag(language: model.fixedLanguage, glass: model.glassKeys,
+                                 action: keyboardSlot == nil ? nil : { model.nextLanguage() })
             }
             .frame(height: 40)
             // clear of the keyboard's rounded corners
@@ -247,24 +249,35 @@ extension VoiceKeyboard {
 
 /// The language this keyboard dictates in: its one language, or MULTI for a keyboard set to Multilang (detected as you speak).
 struct VoiceLanguageTag: View {
+    /// the keyboard's own language; nil: Multilang (MULTI)
+    var language: String?
     /// the Liquid Glass key style (not offered in Settings): a clear glass capsule (only its sheen and rim: a label, not a key) for the outline
     var glass = false
+    /// a tap: the next language (nil: a label only)
+    var action: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let (code, name) = keyboardFixedLanguage.map { (Bridge.shortName($0), Bridge.languageName($0)) }
+        let (code, name) = language.map { (Bridge.shortName($0), Bridge.languageName($0)) }
             ?? ("MULTI", "Multilingual".localized)  // Multilang: its languages, detected as you speak
-        // the delete key's size, but an outline with no fill: a label, not a key
-        Text(verbatim: code)
-            .font(.system(size: 14, weight: .semibold))
-            .tracking(0.6)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 14)
-            .frame(minWidth: 52, minHeight: 40)
-            .background { if glass { KeyFace(fill: .white.opacity(scheme == .dark ? 0.04 : 0.25), capsule: true) } }
-            .overlay { if !glass { Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1) } }
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
+        Button { action?() } label: {
+            // the delete key's size, but an outline with no fill: a label you can tap, not a key
+            Text(verbatim: code)
+                .font(.system(size: 14, weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.2), value: code)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 52, minHeight: 40)
+                .background { if glass { KeyFace(fill: .white.opacity(scheme == .dark ? 0.04 : 0.25), capsule: true) } }
+                .overlay { if !glass { Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1) } }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(action == nil)
+        .accessibilityLabel(String(format: "Dictation language: %@".localized, name))
+        .accessibilityHint(action == nil ? "" : "Changes the dictation language".localized)
     }
 }
 
