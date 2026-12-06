@@ -17,6 +17,8 @@ struct HovirApp: App {
             UserDefaults.standard.set(0, forKey: "onboardingStep")
             UserDefaults.standard.set(false, forKey: "onboardingOpenedSettings")
         }
+        // HOVIR_SKIP_TOUR: as if the tour was done (a fresh install, to measure or screenshot the app itself)
+        if ProcessInfo.processInfo.environment["HOVIR_SKIP_TOUR"] != nil { UserDefaults.standard.set(true, forKey: "onboarded") }
         // the keyboard's touch log (App Group) -> Documents, where devicectl can read it
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
             let src = group.appendingPathComponent("keyboard-touch.log")

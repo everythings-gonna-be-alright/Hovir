@@ -80,6 +80,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Hovir
+        # ProMotion: animations up to 120 frames a second (without it an iPhone app is held to 60; measured on an
+        # iPhone 16 Pro: every animation at ~60)
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false  # no encryption of our own: skips the export questions on upload
@@ -159,6 +162,7 @@ targets:
       path: Keyboard/Info-en.plist  # Hovir Primary (target and bundle ID kept from "Hovir English": added keyboards stay; Hovir Multilang, the third keyboard, is gone: Primary is Multilang by default)
       properties:
         CFBundleDisplayName: Hovir Primary
+        CADisableMinimumFrameDurationOnPhone: true  # ProMotion: up to 120 frames a second, as the app
         HovirSlot: primary  # its language chosen in Hovir › Settings › Keyboard (Multilang unless changed)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -190,6 +194,7 @@ targets:
       path: Keyboard/Info-uk.plist  # Hovir Secondary (kept from "Hovir Українська")
       properties:
         CFBundleDisplayName: Hovir Secondary
+        CADisableMinimumFrameDurationOnPhone: true  # ProMotion: up to 120 frames a second, as the app
         HovirSlot: secondary  # one language, chosen in Hovir › Settings › Keyboard (Ukrainian unless changed)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
