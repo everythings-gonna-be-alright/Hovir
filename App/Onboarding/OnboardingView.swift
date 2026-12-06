@@ -862,7 +862,7 @@ private struct LayoutCard: View {
         Button(action: action) {
             HStack(spacing: 16) {
                 KeyboardSketch(layout: layout)
-                    .frame(width: 96, height: 62)
+                    .frame(width: 80, height: 58)
                 VStack(alignment: .leading, spacing: 3) {
                     if recommended {
                         Text("Recommended")
@@ -897,89 +897,42 @@ private struct LayoutCard: View {
     }
 }
 
-/// A small drawing of each keyboard, as Hovir draws them: a glass deck, its keys in their real proportions (shift and
-/// delete, 123 and return a shade darker), the mic key in Hovir's blue with its glyph; or Voice Only's one blue mic
-/// with its halo and a waveform either side.
+/// A small, plain drawing of each keyboard: a soft deck; for Full Keyboard a few rounded keys over a space bar with
+/// Hovir's blue mic beside it, for Voice Only the one blue mic. Only the mic in colour, nothing drawn that the eye
+/// would have to count.
 private struct KeyboardSketch: View {
     let layout: KeyboardLayout
-    @Environment(\.colorScheme) private var scheme
-
-    private var key: Color { scheme == .dark ? .white.opacity(0.30) : .black.opacity(0.16) }
-    private var function: Color { scheme == .dark ? .white.opacity(0.14) : .black.opacity(0.08) }
 
     var body: some View {
         ZStack {
-            // the deck: lit glass, a hairline edge
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(LinearGradient(colors: [Color.primary.opacity(0.10), Color.primary.opacity(0.04)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                }
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.07))
             if layout == .full { keys } else { voice }
         }
         .accessibilityHidden(true)
     }
 
-    private func cap(_ w: CGFloat, _ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 2, style: .continuous).fill(color).frame(width: w, height: 9)
+    private var key: some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.primary.opacity(0.22)).frame(width: 9, height: 9)
     }
 
-    /// QWERTY's rows, scaled down: 10, 9, then shift · 7 · delete, then 123 · mic · space · return
     private var keys: some View {
-        let k: CGFloat = 6.4, gap: CGFloat = 2
-        let row = 10 * k + 9 * gap  // every row as wide as the top one, as on the real keyboard
-        let side = (row - 7 * k - 8 * gap) / 2
-        return VStack(spacing: 3) {
-            HStack(spacing: gap) { ForEach(0..<10, id: \.self) { _ in cap(k, key) } }
-            HStack(spacing: gap) { ForEach(0..<9, id: \.self) { _ in cap(k, key) } }
-            HStack(spacing: gap) {
-                cap(side, function)
-                ForEach(0..<7, id: \.self) { _ in cap(k, key) }
-                cap(side, function)
-            }
-            HStack(spacing: gap) {
-                cap(k * 1.6, function)
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(Color.brand)
-                    .frame(width: k * 1.6, height: 9)
-                    .overlay {
-                        Image(systemName: "mic.fill").font(.system(size: 6, weight: .bold)).foregroundStyle(.white)
-                    }
-                    .shadow(color: Color.brand.opacity(0.6), radius: 3)
-                cap(row - k * 5.4 - 3 * gap, key)
-                cap(k * 2.2, function)
+        VStack(spacing: 4) {
+            HStack(spacing: 4) { ForEach(0..<6, id: \.self) { _ in key } }
+            HStack(spacing: 4) { ForEach(0..<5, id: \.self) { _ in key } }
+            HStack(spacing: 4) {
+                Circle().fill(Color.brand).frame(width: 9, height: 9)
+                Capsule().fill(Color.primary.opacity(0.22)).frame(width: 9 * 4 + 4 * 3, height: 9)
+                key
             }
         }
     }
 
-    /// one big mic, its halo, and a voice's waveform either side
     private var voice: some View {
-        HStack(spacing: 7) {
-            bars([3, 6, 10, 6])
-            ZStack {
-                Circle().fill(Color.brand.opacity(0.14)).frame(width: 44, height: 44)
-                Circle().strokeBorder(Color.brand.opacity(0.35), lineWidth: 1).frame(width: 38, height: 38)
-                Circle()
-                    .fill(LinearGradient(colors: [Color.brand.mix(with: .white, by: 0.25), Color.brand],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 30, height: 30)
-                    .shadow(color: Color.brand.opacity(0.6), radius: 5)
-                    .overlay {
-                        Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    }
-            }
-            bars([6, 10, 6, 3])
-        }
-    }
-
-    private func bars(_ heights: [CGFloat]) -> some View {
-        HStack(spacing: 2) {
-            ForEach(Array(heights.enumerated()), id: \.offset) { _, h in
-                Capsule().fill(Color.brand.opacity(0.75)).frame(width: 2, height: h)
-            }
-        }
+        Circle()
+            .fill(Color.brand)
+            .frame(width: 30, height: 30)
+            .overlay { Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white) }
+            .background { Circle().fill(Color.brand.opacity(0.18)).frame(width: 42, height: 42) }
     }
 }
 
