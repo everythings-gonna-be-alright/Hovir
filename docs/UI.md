@@ -26,7 +26,11 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
   before iOS 26). They blur the page's coloured light behind them, with no extra shadow or gradient. The intro blocks
   (and the main page's status block) are the same glass, tinted with their colour. History is glass too (below). Controls floating above
   content are glass too: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
-  with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass. Plain boxes: no red badges, nothing hidden behind an icon where
+  with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass, and neutral:
+  grey with a label in the text colour (`.buttonStyle(.bordered)`, `.buttonBorderShape(.capsule)`, `.tint(.primary)`),
+  never filled with Hovir's blue (`Color.brand`): the blue belongs to the mic and the screen's light, and a blue
+  button in a card pulled the eye from them (the owner's call; the keyboard check and setup cards on the main screen).
+  A card's icon is a Settings glyph (`SettingsGlyph`): grey for a note or a check, a colour only where it matters. Plain boxes: no red badges, nothing hidden behind an icon where
   scrolling works.
 - **Large screens.** Every screen's scroll view gets `.readableColumn()`; screens that split use `Panes`
   (`App/ReadableLayout.swift`).

@@ -66,9 +66,11 @@ struct SetupCard: View {
             .opacity(done ? 0.5 : 1)
             Spacer(minLength: 8)
             if !done, let action {
+                // neutral, as every button inside a card (docs/UI.md): not Hovir's blue
                 Button(action: perform) { Text(action).font(.subheadline.weight(.semibold)) }
-                    .glassButtonStyle(prominent: true)
-                    .tint(Color.brand)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.primary)
                     .controlSize(.small)
             } else if !done {
                 ProgressView().controlSize(.small)
@@ -101,9 +103,9 @@ struct KeyboardCheckBanner: View {
     var body: some View {
         if show && dismissedFor != Bundle.main.bundleURL.path {
             HStack(alignment: .top, spacing: 12) {
-                // the keyboard as Settings draws it: a white symbol on a bright circle, amber (something to check;
-                // no badge on it)
-                SettingsGlyph(symbol: "keyboard.fill", color: SettingsTint.amber)
+                // the keyboard as Settings draws it, a white symbol on a circle: grey, not a colour (a note to check,
+                // dismissable: it shouldn't pull the eye from the mic), no badge on it
+                SettingsGlyph(symbol: "keyboard.fill", color: SettingsTint.grey)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Check the Hovir Keyboard")
                         .font(.subheadline.weight(.semibold))
@@ -113,13 +115,14 @@ struct KeyboardCheckBanner: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    // the one thing to do, as the setup card's buttons: Hovir's blue, on glass
+                    // the one thing to do: neutral, as every button inside a card (docs/UI.md), not Hovir's blue
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .font(.subheadline.weight(.semibold))
-                    .glassButtonStyle(prominent: true)
-                    .tint(Color.brand)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.primary)
                     .controlSize(.small)
                     .padding(.top, 10)
                 }
