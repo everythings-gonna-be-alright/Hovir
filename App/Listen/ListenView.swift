@@ -318,13 +318,13 @@ struct ListenView: View {
     private func playNext() { NowPlaying.shared.playNext() }
 
     /// An article with its headline in the text: the headline and its site are on the page (each once), so the bar
-    /// and the Now Playing card don't repeat them
+    /// and the Now Playing card don't repeat them (the card says Article, its length and place in the queue)
     private var hasHeadline: Bool { model.recording == nil && !(model.session?.article.title.isEmpty ?? true) }
 
-    /// An article with a headline: where it is in the queue (its site and title are on the page); else a page's site,
-    /// a recording's date, or Listen.
+    /// An article with a headline: Listen (its site and title are on the page, the rest on the card); else a page's
+    /// site, a recording's date, or Listen.
     private var title: String {
-        if hasHeadline { return queuePosition ?? "Listen".localized }
+        if hasHeadline { return "Listen".localized }
         if let site = model.url.flatMap(HistoryView.site) { return site }
         if let date = model.recordedAt { return date.formatted(date: .abbreviated, time: .shortened) }
         return (model.recording == nil ? "Listen" : "Recording").localized
@@ -640,7 +640,15 @@ struct ListenView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 6)
-            } else if !hasHeadline {
+            } else if hasHeadline {
+                // as a recording's card: what it is, how long, where in the queue (the site and title are on the page)
+                NowPlayingCard(kind: ListenFacts.kind(model), title: HistoryView.name(.article),
+                               subtitle: [Self.clock(ListenFacts.duration(model, session)), queuePosition]
+                                   .compactMap { $0 }.joined(separator: " · "))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
+            } else {
                 NowPlayingCard(kind: ListenFacts.kind(model), title: title,
                                subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
                     .padding(.horizontal, 20)
