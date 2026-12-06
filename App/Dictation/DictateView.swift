@@ -42,6 +42,8 @@ struct DictateView: View {
     @State private var fact: String?
     /// this opening's invitation to speak, the big line ("Talk to me.", `HomePrompts`): the catalog's key
     @State private var prompt = HomePrompts.plain
+    /// the setup and keyboard check cards: in once the lines have typed themselves in (each opening)
+    @State private var cardsIn = true
     /// gone to the background since the last opening (a tab switch isn't an opening)
     @State private var away = true
 
@@ -307,6 +309,10 @@ struct DictateView: View {
                 let promptText = (listening ? "Listening…" : prompt).localized
                 let promptDelay = 350 + greeting.count * 30 + 120
                 let lineDelay = promptDelay + promptText.count * 30 + 120
+                let line = (translating
+                     ? "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it."
+                     : "Speech becomes text right on your iPhone. Nothing is sent anywhere.").localized
+                let typed = lineDelay + line.count * 12
                 if !listening {
                     TypedLine(text: greeting, trigger: openings)
                         .font(.label)
@@ -317,16 +323,25 @@ struct DictateView: View {
                     .font(.display)
                     .foregroundStyle(listening ? .primary : .secondary)
                     .contentTransition(.opacity)
-                TypedLine(text: (translating
-                     ? "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it."
-                     : "Speech becomes text right on your iPhone. Nothing is sent anywhere.").localized,
-                          trigger: openings, delay: lineDelay, pace: 12)
+                TypedLine(text: line, trigger: openings, delay: lineDelay, pace: 12)
                     .font(.body)
                     .foregroundStyle(.tertiary)
-                // what's left to set up (until done), or a check after an update (the keyboard's Full Access)
+                // what's left to set up (until done), or a check after an update (the keyboard's Full Access): after
+                // the lines have typed themselves in, rising into place (their room kept meanwhile: nothing moves)
                 if !listening && !Self.screenshots {
-                    SetupCard().padding(.top, Space.l)
-                    if !SetupCard.needed { KeyboardCheckBanner().padding(.top, Space.l) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        SetupCard().padding(.top, Space.l)
+                        if !SetupCard.needed { KeyboardCheckBanner().padding(.top, Space.l) }
+                    }
+                    .opacity(cardsIn ? 1 : 0)
+                    .offset(y: cardsIn ? 0 : 12)
+                    .allowsHitTesting(cardsIn)
+                    .task(id: openings) {
+                        guard !reduceMotion else { cardsIn = true; return }
+                        cardsIn = false
+                        try? await Task.sleep(for: .milliseconds(typed + 200))
+                        withAnimation(.smooth(duration: 0.5)) { cardsIn = true }
+                    }
                 }
             }
             .padding(.top, Space.xl)
