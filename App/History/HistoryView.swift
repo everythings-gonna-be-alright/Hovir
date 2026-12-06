@@ -329,6 +329,12 @@ struct HistoryView: View {
             .task { await debugOpen() }
             // HOVIR_HISTORY_RANGE=today|week|month: the date filter on; =custom: its sheet open
             .task { await debugRange() }
+            // HOVIR_HISTORY_DELETE=5: after 5 s the second entry deleted as a swipe would (its animation, the Undo bar)
+            .task {
+                guard let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_DELETE"], let s = Double(v) else { return }
+                try? await Task.sleep(for: .seconds(s))
+                if entries.count > 1 { remove([entries[1]]) }
+            }
             // HOVIR_HISTORY_SELECT=1: open in Select mode with two entries ticked (simulator screenshots)
             .task {
                 // =6: after 6 s (the mini player in place first, with HOVIR_MINI)
@@ -417,9 +423,11 @@ struct HistoryView: View {
                 Text("This can't be undone.")
             }
             .sensoryFeedback(.success, trigger: copied)
-            // deleted at once, no question asked: Undo for a few seconds, then the recordings go too
-            .safeAreaInset(edge: .bottom) {
-                if !history.removed.isEmpty { undoBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            // deleted at once, no question asked: Undo for a few seconds, then the recordings go too. Floating over the
+            // list, not an inset: an inset changed the list's size as the bar came and went, and the list dropped and
+            // redrew the cards at its bottom mid-animation
+            .overlay(alignment: .bottom) {
+                if !history.removed.isEmpty { undoBar.transition(.offset(y: 16).combined(with: .opacity)) }
             }
             .task(id: history.removed.map(\.id)) {
                 guard !history.removed.isEmpty else { return }
