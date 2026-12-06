@@ -569,21 +569,23 @@ enum DemoArticle {
 
 /// A tab's screen coming in when its tab is picked: it slides in from the side of the tab left (from the right
 /// when going right), drawn whole all the way (no fade), instead of the system's instant swap (still with Reduce Motion on).
-/// The app opening, the first screen comes down from above.
+/// The app opening, the first screen comes from in front of the glass: a little larger and higher, settling into place.
 private struct TabEntrance: ViewModifier {
     let selected: Bool
-    /// 1: in from the right, -1: from the left, 0: down from above (the app opening)
+    /// 1: in from the right, -1: from the left, 0: from in front (the app opening)
     let from: CGFloat
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let away = from == 0 ? CGSize(width: 0, height: -44) : CGSize(width: from * 70, height: 0)
+        let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 70, height: 0)
         let shift = shown || reduceMotion ? .zero : away
         content
             // the screen's light stays put, as if shared by the tabs: only what's on it slides
             .environment(\.tabSlide, shift)
             .offset(shift)
+            // the app opening: the screen comes from in front, a little larger, settling down into place
+            .scaleEffect(from == 0 && !shown && !reduceMotion ? 1.08 : 1, anchor: .top)
             // a tab's first visit: its screen is made already picked, so no change comes
             .onAppear { if selected && !shown { comeIn() } }
             .onChange(of: selected) {
@@ -595,7 +597,7 @@ private struct TabEntrance: ViewModifier {
     }
 
     private func comeIn() {
-        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.5) : .smooth(duration: 0.34)) { shown = true } }
+        DispatchQueue.main.async { withAnimation(from == 0 ? .smooth(duration: 0.6) : .smooth(duration: 0.34)) { shown = true } }
     }
 }
 

@@ -193,6 +193,7 @@ struct DictateView: View {
     /// Come from another tab: its light laid over this one, turning blue and fading away over a second, as
     /// Settings' pages fade between their colours.
     private func arriveFromTab() {
+        backdrop?.atMain = true
         guard let backdrop, backdrop.tint != .rest else { return }
         veil = 1
         backdrop.show(.rest)

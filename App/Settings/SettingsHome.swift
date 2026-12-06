@@ -220,6 +220,8 @@ final class SettingsBackdrop: ObservableObject {
     /// counts the fades: each new one plays the light's 1 s turn from `from` to `tint`
     @Published private(set) var fades = 0
     static let fadeSeconds = 1.0
+    /// the main screen (Dictate, with its own light) was the last thing in view
+    var atMain = false
     /// the light a quarter dimmer than the main screen's ambient one: the settings are what you look at
     static let strength = 0.75
 
@@ -286,13 +288,35 @@ private struct SettingsBackground: ViewModifier {
     @Environment(\.settingsBackdrop) private var backdrop
     @Environment(\.solidSurfaces) private var solid
     @Environment(\.tabSlide) private var slide
+    /// come from the main screen: its light laid over this page's, faded away as the colour turns
+    @State private var mainLight = 0.0
 
     func body(content: Content) -> some View {
         if let backdrop {
             content
                 // held in place while the tab's screen slides in over it
-                .background { SettingsBackdropView(backdrop: backdrop, solid: solid).offset(x: -slide.width, y: -slide.height) }
-                .onAppear { area == .grey ? backdrop.enterMain() : backdrop.show(area) }
+                .background {
+                    SettingsBackdropView(backdrop: backdrop, solid: solid)
+                        .overlay {
+                            if mainLight > 0 {
+                                ZStack { Color.page; ButtonLight(shades: true, dayPart: .now) }
+                                    .ignoresSafeArea()
+                                    .opacity(mainLight)
+                            }
+                        }
+                        .offset(x: -slide.width, y: -slide.height)
+                }
+                .onAppear {
+                    // the main screen draws its own light, which the shared one can't turn from: fade out a copy
+                    if backdrop.atMain {
+                        backdrop.atMain = false
+                        mainLight = 1
+                        DispatchQueue.main.async {
+                            withAnimation(.easeInOut(duration: SettingsBackdrop.fadeSeconds)) { mainLight = 0 }
+                        }
+                    }
+                    area == .grey ? backdrop.enterMain() : backdrop.show(area)
+                }
         } else {
             content.background {
                 ZStack {
