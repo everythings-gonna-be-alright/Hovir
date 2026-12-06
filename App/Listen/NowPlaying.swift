@@ -101,37 +101,61 @@ final class NowPlaying: ObservableObject {
     }
 }
 
-/// The mini player: what's reading, play/pause and skip; a tap opens the full player; swiped to the left, it stops
-/// (the content follows the finger and fades; far enough or flicked, the reading stops and the island goes).
+/// The mini player: what's reading, play/pause and skip; a tap opens the full player. Swiped to the left, it stops:
+/// the content follows the finger (shrinking and fading a little) and a stop sign grows in from the right; past
+/// the point of no return the sign turns solid red with a tick of haptic; let go there (or flick) and the content
+/// flies off, the reading stops and iOS takes the island away. (The island itself is iOS's tab bar accessory: an
+/// app can move only what's in it.)
 struct MiniPlayer: View {
     @ObservedObject var nowPlaying: NowPlaying
     @State private var drag: CGFloat = 0
-    @State private var stopped = 0
+    @State private var width: CGFloat = 320
+    /// how far is far enough to stop
+    private let threshold: CGFloat = 90
+
+    private var progress: Double { min(1, Double(-drag / threshold)) }
+    private var armed: Bool { -drag >= threshold }
 
     var body: some View {
-        content
-            .offset(x: drag)
-            .opacity(1 - min(Double(-drag) / 220, 0.7))
-            .gesture(DragGesture(minimumDistance: 14)
-                .onChanged { v in
-                    // left only, and only when the swipe is sideways
-                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                    drag = min(0, v.translation.width)
-                }
-                .onEnded { v in
-                    if drag < -90 || v.predictedEndTranslation.width < -220 {
-                        stopped += 1
-                        withAnimation(.smooth(duration: 0.2)) { drag = -400 }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                            nowPlaying.stop()
-                            drag = 0
-                        }
-                    } else {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { drag = 0 }
+        ZStack(alignment: .trailing) {
+            // the stop sign, revealed as the content moves away from it
+            Image(systemName: "stop.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(armed ? .white : Color.primary)
+                .frame(width: 34, height: 34)
+                .background(armed ? AnyShapeStyle(Color.red.gradient) : AnyShapeStyle(Color.primary.opacity(0.12)),
+                            in: .circle)
+                .scaleEffect(0.5 + 0.5 * progress * (armed ? 1.1 : 1))
+                .opacity(progress)
+                .padding(.trailing, 10)
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: armed)
+                .accessibilityHidden(true)
+            content
+                .offset(x: drag)
+                .scaleEffect(1 - 0.06 * progress, anchor: .leading)
+                .opacity(1 - 0.6 * progress)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .gesture(DragGesture(minimumDistance: 14)
+            .onChanged { v in
+                // left only, and only when the swipe is sideways; past the stop point it drags heavier
+                guard abs(v.translation.width) > abs(v.translation.height) || drag != 0 else { return }
+                let x = min(0, v.translation.width)
+                drag = x < -threshold ? -threshold + (x + threshold) * 0.5 : x
+            }
+            .onEnded { v in
+                if armed || v.predictedEndTranslation.width < -240 {
+                    withAnimation(.easeIn(duration: 0.18)) { drag = -width }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                        nowPlaying.stop()
+                        drag = 0
                     }
-                })
-            .sensoryFeedback(.impact(weight: .medium), trigger: stopped)
-            .accessibilityAction(named: "Stop") { nowPlaying.stop() }
+                } else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { drag = 0 }
+                }
+            })
+        .sensoryFeedback(.impact(weight: .medium), trigger: armed) { _, now in now }
+        .accessibilityAction(named: "Stop") { nowPlaying.stop() }
     }
 
     @ViewBuilder private var content: some View {
