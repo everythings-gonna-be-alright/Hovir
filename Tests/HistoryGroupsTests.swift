@@ -81,4 +81,18 @@ struct HistoryGroupsTests {
         g.prune(keeping: [])
         #expect(g.groups.count == 1)
     }
+
+    /// Dragged onto another group's chip: it takes that group's place (the others shift), and stays there.
+    @Test func movesGroupToAnotherPlace() {
+        let (g, url) = store()
+        let a = g.create(name: "A", color: .blue)!, b = g.create(name: "B", color: .green)!, c = g.create(name: "C", color: .pink)!
+        g.move(c.id, to: a.id)
+        #expect(g.groups.map(\.name) == ["C", "A", "B"])
+        g.move(c.id, to: b.id)
+        #expect(g.groups.map(\.name) == ["A", "B", "C"])
+        g.move(a.id, to: a.id)
+        #expect(g.groups.map(\.name) == ["A", "B", "C"])
+        #expect(HistoryGroups(url: url).groups.map(\.name) == ["A", "B", "C"])
+        _ = b
+    }
 }

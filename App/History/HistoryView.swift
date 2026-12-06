@@ -237,16 +237,9 @@ struct HistoryView: View {
                 // the filter as chips at the top (one tap, always in view), not a menu behind a toolbar button; kept
                 // while selecting (the list doesn't jump, and a kind can be picked to select from)
                 if !history.items.isEmpty {
-                    FilterChips(filter: $filter)
+                    FilterChips(filter: $filter, group: $groupFilter, newGroup: { groupSheet = .new(adding: []) },
+                                editGroup: { groupSheet = .edit($0) }, deleteGroup: { deletingGroup = $0 })
                         .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-                // the user's groups as a second row of chips (a tap shows one, again shows all), and New Group
-                if !history.items.isEmpty {
-                    GroupChips(selected: $groupFilter, new: { groupSheet = .new(adding: []) },
-                               edit: { groupSheet = .edit($0) }, delete: { deletingGroup = $0 })
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -769,17 +762,26 @@ extension Color {
 /// capsules; each kind's symbol in its colour, the same as in the rows below.
 private struct FilterChips: View {
     @Binding var filter: Dictation.Kind?
+    /// the user's groups follow the kinds in the same line, then New Group (+)
+    @Binding var group: UUID?
+    let newGroup: () -> Void
+    let editGroup: (HistoryGroup) -> Void
+    let deleteGroup: (HistoryGroup) -> Void
 
     var body: some View {
-        // all of them in one row when they fit, else the row scrolls sideways (every chip keeps its name)
-        ViewThatFits(in: .horizontal) {
-            chips.padding(.horizontal, 16)
-            ScrollView(.horizontal, showsIndicators: false) { chips.padding(.horizontal, 16) }
-                .scrollClipDisabled()
-                // cut at the list's sides (on a phone, the screen's), not above and below: on iPhone Duo's cover
-                // screen the chips ran on under the status column beside the list
-                .mask { Rectangle().padding(.vertical, -20) }
+        // one line: when it doesn't fit, it scrolls sideways (every chip keeps its name)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                chips
+                GroupChips(selected: $group, new: newGroup, edit: editGroup, delete: deleteGroup)
+            }
+            .padding(.horizontal, 16)
+            .fixedSize()
         }
+        .scrollClipDisabled()
+        // cut at the list's sides (on a phone, the screen's), not above and below: on iPhone Duo's cover
+        // screen the chips ran on under the status column beside the list
+        .mask { Rectangle().padding(.vertical, -20) }
         .sensoryFeedback(.selection, trigger: filter)
     }
 
@@ -791,13 +793,16 @@ private struct FilterChips: View {
             chip("Translation", icon: HistoryView.icon(.conversation), kind: .conversation)
             chip("Voice", icon: HistoryView.icon(.voiceNote), kind: .voiceNote)
         }
-        .fixedSize()
     }
 
     private func chip(_ title: LocalizedStringKey, icon: String?, kind: Dictation.Kind?) -> some View {
-        let on = filter == kind
+        // All: nothing filtered, no kind and no group (it clears both)
+        let on = kind == nil ? filter == nil && group == nil : filter == kind
         return Button {
-            withAnimation(.snappy(duration: 0.25)) { filter = kind }
+            withAnimation(.snappy(duration: 0.25)) {
+                filter = kind
+                if kind == nil { group = nil }
+            }
         } label: {
             HStack(spacing: 5) {
                 if let icon, let kind {
@@ -822,8 +827,9 @@ private struct FilterChips: View {
     }
 }
 
-/// The user's groups as chips (each its folder in its colour, its name and how many entries), a tap shows only that
-/// group and another shows everything again; held: Edit, Delete. Last, New Group.
+/// The user's groups as chips, after the kinds in their line: each its folder in its colour, its name and how many
+/// entries; a tap shows only that group and another shows everything again. A long tap picks a chip up: dragged onto
+/// another chip it takes that place; let go without moving, Edit and Delete Group. Last, New Group.
 private struct GroupChips: View {
     @Binding var selected: UUID?
     let new: () -> Void
@@ -831,29 +837,26 @@ private struct GroupChips: View {
     let delete: (HistoryGroup) -> Void
     @ObservedObject private var groups = HistoryGroups.shared
     @EnvironmentObject private var history: HistoryStore
+    /// the chip a dragged one is over
+    @State private var target: UUID?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(groups.groups) { chip($0) }
-                Button(action: new) {
-                    Label("New Group", systemImage: "plus")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(groups.groups.isEmpty ? Color(uiColor: .label) : .secondary)
-                        .labelStyle(GroupAddLabel(iconOnly: !groups.groups.isEmpty))
-                        .padding(.horizontal, 12)
-                        .frame(minWidth: 32, minHeight: 32)
-                        .glass(in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New Group")
+        HStack(spacing: 6) {
+            ForEach(groups.groups) { chip($0) }
+            Button(action: new) {
+                Label("New Group", systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(groups.groups.isEmpty ? Color(uiColor: .label) : .secondary)
+                    .labelStyle(GroupAddLabel(iconOnly: !groups.groups.isEmpty))
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .glass(in: Capsule())
             }
-            .padding(.horizontal, 16)
-            .fixedSize()
+            .buttonStyle(.plain)
+            .accessibilityLabel("New Group")
         }
-        .scrollClipDisabled()
-        .mask { Rectangle().padding(.vertical, -20) }
         .sensoryFeedback(.selection, trigger: selected)
+        .sensoryFeedback(.impact(weight: .light), trigger: target) { _, new in new != nil }
     }
 
     /// how many of its entries are still in History
@@ -862,12 +865,8 @@ private struct GroupChips: View {
         return g.members.filter(ids.contains).count
     }
 
-    private func chip(_ g: HistoryGroup) -> some View {
-        let on = selected == g.id
-        return Button {
-            withAnimation(.snappy(duration: 0.25)) { selected = on ? nil : g.id }
-        } label: {
-            HStack(spacing: 5) {
+    private func label(_ g: HistoryGroup, on: Bool) -> some View {
+        HStack(spacing: 5) {
                 Image(systemName: HistoryGroup.symbol)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(on ? .white : g.color.color)
@@ -885,11 +884,30 @@ private struct GroupChips: View {
             // glass; the one shown filled with its colour
             .background(on ? g.color.color : .clear, in: .capsule)
             .glass(in: Capsule())
+    }
+
+    private func chip(_ g: HistoryGroup) -> some View {
+        let on = selected == g.id
+        return Button {
+            withAnimation(.snappy(duration: 0.25)) { selected = on ? nil : g.id }
+        } label: {
+            label(g, on: on)
         }
         .buttonStyle(.plain)
+        // the chip it's dragged over makes room (a little larger), as a home screen icon does
+        .scaleEffect(target == g.id ? 1.08 : 1)
+        .animation(.snappy(duration: 0.2), value: target)
         .contextMenu {
             Button("Edit", systemImage: "pencil") { edit(g) }
             Button("Delete Group", systemImage: "trash", role: .destructive) { delete(g) }
+        }
+        .draggable(g.id.uuidString) { label(g, on: false).padding(4) }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+            withAnimation(.snappy) { groups.move(id, to: g.id) }
+            return true
+        } isTargeted: { over in
+            if over { target = g.id } else if target == g.id { target = nil }
         }
         .accessibilityLabel(g.name)
         .accessibilityValue("\(count(g))")

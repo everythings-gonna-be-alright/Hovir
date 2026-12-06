@@ -79,6 +79,15 @@ final class HistoryGroups: ObservableObject {
         save()
     }
 
+    /// Puts a group where another one is (dragged onto its chip): moving forward it lands after it, back before it.
+    func move(_ id: UUID, to target: UUID) {
+        guard id != target, let from = groups.firstIndex(where: { $0.id == id }),
+              let to = groups.firstIndex(where: { $0.id == target }) else { return }
+        let g = groups.remove(at: from)
+        groups.insert(g, at: to)
+        save()
+    }
+
     func add(_ entries: [UUID], to id: UUID) {
         guard let i = groups.firstIndex(where: { $0.id == id }) else { return }
         let new = entries.filter { !groups[i].members.contains($0) }

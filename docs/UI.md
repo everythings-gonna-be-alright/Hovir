@@ -139,9 +139,11 @@ History uses Settings' look and parts; the player (`ListenView`) keeps its own.
   Custom Range… (a sheet: From and To as Settings rows). While on, a blue glass chip above the list names the days;
   tap it to change them, × to show every day again (`HistoryDateRange`: whole days, both ends kept).
 - **Groups** (`HistoryGroups`, `history-groups.json` beside `history.json`): the user's own, each a name and one
-  of Settings' bright colours; an entry can be in several. A second row of chips under the kinds: each group's folder
-  in its colour, its name and count; a tap shows only it (filled with its colour), again shows all; held: Edit,
-  Delete Group (its entries stay). The row ends in New Group (named while there are none, then just +). Entries go in
+  of Settings' bright colours; an entry can be in several. Chips in the kinds' line, after them (one line, scrolling
+  sideways): each group's folder in its colour, its name and count; a tap shows only it (filled with its colour), again
+  shows all; All clears kind and group. A long tap picks a group's chip up: dropped on another, it takes that place;
+  let go without moving: Edit, Delete Group (its entries stay). The line ends in New Group (named while there are
+  none, then just +). Entries go in
   from Select mode (Add to Group in the bottom bar: a group, or New Group… made with them in it) or an open entry's
   ⋯ menu (each group ticked, a tap puts it in or takes it out). Inside a group, swipe › Remove from Group, and Select
   offers Remove from "…". A row shows its groups as small dots of their colours; an open entry lists them as a
