@@ -5,6 +5,8 @@ struct HistoryView: View {
     @State private var query = ""
     /// the days opened out of their stacks (this visit)
     @State private var openDays: Set<Date> = []
+    /// a day whose cards are tucked under its top card: just opened (they slide out next) or folding back
+    @State private var tucked: Date?
     @State private var confirmClear = false
     @State private var copied = false
     /// which kind of entry to show (nil: all)
@@ -48,12 +50,29 @@ struct HistoryView: View {
         HistoryLook.current == .cards && group.entries.count > 1 && !openDays.contains(group.day) && !stacksAllOpen
     }
 
+    /// Opens a day's stack. The list changes at once, unanimated (an animated List crossfades the stack into the
+    /// cards and fades the new rows in over the days below as they move: glitches); then the cards slide down out
+    /// from under the top one.
+    private func openStack(_ day: Date) {
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { openDays.insert(day); tucked = day }
+        DispatchQueue.main.async { withAnimation(.snappy(duration: 0.42)) { tucked = nil } }
+    }
+
+    /// Folds a day back: its cards slide up under the top one, then it is a stack again.
+    private func closeStack(_ day: Date) {
+        withAnimation(.snappy(duration: 0.28)) { tucked = day } completion: {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { openDays.remove(day); tucked = nil }
+        }
+    }
+
     /// A day's stack: its newest entry's card on top, the edges of two more peeking out under it, and how many more;
     /// a tap opens it into a card each (as notifications' stacks).
     @ViewBuilder private func stackRow(_ group: (day: Date, entries: [Entry])) -> some View {
         let top = group.entries[0], more = group.entries.count - 1
         Button {
-            withAnimation(.snappy(duration: 0.4)) { _ = openDays.insert(group.day) }
+            openStack(group.day)
         } label: {
             VStack(spacing: 0) {
                 Group {
@@ -318,6 +337,11 @@ struct HistoryView: View {
                         } else {
                             ForEach(Array(group.entries.enumerated()), id: \.element.id) { n, entry in
                                 listRow(entry, slice: CardSlice(n, of: group.entries.count))
+                                    // tucked: under the top card, out of sight (each further back, a little higher)
+                                    .offset(y: tucked == group.day && n > 0 ? -CGFloat(min(n, 3)) * 16 - 12 : 0)
+                                    .scaleEffect(tucked == group.day && n > 0 ? 0.94 : 1, anchor: .top)
+                                    .opacity(tucked == group.day && n > 0 ? 0 : 1)
+                                    .zIndex(Double(-n))
                             }
                         }
                     } header: {
@@ -330,7 +354,7 @@ struct HistoryView: View {
                             Spacer()
                             if group.entries.count > 1 && openDays.contains(group.day) && !stacksAllOpen {
                                 Button("Show Less") {
-                                    withAnimation(.snappy(duration: 0.35)) { _ = openDays.remove(group.day) }
+                                    closeStack(group.day)
                                 }
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.brand)
@@ -400,7 +424,12 @@ struct HistoryView: View {
             .task {
                 guard let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_STACK"], let s = Double(v) else { return }
                 try? await Task.sleep(for: .seconds(s))
-                if let day = days.first?.day { withAnimation(.snappy(duration: 0.4)) { _ = openDays.insert(day) } }
+                if let day = days.first?.day { openStack(day) }
+                // HOVIR_HISTORY_STACK_CLOSE=3: and folded back 3 s later, as Show Less would
+                if let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_STACK_CLOSE"], let c = Double(v), let day = days.first?.day {
+                    try? await Task.sleep(for: .seconds(c))
+                    closeStack(day)
+                }
             }
             // HOVIR_HISTORY_DELETE=5: after 5 s the second entry deleted as a swipe would (its animation, the Undo bar)
             .task {

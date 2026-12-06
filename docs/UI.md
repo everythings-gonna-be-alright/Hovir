@@ -143,7 +143,11 @@ header cards (`SettingsIntro`, always tinted glass).
 - **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, a gap between). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the lower edges of two more
   under it, "4 more"; a tap opens it into a card each, Show Less in the day's heading folds it back. Searching and
-  Select mode show every day open (nothing hidden). Opened days are kept for the visit.
+  Select mode show every day open (nothing hidden). Opened days are kept for the visit. Opening changes the list at
+  once, unanimated, then the cards slide down out from under the top one (`openStack`, `tucked`); folding back is
+  the reverse (`closeStack`). Never animate the List itself through the change: it crossfades the stack into the
+  cards and fades the new rows in over the days below as they move. (Rows folded to nothing don't work either: a
+  List row won't shrink below its minimum height.)
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the
