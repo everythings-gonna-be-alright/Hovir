@@ -79,7 +79,7 @@ these, not `Form` or `List`:
 Rules:
 
 - **Main page.** It opens with its own intro block, the same as a sub-page's (`SetupStatusIntro`): "Hovir Settings"
-  and, as its sentence, the setup status. The block is tinted by that status (14–30 % glass, as every intro). **Green**,
+  and, as its sentence, the setup status. The block is tinted by that status (18 % light, 30 % dark, as every intro). **Green**,
   with a seal: "Ready to dictate". **Amber**, with "!": "Almost ready", "Still to do: …" and the next step as a small
   amber capsule under it (Set Up, Allow, Get), or the download's percentage. Then one compact card: a row per area,
   with its name and what it's set to, and no detail lines (the page itself explains). Then Support, then About.
