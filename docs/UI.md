@@ -66,7 +66,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
 - **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
   row's text says what it is.
-- The tip card's icons are plain symbols in pink, nothing behind them (the owner's choice: plain icons, not circles): its heart, and the tips' coffee, cake and gift in place of emoji.
+- The tip card's heart uses the same style, larger (42 pt, pink).
 - **The welcome tour** uses circles too: each page's large icon (96 pt), the feature and voice rows (32 pt), the start tiles.
 
 ## Settings pages

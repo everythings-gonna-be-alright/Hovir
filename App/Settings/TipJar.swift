@@ -78,14 +78,12 @@ final class TipJar: ObservableObject {
         }
     }
 
-    /// The tip's symbol by size, in price order: a coffee, a cake, a gift.
-    static func symbol(for product: Product) -> String { symbol(id: product.id) }
-
-    static func symbol(id: String) -> String {
-        switch id {
-        case productIDs[0]: "cup.and.saucer.fill"
-        case productIDs[1]: "birthday.cake.fill"
-        default: "gift.fill"
+    /// The tip's emoji by size, in price order.
+    static func emoji(for product: Product) -> String {
+        switch product.id {
+        case productIDs[0]: "☕️"
+        case productIDs[1]: "🍰"
+        default: "🎁"
         }
     }
 }
@@ -114,11 +112,11 @@ struct TipJarSection: View {
     }
 
     /// The tips as drawn: the store's products, or the demo's prices.
-    private var tips: [(id: String, symbol: String, price: String, label: String, product: Product?)] {
+    private var tips: [(id: String, emoji: String, price: String, label: String, product: Product?)] {
         if Self.demo {
-            return zip(TipJar.productIDs, ["$0.99", "$4.99", "$49.99"]).map { ($0, TipJar.symbol(id: $0), $1, $1, nil) }
+            return [("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")].map { ($0.0, $0.0, $0.1, $0.1, nil) }
         }
-        return jar.products.map { ($0.id, TipJar.symbol(for: $0), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
+        return jar.products.map { ($0.id, TipJar.emoji(for: $0), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
     }
 
     /// A plain row like the rest of Settings, set apart by its heart and a few sparkles: the pitch and the
@@ -133,11 +131,12 @@ struct TipJarSection: View {
                     if jar.tipped {
                         HeartBadge(size: 42)
                     } else {
-                        // a plain pink heart, nothing behind it (the owner's choice: plain icons, not circles)
+                        // Settings' icon style, larger: a white heart on a pink circle (never a square tile)
                         Image(systemName: "heart.fill")
-                            .font(.system(size: 30, weight: .semibold))
-                            .foregroundStyle(SettingsTint.pink.gradient)
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(.white)
                             .frame(width: 42, height: 42)
+                            .background(SettingsTint.pink.gradient, in: .circle)
                             .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
                     }
                     Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")
@@ -163,11 +162,7 @@ struct TipJarSection: View {
                                     if jar.state == .purchasing(tip.id) {
                                         ProgressView().tint(ink).frame(height: 28)
                                     } else {
-                                        // plain symbols in the card's pink, in place of emoji
-                                        Image(systemName: tip.symbol)
-                                            .font(.system(size: 22, weight: .semibold))
-                                            .foregroundStyle(SettingsTint.pink.gradient)
-                                            .frame(height: 28)
+                                        Text(tip.emoji).font(.system(size: 24))
                                     }
                                     Text(tip.price).font(.footnote.weight(.semibold))
                                 }
