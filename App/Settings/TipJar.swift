@@ -207,31 +207,23 @@ private extension View {
     }
 }
 
-/// Three small sparkles in the card's top corner, twinkling slowly (still with Reduce Motion): in the heart's pink,
-/// the card's one colour (as each Settings area keeps to its own), softer and fewer than the app's yellow ones were,
-/// so they light the card without pulling the eye from the rest of the page.
+/// The card's sparkle: one SF Symbol ("sparkles", three stars) in the app's yellow in the top corner, level with the
+/// heart, its stars breathing one after another (the symbol's own animation, as iOS animates its symbols; still
+/// with Reduce Motion). Was four separate stars twinkling across the corner.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            star(size: 16, x: -22, y: 20, delay: 0)
-            star(size: 10, x: -46, y: 12, delay: 1.0)
-            star(size: 8, x: -18, y: 46, delay: 2.0)
-        }
-        .frame(width: 90, height: 64, alignment: .topTrailing)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func star(size: CGFloat, x: CGFloat, y: CGFloat, delay: Double) -> some View {
-        Image(systemName: "sparkle")
-            .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(SettingsTint.pink.gradient)
-            .phaseAnimator(reduceMotion ? [0.6] : [0.3, 0.85]) { view, o in
-                view.opacity(o).scaleEffect(0.85 + 0.15 * o)
-            } animation: { _ in .easeInOut(duration: 1.6).delay(delay * 0.3) }
-            .offset(x: x + size / 2, y: y)
+        Image(systemName: "sparkles")
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(Color.accent)
+            .symbolEffect(.breathe.pulse.byLayer, options: .repeat(.continuous), isActive: !reduceMotion)
+            // level with the heart's circle (42 pt), in from the card's corner as the text is
+            .frame(width: 42, height: 42)
+            .padding(.top, TipCard.padding)
+            .padding(.trailing, TipCard.padding - 4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
