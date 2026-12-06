@@ -26,13 +26,13 @@ struct ConversationRow: View {
                          detail: String(localized: "\(phrases.count) phrases"))  // plural-aware (1 phrase, 4 фрази, 5 фраз)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// One conversation, in History's own style (the Dictate screen has the Liquid Glass bubbles): flat bubbles on
-/// the page, each speaker on their side. Swipe a phrase for its trash button; Copy, Share and Delete for the
+/// One conversation, in Settings' look: its intro block, then a glass bubble per phrase, each speaker on their
+/// side. Swipe a phrase for its trash button; Copy, Share and Delete for the
 /// whole conversation in the toolbar.
 struct ConversationDetail: View {
     let session: UUID
@@ -44,6 +44,12 @@ struct ConversationDetail: View {
     /// oldest first
     private var items: [Dictation] { history.items.filter { $0.session == session }.reversed() }
     private var phrases: [SavedPhrase] { items.flatMap { $0.phrases ?? [] } }
+    /// its languages, Ukrainian first
+    private var langs: [String] {
+        var seen: [String] = []
+        for p in phrases { for l in [p.lang, p.target].compactMap({ $0 }) where !seen.contains(l) { seen.append(l) } }
+        return seen.sorted { $0 == "uk" && $1 != "uk" }
+    }
     /// the left-hand speaker's language: Ukrainian when it is in the conversation, else whoever spoke first
     private var leftLang: String? { phrases.contains { $0.lang == "uk" } ? "uk" : phrases.first?.lang }
 
@@ -55,30 +61,33 @@ struct ConversationDetail: View {
 
     var body: some View {
         List {
+            // what it is, its languages, when and how long (Settings' intro block, in the conversation's green)
             if let start = items.first?.date {
-                Text(start.formatted(date: .omitted, time: .shortened))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.page)
+                SettingsIntro(title: HistoryView.name(.conversation), symbol: HistoryView.icon(.conversation),
+                              color: HistoryView.tint(.conversation),
+                              text: [langs.isEmpty ? nil : langs.map(Bridge.shortName).joined(separator: " ⇄ "),
+                                     start.formatted(date: .long, time: .shortened),
+                                     String(localized: "\(phrases.count) phrases")]
+                                .compactMap { $0 }.joined(separator: " · "))
+                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
             }
             ForEach(phrases) { p in
                 HistoryPhraseRow(phrase: p.phrase, trailingSide: p.lang != leftLang)
-                    .listRowBackground(Color.page)
+                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                     .phraseActions(p.phrase, remove: { withAnimation(.smooth) { history.removePhrase(p.id) } })
             }
         }
             .readableColumn()
-        // as the History list: plain, on the page colour, hairline separators
+        // as the History list: plain, glass over the page's light (the conversation's green)
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Color.page.ignoresSafeArea())
+        .settingsBackground(.green)
         .animation(.smooth(duration: 0.25), value: phrases.map(\.id))
-        .navigationTitle(HistoryView.dayTitle(Calendar.current.startOfDay(for: items.first?.date ?? Date())))
-        .navigationBarTitleDisplayMode(.inline)
+        .settingsTitle(HistoryView.name(.conversation), inIntro: true)
         .onChange(of: phrases.isEmpty) { if phrases.isEmpty { dismiss() } }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -109,8 +118,8 @@ struct ConversationDetail: View {
     }
 }
 
-/// A phrase of a saved conversation, flat (History's style, no glass) but on its speaker's side, like a chat:
-/// the left-hand language in a grey bubble on the left, the other speaker in a light blue one on the right.
+/// A phrase of a saved conversation, a glass bubble on its speaker's side, like a chat: the left-hand language in
+/// clear glass on the left, the other speaker in glass tinted blue on the right.
 /// Inside: the direction (UA → EN) and a speaker for the translation, what was said, and its translation.
 private struct HistoryPhraseRow: View {
     let phrase: Phrase
@@ -144,9 +153,8 @@ private struct HistoryPhraseRow: View {
         .textSelection(.enabled)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        // on black the tints need more strength to tell the two sides apart
-        .background(bubble.fill(trailingSide ? Color.brand.opacity(scheme == .dark ? 0.3 : 0.13)
-                                             : Color.primary.opacity(scheme == .dark ? 0.1 : 0.06)))
+        // the other side tinted blue, more strongly in the dark, so the two sides tell apart
+        .glass(in: bubble, tint: trailingSide ? Color.brand.opacity(scheme == .dark ? 0.35 : 0.18) : nil)
         // the other side's width left free, so which side a phrase is on shows at a glance
         .padding(trailingSide ? .leading : .trailing, 44)
         .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)

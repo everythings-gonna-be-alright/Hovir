@@ -21,26 +21,32 @@ struct DictationDetail: View {
     /// what it is: its kind (Voice Note, Keyboard, Article…), or with its recording kept a Voice Memo / Keyboard Recording
     private var kindName: String { Dictation.typeName(kind: item.kind, hasRecording: item.recording != nil) }
 
-    /// Its facts in a box, then the actions (Listen first, in Liquid Glass), then the text; the rarer actions in
-    /// the ⋯ menu.
+    /// Settings' look: what it is and when (the intro block, in its kind's colour), its facts in a card, the actions
+    /// (Listen first, in Liquid Glass), then the text on glass; the rarer actions in the ⋯ menu.
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // everything about it first, then what to do with it (Listen, Share…), then the text itself
+            VStack(alignment: .leading, spacing: Space.l) {
+                SettingsIntro(title: kindName, symbol: HistoryView.icon(item.kind), color: HistoryView.tint(item.kind),
+                              text: item.date.formatted(date: .long, time: .shortened))
                 info
                 actions
-                SavedText(text: item.text, headline: item.kind == .article)
-                if let t = item.translation {
-                    TranslationCard(text: t)
+                VStack(alignment: .leading, spacing: 20) {
+                    SavedText(text: item.text, headline: item.kind == .article)
+                    if let t = item.translation {
+                        TranslationCard(text: t)
+                    }
                 }
+                .padding(16)
+                .settingsSurface()
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Space.l)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
             .readableColumn()
-        .navigationTitle(HistoryView.dayTitle(Calendar.current.startOfDay(for: item.date)))
-        .navigationBarTitleDisplayMode(.inline)
+        .settingsBackground(HistoryView.area(item.kind))
+        // its name is in the intro block; the bar shows it once the block has scrolled away (as Settings' pages)
+        .settingsTitle(kindName, inIntro: true)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
@@ -61,39 +67,30 @@ struct DictationDetail: View {
         .sheet(isPresented: $rewriting) { RewriteView(original: item.text) }
     }
 
-    /// Everything about it, one fact a row (as iOS's Info panels): what it is, when, language, length or source,
-    /// words.
+    /// Its facts, one a row as Settings' rows (a grey icon, the name, the value): language, length or source, words.
+    /// What it is and when are in the intro above.
     private var info: some View {
-        VStack(spacing: 0) {
-            infoRow("Type", kindName)
-            Divider()
-            infoRow(item.url == nil ? "Recorded" : "Saved", item.date.formatted(date: .abbreviated, time: .shortened))
+        SettingsCard {
             if !item.lang.isEmpty {
-                Divider()
-                infoRow("Language", Bridge.languageName(item.lang))
+                fact("Language", Bridge.languageName(item.lang), symbol: "globe")
+                SettingsDivider()
             }
             if let url = item.url, let site = HistoryView.site(url) {
-                Divider()
-                infoRow("Source", site)
+                fact("Source", site, symbol: "safari.fill")
+                SettingsDivider()
             } else if item.duration > 0 {
-                Divider()
-                infoRow("Length", Duration.seconds(item.duration.rounded()).formatted(.time(pattern: .minuteSecond)))
+                fact("Length", Duration.seconds(item.duration.rounded()).formatted(.time(pattern: .minuteSecond)),
+                     symbol: "timer")
+                SettingsDivider()
             }
-            Divider()
-            infoRow("Words", "\(words)")
+            fact("Words", "\(words)", symbol: "textformat.size")
         }
-        .padding(.horizontal, 16)
-        .background(.background.secondary, in: .rect(cornerRadius: 20, style: .continuous))
     }
 
-    private func infoRow(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label.localized).foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            Text(value).multilineTextAlignment(.trailing).monospacedDigit()
+    private func fact(_ label: String, _ value: String, symbol: String) -> some View {
+        SettingsRow(title: label, symbol: symbol, color: SettingsTint.grey, chevron: false) {
+            Text(value).monospacedDigit()
         }
-        .font(.subheadline)
-        .padding(.vertical, 11)
         .accessibilityElement(children: .combine)
     }
 

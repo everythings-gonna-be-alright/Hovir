@@ -15,7 +15,7 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
 - **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
   before iOS 26). They blur the page's coloured light behind them, with no extra shadow or gradient. The intro blocks
-  (and the main page's status block) are the same glass, tinted with their colour. History's bubbles stay flat. Controls floating above
+  (and the main page's status block) are the same glass, tinted with their colour. History is glass too (below). Controls floating above
   content are glass too: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass. Plain boxes: no red badges, nothing hidden behind an icon where
   scrolling works.
@@ -122,3 +122,24 @@ A settings page is read at a glance, not studied. Every page follows these rules
    red, with a bin, and always confirmed first.
 8. **Compact rhythm.** Rows are at least 48 pt with 10 pt vertical padding, glyphs 30 pt, 16 pt between groups.
    Nothing is hidden to save space: compactness comes from cutting words, not features.
+
+## History
+
+History uses Settings' look and parts; the player (`ListenView`) keeps its own.
+
+- **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each entry is its own
+  glass card (`historyCard`: `settingsSurface`, radius 20, 8 pt apart), so a swipe slides the whole card. No
+  separators. A day is a small-capitals heading, as Settings' sections. The entry open beside the list (two panes)
+  is tinted blue. A pressed card dips a little (0.97).
+- **Icons.** Each kind's symbol is white on a circle of its colour (`KindBadge` → `SettingsGlyph`), from Settings'
+  bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
+  puts its tick circle before it; nothing else moves.
+- **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid.
+- **An open entry** (`DictationDetail`): the light in its kind's colour (`HistoryView.area`); its intro block
+  (`SettingsIntro`: the kind's icon and name, the date and time) where the title would be, the name in the bar once
+  it has scrolled away (`settingsTitle(_, inIntro: true)`); its facts in a card of Settings rows with grey icons
+  (Language, Length or Source, Words); the glass actions (Listen, Copy, Share, Rewrite); the text and its
+  translation on one glass card.
+- **A conversation** (`ConversationDetail`): green light; its intro block (languages · date · phrases); each
+  phrase a glass bubble on its speaker's side, the other speaker's tinted blue.
+

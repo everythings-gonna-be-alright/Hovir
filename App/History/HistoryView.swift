@@ -58,9 +58,9 @@ struct HistoryView: View {
             if entry.isConversation { ConversationRow(items: entry.items, mark: mark) }
             else { HistoryRow(item: entry.items[0], mark: mark) }
         }
-        .historyCard(chevron: !selecting)
-        // two panes: the entry open beside the list, marked in it (as Mail marks the open message)
-        .background(!selecting && opened == route(entry) ? Color.brand.opacity(0.22) : .clear)
+        // a glass card, as Settings'; two panes: the entry open beside the list is tinted (as Mail marks the open
+        // message)
+        .historyCard(open: !selecting && opened == route(entry))
         // one button in both modes (a link while browsing and a button while selecting were two different
         // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
         Button {
@@ -134,7 +134,7 @@ struct HistoryView: View {
                     }
                 }
             }
-            .background(Color.page.ignoresSafeArea())
+            .settingsBackground(.teal)
         }
         // the entry was deleted: nothing open
         .onChange(of: history.items) {
@@ -213,7 +213,7 @@ struct HistoryView: View {
                 if !history.items.isEmpty {
                     FilterChips(filter: $filter)
                         .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
-                        .listRowBackground(Color.page)
+                        .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
                 ForEach(days, id: \.day) { group in
@@ -222,11 +222,14 @@ struct HistoryView: View {
                             listRow(entry)
                         }
                     } header: {
-                        // a clear day heading: white and bold over the black, not the default grey caps
-                        Text(Self.dayTitle(group.day))
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(Color(uiColor: .label))  // .primary came out grey: the header style dims it
+                        // the day as Settings' headings: small capitals over its cards
+                        Text(Self.dayTitle(group.day).uppercased())
+                            .font(.caption.weight(.semibold))
+                            .kerning(0.8)
+                            .foregroundStyle(.secondary)
                             .textCase(nil)
+                            .padding(.leading, Space.l)
+                            .padding(.top, Space.s)
                     }
                 }
             }
@@ -234,10 +237,10 @@ struct HistoryView: View {
             // Plain list, each card drawn by its row: a swipe slides the whole card (an inset-grouped list keeps the
             // card in place and slides only its contents, clipped at its edge)
             .listStyle(.plain)
-            // black, high contrast: full-width rows on pure black, hairline separators, no light behind
+            // Settings' look: glass cards over the page's still light (History's teal), no separators
             .scrollContentBackground(.hidden)
-            .background(Color.page.ignoresSafeArea())
-            .listSectionSpacing(4)  // days follow each other closely; the bold heading is the divider
+            .settingsBackground(.teal)
+            .listSectionSpacing(4)
             .onAppear { if cache == nil { rebuild() } }
             .onChange(of: history.items) { rebuild() }  // in the change's own transaction: deletes still animate
             .onChange(of: query) { rebuild() }
@@ -459,6 +462,26 @@ struct HistoryView: View {
         }
     }
 
+    /// A kind's icon colour, from Settings' bright set: white symbols on these circles.
+    static func tint(_ k: Dictation.Kind) -> Color {
+        switch k {
+        case .voiceNote: SettingsTint.blue
+        case .keyboard: SettingsTint.amber
+        case .conversation: SettingsTint.green
+        case .article: SettingsTint.violet
+        }
+    }
+
+    /// A kind's light behind its open entry (Settings' area colours)
+    static func area(_ k: Dictation.Kind) -> SettingsBackdrop.Tint {
+        switch k {
+        case .voiceNote: .blue
+        case .keyboard: .amber
+        case .conversation: .green
+        case .article: .violet
+        }
+    }
+
     /// "bbc.com" from a link
     static func site(_ url: URL) -> String? {
         url.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
@@ -520,7 +543,7 @@ private struct HistoryRow: View {
                          recorded: item.recording != nil)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityHint(HistoryView.name(item.kind))
     }
@@ -556,8 +579,8 @@ extension Color {
     static let page = Color(uiColor: .systemBackground)
 }
 
-/// All · Voice · Keyboard · Translation · Articles, as a row of chips: the chosen one solid white, the others dim
-/// glass-like capsules; each kind's symbol in its colour, the same as in the rows below.
+/// All · Voice · Keyboard · Translation · Articles, as a row of chips: the chosen one solid, the others glass
+/// capsules; each kind's symbol in its colour, the same as in the rows below.
 private struct FilterChips: View {
     @Binding var filter: Dictation.Kind?
 
@@ -594,7 +617,7 @@ private struct FilterChips: View {
                 if let icon, let kind {
                     Image(systemName: icon)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(on ? Color.page : HistoryView.color(kind))
+                        .foregroundStyle(on ? Color.page : HistoryView.tint(kind))
                 }
                 Text(title)
                     .font(.footnote.weight(.semibold))
@@ -603,7 +626,9 @@ private struct FilterChips: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 32)
-            .background(on ? Color(uiColor: .label) : Color.primary.opacity(0.08), in: .capsule)
+            // glass, as Settings' cards; the chosen one solid
+            .background(on ? Color(uiColor: .label) : .clear, in: .capsule)
+            .glass(in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -634,7 +659,7 @@ struct EntryHeadline: View {
     }
 }
 
-/// The entry's kind at a glance: a small tinted circle with its symbol.
+/// The entry's kind at a glance: its symbol, white on a circle of its colour, as Settings' icons.
 struct KindBadge: View {
     let kind: Dictation.Kind
     /// selecting: a check circle before the badge, the kind's symbol kept beside it (nil: not selecting)
@@ -652,36 +677,31 @@ struct KindBadge: View {
                 .opacity(mark == nil ? 0 : 1)
                 .frame(width: mark == nil ? 0 : 38, alignment: .leading)
                 .clipped()
-            // the kind's symbol alone, in the kind's colour (no disc), there while selecting too
-            Image(systemName: HistoryView.icon(kind))
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(HistoryView.color(kind))
-                .frame(width: 32, height: 32)
+            // the kind's symbol, white on a circle of its colour (Settings' icons), there while selecting too
+            SettingsGlyph(symbol: HistoryView.icon(kind), color: HistoryView.tint(kind))
         }
-        .offset(y: -6)  // the symbols centred on the first line's capitals
         .accessibilityHidden(true)
     }
 }
 
 private extension View {
-    /// An entry as a card: its own rounded background and chevron, so it moves as one when swiped.
-    /// chevron: hidden (not removed, so nothing reflows) while selecting
-    func historyCard(chevron: Bool = true) -> some View {
-        // no chevron: a full-width row opens on tap, like Mail and Voice Memos; the time sits at the right edge
+    /// An entry as a card: Settings' glass card, so it moves as one when swiped. open: the entry open beside the
+    /// list (two panes), tinted.
+    func historyCard(open: Bool = false) -> some View {
         self.frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 20)
-        .padding(.trailing, 16)
-        .padding(.vertical, 10)
-        .contentShape(.rect)  // the whole width is tappable, not just the text
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(.rect)  // the whole card is tappable, not just the text
+            .settingsSurface(cornerRadius: Radius.card, tint: open ? Color.brand.opacity(0.22) : nil)
     }
 
-    /// The row around a card: no background, separator or system chevron of its own; the page's margins.
+    /// The row around a card: no background, separator or system chevron of its own; the page's margins, a little
+    /// air between cards.
     @ViewBuilder func historyCardRow() -> some View {
         let row = self
-            .listRowInsets(EdgeInsets())  // edge to edge: the row draws its own padding and press highlight
-            .listRowBackground(Color.page)
-            .listRowSeparatorTint(Color.primary.opacity(0.14))
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 64 }  // under the text, not the badge
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         if #available(iOS 26, *) { row.navigationLinkIndicatorVisibility(.hidden) } else { row }
     }
 
@@ -692,14 +712,15 @@ private extension View {
 
 }
 
-/// A history row's tap: the row lights up while pressed (what a list row's highlight did) and fades back.
+/// A history card's tap: the card dips a little while pressed (as Settings' rows and glass do) and springs back.
 /// A button's press is cancelled the moment the list starts scrolling, so this never fights a swipe.
 private struct CardPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            // full-width rows: a highlight across the whole row while pressed, like Settings and Mail
-            .background(Color.primary.opacity(configuration.isPressed ? 0.1 : 0))
-            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.3), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.1) : .spring(response: 0.3, dampingFraction: 0.7),
+                       value: configuration.isPressed)
     }
 }
 
