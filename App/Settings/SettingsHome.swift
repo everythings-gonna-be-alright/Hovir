@@ -214,20 +214,23 @@ final class SettingsBackdrop: ObservableObject {
     }
 
     @Published private(set) var tint: Tint = .rest
+    /// the last change is a cut, not a fade (back to the main screen's blue, out of sight)
+    private(set) var instant = false
     static let fade = Animation.easeInOut(duration: 0.7)
 
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
         guard t != tint else { return }
-        tint = t   // faded by the light's own `.animation`: never animates the page's layout
+        instant = false
+        tint = t   // faded by the light itself: never animates the page's layout
     }
 
     /// Settings' main page came into view. From another tab: start at the main screen's blue and fade to grey;
     /// back from one of its pages: fade from that page's colour to grey.
     func enterMain() {
         if tint == .grey {
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { tint = .rest }
+            instant = true
+            tint = .rest
         }
         // after the first layout has settled, or the light would grow in with the page
         DispatchQueue.main.async { self.show(.grey) }
@@ -247,20 +250,36 @@ extension EnvironmentValues {
 }
 
 /// The light itself: the page colour, the main screen's light (`ButtonLight`, still and dimmed) rising from the
-/// bottom in the current colour, the old one fading out under the new.
+/// bottom in the current colour. A new colour fades in over the old one, which stays at full strength under it until
+/// it's covered: one colour turning into the other, never dimming through the dark in between (as two lights fading
+/// out and in at once did). Colours in a gradient don't interpolate smoothly, so it's two layers.
 private struct SettingsBackdropView: View {
     @ObservedObject var backdrop: SettingsBackdrop
+    /// the colour being covered, and the one fading in over it
+    @State private var below: SettingsBackdrop.Tint?
+    @State private var top: SettingsBackdrop.Tint?
 
     var body: some View {
+        let current = top ?? backdrop.tint
         ZStack {
             Color.page
-            ForEach([backdrop.tint], id: \.self) { t in
-                ButtonLight(fromBottom: 60, ambient: true, tint: t.color)
-                    .transition(.opacity)
+            ButtonLight(fromBottom: 60, ambient: true, tint: (below ?? current).color)
+                .animation(nil, value: below)
+            ButtonLight(fromBottom: 60, ambient: true, tint: current.color)
+                .id(current)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
+        .animation(SettingsBackdrop.fade, value: top)
+        .ignoresSafeArea()
+        .onChange(of: backdrop.tint) { _, new in
+            if backdrop.instant {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { below = new; top = new }
+            } else {
+                below = current
+                top = new
             }
         }
-        .animation(SettingsBackdrop.fade, value: backdrop.tint)
-        .ignoresSafeArea()
     }
 }
 
@@ -625,22 +644,16 @@ struct SetupStatusIntro: View {
             + (voiceReady ? [] : ["Natural voice"])
     }
 
-    private var tint: Color { left.isEmpty ? SettingsTint.green : SettingsTint.amber }
+    /// quiet when all is well (Settings' grey, its gear); amber when something is left to do
+    private var tint: Color { left.isEmpty ? SettingsTint.grey : SettingsTint.amber }
 
     var body: some View {
-        SettingsIntro(title: "Hovir Settings", symbol: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark",
-                      color: tint) {
+        SettingsIntro(title: left.isEmpty ? "Ready to dictate" : "Almost ready",
+                      symbol: left.isEmpty ? "gearshape.fill" : "exclamationmark", color: tint) {
             VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
-                        .font(.subheadline.weight(.semibold))
-                    Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
-                                      : String(format: "Still to do: %@".localized,
-                                               left.map(\.localized).joined(separator: " · ")))
-                        .font(.subheadline)
-                        .foregroundStyle(.primary.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                SettingsIntroText(text: left.isEmpty ? "Everything is set up on this iPhone."
+                                  : String(format: "Still to do: %@".localized,
+                                           left.map(\.localized).joined(separator: " · ")))
                 next
             }
         }

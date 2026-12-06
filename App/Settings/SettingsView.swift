@@ -29,7 +29,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Space.l) {
-                    // the page's name and whether Hovir is set up (green: ready; amber: what's left, and its button)
+                    // is Hovir set up: a block of its own under the title (grey: ready; amber: what's left, and its button)
                     SetupStatusIntro(keyboardReady: keyboardReady)
 
                     // one card, a row per area: its name and what it's set to (the page itself explains)
@@ -88,7 +88,7 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.horizontal, Space.l)
-                .padding(.top, Space.s)
+                .padding(.top, Space.xs)
                 .padding(.bottom, Space.xl)
             }
             #if DEBUG
@@ -98,7 +98,7 @@ struct SettingsView: View {
             .readableColumn()
             .settingsBackground(.grey)
             // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
-            .settingsTitle("Hovir Settings", inIntro: true)
+            .settingsTitle("Hovir Settings", inIntro: false)
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
