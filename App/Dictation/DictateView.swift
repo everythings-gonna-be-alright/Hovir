@@ -35,8 +35,6 @@ struct DictateView: View {
     @State private var openings = 0
     /// gone to the background since the last opening (a tab switch isn't an opening)
     @State private var away = true
-    /// the main screen on screen (the fireflies' clock stops when it isn't)
-    @State private var fliesOn = false
 
     /// the download island's tap: Settings, where each voice shows its own progress
     var openSettings: () -> Void = {}
@@ -80,9 +78,6 @@ struct DictateView: View {
                         ButtonLight(active: listening, level: service.level, warm: warm, shades: true,
                                     dayPart: dayPart, bloom: bloom)
                             .ignoresSafeArea()
-                        Fireflies(color: dayPart.firefly, active: !listening && fliesOn)
-                            .opacity(bloom)
-                            .ignoresSafeArea()
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
@@ -101,8 +96,7 @@ struct DictateView: View {
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             // each opening of the app (not a tab switch): the time of day's colours, the light blooming up from
             // the button, the greeting typing itself in
-            .onAppear { fliesOn = true; if away { opened() } }
-            .onDisappear { fliesOn = false }
+            .onAppear { if away { opened() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { away = true }
                 if phase == .active && away { opened() }
@@ -174,10 +168,6 @@ struct DictateView: View {
                                 fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm,
                                 shades: true, dayPart: dayPart, bloom: bloom)
                         .ignoresSafeArea()
-                    Fireflies(color: dayPart.firefly, active: !listening && fliesOn,
-                              fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l)
-                        .opacity(bloom)
-                        .ignoresSafeArea()
                 }
         }
     }
@@ -248,8 +238,8 @@ struct DictateView: View {
                         .padding(.bottom, Space.xs)
                 }
                 if !listening {
-                    // "Good evening · Saturday, 6 December", typed in as the app opens
-                    TypedLine(text: DayPart.greetingLine(dayPart), trigger: openings)
+                    // "Good evening", typed in as the app opens
+                    TypedLine(text: dayPart.greeting.localized, trigger: openings)
                         .font(.label)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
