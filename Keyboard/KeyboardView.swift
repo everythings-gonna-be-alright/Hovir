@@ -48,10 +48,13 @@ private func statusText(_ model: KeyboardModel) -> String {
 
 // MARK: - voice only
 
-/// One big mic, the live words under it; a globe only where the system bar doesn't have one.
+/// One Liquid Glass bar, the whole of it the button: the dictation language, what's happening (Tap and speak, or the
+/// live waveform while recording), the mic at its end (blue; red with a stop while recording); delete beside it, a
+/// glass circle; a globe before it only where the system bar has none. Held after a dictated message, the bar offers
+/// Again and Rewrite, picked by sliding onto one and letting go.
 struct VoiceKeyboard: View {
     @ObservedObject var model: KeyboardModel
-    /// held after a dictated message: ↺ Again (left) and ✦ Rewrite (right) beside the mic, picked by sliding
+    /// held after a dictated message: ↺ Again (left) and ✦ Rewrite (right) in the bar, picked by sliding
     @State private var redoMenu = false
     @State private var redoChoice: Int?
     @State private var redoFromHere = false
@@ -59,131 +62,183 @@ struct VoiceKeyboard: View {
     @State private var touching = false
     /// the hold opened the menu: the button's tap on lift is not a tap
     @State private var swallowTap = false
+    /// the bar's width: its halves are Again and Rewrite while the menu is open
+    @State private var barWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let hold: TimeInterval = 0.3
-    /// each side's waveform: wide, most of the room beside the mic (two of them + the 84 pt mic fit a 375 pt screen)
-    static let waveWidth: CGFloat = 128
+    static let barHeight: CGFloat = 64
+
+    private var recording: Bool { model.showsRecording }
+    /// stopped, the words still coming; or rewriting the last message
+    private var working: Bool { (model.finishing && !recording) || model.rewriting }
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                // recording is shown from the press (showsRecording), not when the engine confirms it ~0.5 s later:
-                // the button reacts at once, like the full layout's mic key
-                side(0) {
-                    LiveWaveform(levels: model.levels, bars: 22, tint: .mic)
-                        .scaleEffect(x: -1)
-                }
-                MicOrb(listening: model.showsRecording, busy: (model.finishing && !model.showsRecording) || model.rewriting,
-                       working: (model.finishing && !model.showsRecording) || model.rewriting,
-                       level: model.level, size: OrbSize.keyboard) {
-                    if swallowTap { swallowTap = false; return }
-                    model.micTapped()
-                }
-                    .disabled(!model.hasFullAccess)
-                    // the mic starts opening at touch-down; the tap itself (on lift) starts dictating. Held after a
-                    // dictated message: the redo menu instead, slid onto (as the full layout's mic key)
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { v in
-                                if !touching { touchDown() }
-                                guard redoMenu else { return }
-                                let choice: Int? = v.translation.width < -24 ? 0
-                                    : (v.translation.width > 24 && model.canRewrite ? 1 : nil)
-                                if choice != redoChoice {
-                                    redoChoice = choice
-                                    if choice != nil { model.gestureHaptic() }
-                                }
-                            }
-                            .onEnded { _ in touchUp() }
-                    )
-                side(1) {
-                    LiveWaveform(levels: model.levels, bars: 22, tint: .mic)
-                }
-            }
-            .opacity(model.hasFullAccess ? 1 : 0.4)
-            .animation(.smooth(duration: 0.2), value: model.showsRecording)
-            .animation(.snappy(duration: 0.18), value: redoMenu)
-
-            // no live words under the mic: only what needs doing (Full Access) or what went wrong
-            if model.phase == .noAccess || model.webStateFailed {
-                // between the language tag and the delete key, level with them: never under either
-                StatusLine(model: model)
-                    .padding(.horizontal, (model.needsGlobe ? 48 : 0) + 104)
-            }
-        }
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottomLeading) {
-            // language badge level with the delete key (a globe first, where the system bar has none)
-            HStack(spacing: 4) {
+            HStack(spacing: 10) {
                 if model.needsGlobe {
                     Button(action: model.nextKeyboard) {
                         Image(systemName: "globe")
-                            .font(.system(size: 20))
+                            .font(.system(size: 19))
                             .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 40)
-                            .contentShape(.rect)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.circle)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Next keyboard")
                 }
-                VoiceLanguageTag()
+                bar
+                DeleteKey(width: 52, height: 52, plain: true, action: model.backspace)
+                    .glass(in: Circle())
             }
-            .frame(height: 40)
-            .padding(.leading, model.needsGlobe ? 4 : 10)
-            .padding(.bottom, 10)
-        }
-        .overlay(alignment: .bottom) {
-            // stopped, the words still coming: said under the mic, level with the language tag and delete key
-            if model.finishing && !model.showsRecording && model.phase != .noAccess {
-                FinishingLabel()
-                    .frame(height: 24)
-                    .padding(.bottom, 4)  // low, clear of the mic above it
-                    .transition(.blurReplace)
+            .padding(.horizontal, 12)
+            // what needs doing (Full Access) or what went wrong, under the bar
+            if model.phase == .noAccess || model.webStateFailed {
+                StatusLine(model: model)
+                    .padding(.horizontal, 24)
             }
         }
-        .animation(.smooth(duration: 0.2), value: model.finishing)
-        .overlay(alignment: .bottomTrailing) {
-            DeleteKey(width: 52, height: 40, capsule: true, action: model.backspace)
-                .padding(10)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.smooth(duration: 0.25), value: recording)
+        .animation(.smooth(duration: 0.2), value: working)
+        .animation(.snappy(duration: 0.18), value: redoMenu)
+    }
+
+    // MARK: the bar
+
+    private var bar: some View {
+        Button {
+            if swallowTap { swallowTap = false; return }
+            model.micTapped()
+        } label: {
+            HStack(spacing: 12) {
+                Text(verbatim: languageCode)
+                    .font(.system(size: 12, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 18)
+                    .opacity(redoMenu ? 0 : 1)
+                    .accessibilityHidden(true)
+                middle
+                    .frame(maxWidth: .infinity)
+                micCircle
+            }
+            .frame(height: Self.barHeight)
+            .overlay { if redoMenu { redoChoices.transition(.opacity) } }
+            .contentShape(Capsule())
         }
+        .buttonStyle(BarPressStyle())
+        .glass(in: Capsule(), interactive: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .disabled(!model.hasFullAccess || working)
+        .opacity(model.hasFullAccess ? 1 : 0.4)
+        // the mic starts opening at touch-down; the tap itself (on lift) starts dictating. Held after a dictated
+        // message: Again / Rewrite instead, slid onto
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    if !touching { touchDown() }
+                    guard redoMenu else { return }
+                    // the bar's left half Again, its right half Rewrite (when there is one); off the bar: neither
+                    let x = v.location.x, inside = abs(v.location.y - Self.barHeight / 2) < Self.barHeight
+                    let choice: Int? = !inside ? nil : x < barWidth / 2 ? 0 : (model.canRewrite ? 1 : nil)
+                    if choice != redoChoice {
+                        redoChoice = choice
+                        if choice != nil { model.gestureHaptic() }
+                    }
+                }
+                .onEnded { _ in touchUp() }
+        )
+        .sensoryFeedback(.impact(weight: .medium), trigger: recording)
+        .accessibilityLabel((recording ? "Stop dictation" : "Start dictation").localized)
+        .accessibilityValue(keyboardFixedLanguage.map { Bridge.languageName($0) } ?? "Multilingual".localized)
+    }
+
+    private var languageCode: String { keyboardFixedLanguage.map { Bridge.shortName($0) } ?? "MULTI" }
+
+    /// the bar's middle: the waveform while recording (faint until the mic is live), else what's happening
+    @ViewBuilder private var middle: some View {
+        ZStack {
+            LiveWaveform(levels: model.levels, bars: 26, tint: .live)
+                .frame(height: 26)
+                .opacity(recording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
+            Group {
+                if working {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.mini)
+                        Text(model.rewriting ? "Rewrite" : "Finishing…")
+                    }
+                } else {
+                    Text(idleLine)
+                }
+            }
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .opacity(recording || redoMenu ? 0 : 1)
+            .contentTransition(.opacity)
+        }
+        .animation(.smooth(duration: 0.15), value: idleLine)
+    }
+
+    /// at rest: Tap and speak (Getting ready… / an error / Tap to start Hovir, as the status line says them)
+    private var idleLine: String {
+        switch model.phase {
+        case .noAccess: "Tap and speak".localized
+        default: statusText(model)
+        }
+    }
+
+    /// the mic at the bar's end: blue at rest, red with a stop while recording, a waveform lighting in turn while
+    /// the last words finish
+    private var micCircle: some View {
+        Image(systemName: recording ? "stop.fill" : working ? "waveform" : "mic.fill")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(.white)
+            .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous), isActive: working && !reduceMotion)
+            .frame(width: 52, height: 52)
+            .background((recording ? Color.live : Color.brand).gradient, in: .circle)
+            .padding(6)
+            .accessibilityHidden(true)
+    }
+
+    /// held after a dictated message: the bar's two halves, Again and Rewrite
+    private var redoChoices: some View {
+        HStack(spacing: 0) {
+            choice(0, symbol: "arrow.counterclockwise", title: redoFromHere ? "Again from here" : "Again")
+            if model.canRewrite {
+                choice(1, symbol: "wand.and.sparkles", title: redoFromHere ? "Rewrite from here" : "Rewrite")
+            }
+        }
+        .padding(4)
+    }
+
+    private func choice(_ i: Int, symbol: String, title: String) -> some View {
+        Label(title.localized, systemImage: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Capsule().fill(Color.primary.opacity(redoChoice == i ? 0.16 : 0.05)))
+            .padding(2)
+            .scaleEffect(redoChoice == i ? 1.03 : 1)
+            .animation(.snappy(duration: 0.15), value: redoChoice)
+    }
+}
+
+/// The bar's press: it gives a little under the finger (the glass's own response on top)
+private struct BarPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
 extension VoiceKeyboard {
-    /// One side of the mic: the waveform while recording, or (menu open) its option: ↺ left, ✦ right.
-    @ViewBuilder private func side<W: View>(_ i: Int, @ViewBuilder waveform: () -> W) -> some View {
-        ZStack {
-            waveform()
-                .frame(width: Self.waveWidth, height: 26)
-                // pressed, the mic not live yet: faint (when they turn full, speak)
-                .opacity(model.showsRecording && !redoMenu ? (model.listening ? 1 : 0.3) : 0)
-            if redoMenu, i == 0 || model.canRewrite {
-                HStack(spacing: 6) {
-                    // the cursor inside the message: from there
-                    if i == 0 && redoFromHere {
-                        Image(systemName: "character.cursor.ibeam")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    Image(systemName: i == 0 ? "arrow.counterclockwise" : "wand.and.sparkles")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().fill(Color.primary.opacity(redoChoice == i ? 0.18 : 0.06)))
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(redoChoice == i ? 0.5 : 0), lineWidth: 1.5))
-                        .scaleEffect(redoChoice == i ? 1.08 : 1)
-                        .animation(.snappy(duration: 0.15), value: redoChoice)
-                        .accessibilityLabel((i == 0 ? (redoFromHere ? "Again from here" : "Again")
-                                                    : (redoFromHere ? "Rewrite from here" : "Rewrite")).localized)
-                }
-                // a little above the mic's middle: clear of the finger on it
-                .offset(y: -18)
-                .transition(.scale(scale: 0.7).combined(with: .opacity))
-            }
-        }
-        .frame(width: Self.waveWidth, height: 56)
-    }
-
     private func touchDown() {
         touching = true
         model.micTouchDown()
@@ -212,7 +267,7 @@ extension VoiceKeyboard {
             switch choice {
             case 0: model.redoDictation()
             case 1: model.rewriteHeld()
-            default: break  // let go on the mic itself: nothing
+            default: break  // let go off both: nothing
             }
             // the button's own tap (on lift, if still over it) comes now or not at all
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { swallowTap = false }
