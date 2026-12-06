@@ -34,7 +34,8 @@ struct RecordingBar: View {
     let startedAt: Date
     @State private var blink = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var tint: Color { model.micGrey ? .micGreyTint : .mic }
+    /// recording's colour, as the mic key's: the app's red (the grey key: grey)
+    private var tint: Color { model.micGrey ? .micGreyTint : .live }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -65,57 +66,55 @@ struct RecordingBar: View {
     }
 }
 
-/// The mic key's face. Idle: blue with a white mic. Pressed: shrinks on a quick spring. Recording: inverted,
-/// a white face with a blue stop square and a blue ring that breathes with the voice. Stopping: everything inside
-/// the key: the white face shrinks back into the blue, a soft flash fades in it, and the mic bounces; "…" pulses
-/// while the last words finish.
+/// The mic key's face, as the app's mic button. Idle: blue with a white mic. Pressed: shrinks on a quick spring.
+/// Recording: the key turns red (the app's colour for recording) with a white stop, a soft light behind it breathing
+/// with the voice. Stopping: back to blue, a soft flash fading in the key, the mic bouncing back in; "…" lights in
+/// turn while the last words finish.
 struct MicKeyFace: View {
     let listening: Bool
     let finishing: Bool
     let pressed: Bool
-    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): the dot fades gently in and out;
-    /// the key turns into the recording face, with a tap, the moment the mic delivers sound
+    /// pressed, the mic not live yet (iOS opening it, ~0.7 s on the first press): the mic fades gently in and out;
+    /// the key turns red, with a tap, the moment the mic delivers sound
     var starting = false
     /// the latest input level, 0…1
     let level: CGFloat
     /// Settings › Mic Key Color: a plain key face (grey) instead of blue
     var grey = false
-    private var tint: Color { grey ? .micGreyTint : .mic }
+    /// recording's colour: the app's red (the grey key: grey)
+    private var recording: Color { grey ? .micGreyTint : .live }
     /// 1 right after recording stops, fading to 0: the flash inside the key
     @State private var flash: Double = 0
     @State private var stops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// the ring's width while recording: thin in silence, thicker with the voice (steady with Reduce Motion)
-    private func ringInset(_ voice: CGFloat) -> CGFloat { reduceMotion ? 3 : 2.5 + 4 * voice }
-
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FullKeyboard.keyRadius, style: .continuous) }
 
     var body: some View {
-        let voice = min(1, level * 1.6)
+        let voice = reduceMotion ? 0.3 : min(1, level * 1.6)
         ZStack {
-            // one blue in every state (idle, pressed, the recording ring and stop square): a press shows by the
-            // key shrinking, not by a second, darker blue
-            shape.fill(listening ? tint
+            // one fill a state: blue at rest (a press shows by the key shrinking, not a darker blue), red recording
+            shape.fill(listening ? recording
                        : grey ? (pressed ? Color.keyPressed : Color.keyGlass)
                        : Color.mic)
-            // recording: the white face grows out of the key, leaving a ring of its colour that breathes with
-            // the voice; inside the key, so the bottom row's ring isn't cut off by the keyboard's edge
-            RoundedRectangle(cornerRadius: max(2, FullKeyboard.keyRadius - ringInset(voice)), style: .continuous)
-                .fill(Color.white)
-                .padding(ringInset(voice))
-                .scaleEffect(listening ? 1 : 0.2)
+            // recording: a soft light behind the stop, growing with the voice (inside the key: the bottom row's
+            // edge never cuts it)
+            Circle()
+                .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: .center,
+                                     startRadius: 0, endRadius: 18))
+                .frame(width: 36, height: 36)
+                .scaleEffect(listening ? 0.75 + 0.6 * voice : 0.3)
                 .opacity(listening ? 1 : 0)
                 .animation(.easeOut(duration: 0.12), value: voice)
-            // the stop square only once the finger is off the key and recording goes on (a tap will stop it);
-            // under the finger (the press that started it, or holding to talk) still the mic's own mark
-            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "ellipsis" : "circle.fill")
-                .font(.system(size: listening ? 15 : 16, weight: .semibold))
-                .foregroundStyle(listening ? tint : grey ? Color.primary : Color.white)
+            // the stop only once the finger is off the key and recording goes on (a tap will stop it); under the
+            // finger (the press that started it, or holding to talk) still the mic
+            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "ellipsis" : "mic.fill")
+                .font(.system(size: listening && !pressed ? 14 : 17, weight: .semibold))
+                .foregroundStyle(grey && !listening ? Color.primary : Color.white)
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
                 .symbolEffect(.bounce, value: stops)
-                // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the dot fades gently
+                // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the mic fades gently
                 // in and out, no outline (a ring pulsing inside the key looked like a stray border)
                 .modifier(StartingFade(active: starting && !listening && !reduceMotion))
             // stopping: a soft flash, inside the key's shape
@@ -124,7 +123,7 @@ struct MicKeyFace: View {
         .clipShape(shape)
         .scaleEffect(pressed ? 0.86 : 1)
         .animation(.spring(response: 0.16, dampingFraction: 0.55), value: pressed)
-        .animation(.spring(response: 0.32, dampingFraction: 0.72), value: listening)
+        .animation(.smooth(duration: 0.25), value: listening)
         .animation(.easeOut(duration: 0.15), value: starting)
         .onChange(of: listening) { was, now in
             guard was && !now, !reduceMotion else { return }

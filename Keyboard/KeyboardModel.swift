@@ -61,6 +61,7 @@ final class KeyboardModel: ObservableObject {
         darwin.observe(.update) { [weak self] in self?.refresh() }
         // the heartbeat only shows up by polling (a killed app posts nothing)
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+
         web.onState = { [weak self] s in
             self?.webState = s
             if s != .listening { self?.webFinishing = false }
@@ -119,7 +120,7 @@ final class KeyboardModel: ObservableObject {
 
     var listening: Bool {
         #if DEBUG
-        if previewListening { return true }
+        if previewListening || Self.previewState == "recording" { return true }
         #endif
         return (webListening && !webFinishing) || (shared.alive && shared.state == "listening")
     }
@@ -135,15 +136,34 @@ final class KeyboardModel: ObservableObject {
     /// keyboard doesn't look done (or stuck) before the text is in.
     var finishing: Bool {
         #if DEBUG
-        // the app's HOVIR_KB_FINISHING (with HOVIR_KB_PREVIEW): drawn finishing, to look at in the simulator
-        if Self.previewFinishing { return true }
+        // the app's HOVIR_KB_STATE=finishing (with HOVIR_KB_PREVIEW): drawn finishing, to look at in the simulator
+        if Self.previewState == "finishing" { return true }
         #endif
         return webFinishing || (shared.alive && shared.state == "finishing")
     }
     #if DEBUG
-    static let previewFinishing = Bridge.groupURL.map {
-        FileManager.default.fileExists(atPath: $0.appendingPathComponent("kb-preview-finishing").path)
-    } ?? false
+    /// the app's HOVIR_KB_STATE: "recording" or "finishing" (nil: as it really is)
+    /// read again each time the keyboard appears (its process outlives the app's launches)
+    static var previewState: String?
+    private var previewLevels: Timer?
+    func readPreviewState() {
+        Self.previewState = Bridge.groupURL.flatMap {
+            try? String(contentsOf: $0.appendingPathComponent("kb-preview-state"), encoding: .utf8)
+        }
+        previewLevels?.invalidate(); previewLevels = nil
+        // recording: a voice-like level for the waveform and the mic key's ring
+        guard Self.previewState == "recording" else { return }
+        var t = 0.0
+        previewLevels = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+            t += 0.08
+            let v = Float(max(0.05, 0.45 + 0.35 * sin(t * 5) * sin(t * 1.3)))
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.levels.append(v)
+                if self.levels.count > 40 { self.levels.removeFirst(self.levels.count - 40) }
+            }
+        }
+    }
     #endif
     /// the keyboard's own engine was told to stop and hasn't said it has (its "stopped" comes after the last words)
     @Published private(set) var webFinishing = false

@@ -547,7 +547,7 @@ struct FullKeyboard: View {
                 charKey(".", width: 43)
             } else {
             key(.space, width: nil, function: false,
-                fill: model.showsRecording ? (model.micGrey ? Color.micGreyTint : Color.mic).opacity(0.16) : nil) {
+                fill: model.showsRecording ? (model.micGrey ? Color.micGreyTint : Color.live).opacity(0.16) : nil) {
                 ZStack {
                     if emojiSearch {
                         Color.clear  // searching: an empty space bar, as on Apple's

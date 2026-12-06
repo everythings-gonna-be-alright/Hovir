@@ -109,6 +109,9 @@ final class KeyboardViewController: UIInputViewController {
         firstInterimHeight = nil
         height.constant = wantedHeight()
         model.touch.isHidden = model.layout != .full  // the voice layout uses ordinary SwiftUI buttons
+        #if DEBUG
+        model.readPreviewState()
+        #endif
         model.refresh()
         model.contextTick &+= 1
         #if DEBUG

@@ -492,10 +492,11 @@ private struct KeyboardPreviewField: View {
     /// HOVIR_KB_PREVIEW=<text> starts the field with that text (1 = empty)
     @State private var text: String = {
         let v = ProcessInfo.processInfo.environment["HOVIR_KB_PREVIEW"] ?? ""
-        // HOVIR_KB_FINISHING=1: the keyboard drawn finishing a message (Finishing… and the mic's dots), to look at
-        if let url = Bridge.groupURL?.appendingPathComponent("kb-preview-finishing") {
-            if ProcessInfo.processInfo.environment["HOVIR_KB_FINISHING"] != nil {
-                try? Data().write(to: url)
+        // HOVIR_KB_STATE=recording / finishing: the keyboard drawn in that state (its mic key, the space bar), to
+        // look at in the simulator; without it, drawn as it really is
+        if let url = Bridge.groupURL?.appendingPathComponent("kb-preview-state") {
+            if let state = ProcessInfo.processInfo.environment["HOVIR_KB_STATE"] {
+                try? Data(state.utf8).write(to: url)
             } else {
                 try? FileManager.default.removeItem(at: url)
             }
