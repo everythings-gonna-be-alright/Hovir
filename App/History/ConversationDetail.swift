@@ -168,6 +168,7 @@ private struct HistoryPhraseRow: View {
         .background {
             bubble.fill(Color(.secondarySystemGroupedBackground))
                 .overlay { if trailingSide { bubble.fill(Color.brand.opacity(scheme == .dark ? 0.35 : 0.18)) } }
+                .cardShadow()
         }
         // the other side's width left free, so which side a phrase is on shows at a glance
         .padding(trailingSide ? .leading : .trailing, 44)

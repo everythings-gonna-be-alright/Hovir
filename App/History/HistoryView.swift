@@ -1084,7 +1084,10 @@ private struct DayCardSurface: View {
 
     var body: some View {
         switch HistoryLook.current {
-        case .grouped: shape.fill(Color(.secondarySystemGroupedBackground))
+        case .grouped:
+            shape.fill(Color(.secondarySystemGroupedBackground))
+                .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
+                .cardShadow()  // cut off at the joins with the card's other rows: only its outer edges cast it
         case .plain: Color.clear
         case .cards:
             shape.fill(.regularMaterial)
@@ -1190,7 +1193,7 @@ private struct HistorySearchField: View {
         .frame(height: 44)
         .contentShape(Capsule())
         .onTapGesture { focused = true }
-        .background(Color(.secondarySystemGroupedBackground), in: Capsule())  // solid: content, not glass
+        .background { Capsule().fill(Color(.secondarySystemGroupedBackground)).cardShadow() }  // solid: content, not glass
     }
 }
 

@@ -333,10 +333,23 @@ private struct SettingsSurface: ViewModifier {
             content.background {
                 shape.fill(Color(.secondarySystemGroupedBackground))
                     .overlay { if let tint { shape.fill(tint) } }
+                    .cardShadow()
             }
         } else {
             content.glass(in: shape, tint: tint)
         }
+    }
+}
+
+extension View {
+    /// A solid card's soft shadow: just enough to lift it off the grey (stronger in the dark, where it barely shows).
+    func cardShadow() -> some View { modifier(CardShadow()) }
+}
+
+private struct CardShadow: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.07), radius: 10, y: 3)
     }
 }
 
