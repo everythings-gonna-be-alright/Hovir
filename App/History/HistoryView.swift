@@ -1014,8 +1014,7 @@ private extension View {
             // the glass runs on past a join and is cut off there: a glass shape's own rim and shadow would draw a
             // line at every join; this way only the card's real edges have them
             .background {
-                Color.clear
-                    .glass(in: slice.extendedShape, tint: open ? Color.brand.opacity(0.22) : nil)
+                DayCardSurface(shape: slice.extendedShape, open: open)
                     .padding(.top, slice.joinedAbove ? -CardSlice.overlap : 0)
                     .padding(.bottom, slice.joinedBelow ? -CardSlice.overlap : 0)
             }
@@ -1040,6 +1039,29 @@ private extension View {
         if #available(iOS 26, *), let n { self.navigationSubtitle(String(format: "%lld Selected".localized, n)) } else { self }
     }
 
+}
+
+/// A slice of a day's card. Not Liquid Glass itself: each glass element sets its own brightness from what's behind
+/// it, so the slices came out in steps of different shades with a notch in the rim at every join (a material's blur
+/// stopped at each row's edge too). A see-through fill lets the page's light through pixel by pixel, so the slices
+/// meet without a seam; a thin rim and a soft shadow give it glass's edge.
+private struct DayCardSurface: View {
+    let shape: UnevenRoundedRectangle
+    let open: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        shape.fill(Color(.secondarySystemGroupedBackground).opacity(dark ? 0.72 : 0.7))
+            .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(dark ? 0.22 : 0.9), .white.opacity(dark ? 0.08 : 0.5)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(dark ? 0.3 : 0.06), radius: 10, y: 3)
+    }
 }
 
 /// A history row's tap: shaded while pressed, as Settings' rows.
