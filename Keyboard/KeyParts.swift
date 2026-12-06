@@ -68,8 +68,8 @@ struct RecordingBar: View {
 
 /// The mic key's face. Idle: blue with a white record dot (the owner's pick over a mic). Pressed: shrinks on a quick spring.
 /// Recording: the key turns red (the app's colour for recording) with a white stop, a soft light behind it breathing
-/// with the voice. Stopping: back to blue, a soft flash fading in the key, the dot bouncing back in; "…" lights in
-/// turn while the last words finish.
+/// with the voice. Stopping: back to blue, a soft flash fading in the key; while the last words finish, a waveform
+/// whose bars light up in turn.
 struct MicKeyFace: View {
     let listening: Bool
     let finishing: Bool
@@ -108,11 +108,14 @@ struct MicKeyFace: View {
                 .animation(.easeOut(duration: 0.12), value: voice)
             // the stop only once the finger is off the key and recording goes on (a tap will stop it); under the
             // finger (the press that started it, or holding to talk) still the record dot
-            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "ellipsis" : "circle.fill")
+            // finishing: a waveform whose bars light up one after another (the symbol's own animation, as iOS
+            // animates its symbols): the voice being turned into words
+            Image(systemName: listening && !pressed ? "stop.fill" : finishing ? "waveform" : "circle.fill")
                 .font(.system(size: listening && !pressed ? 14 : 16, weight: .semibold))
                 .foregroundStyle(grey && !listening ? Color.primary : Color.white)
                 .contentTransition(.symbolEffect(.replace.downUp))
-                .symbolEffect(.variableColor.iterative, isActive: finishing && !reduceMotion)
+                .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous),
+                              isActive: finishing && !listening && !reduceMotion)
                 .symbolEffect(.bounce, value: stops)
                 // starting ("getting ready", don't speak yet; the space bar says "Starting…"): the dot fades gently
                 // in and out, no outline (a ring pulsing inside the key looked like a stray border)

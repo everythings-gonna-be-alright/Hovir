@@ -5,8 +5,8 @@ import SwiftUI
 struct MicOrb: View {
     var listening: Bool
     var busy = false
-    /// busy with the words just spoken (the keyboard finishing a message, rewriting): three dots lighting in turn in
-    /// place of the mic, so it's clear something is still happening
+    /// busy with the words just spoken (the keyboard finishing a message, rewriting): a waveform whose bars light up
+    /// in turn in place of the mic (as the full keyboard's mic key), so it's clear something is still happening
     var working = false
     var level: Float = 0
     var size: CGFloat = OrbSize.app
@@ -100,9 +100,9 @@ private struct OrbStyle: ButtonStyle {
             TimelineView(.animation(paused: !breathing || pressed)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let grow = breathing && !pressed ? 0.035 * (1 - cos(t * 2 * .pi / 2.6)) : 0
-                Image(systemName: listening ? "stop.fill" : working ? "ellipsis" : "mic.fill")
+                Image(systemName: listening ? "stop.fill" : working ? "waveform" : "mic.fill")
                     .font(.system(size: size * 0.32, weight: .semibold))
-                    .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: working && animate)
+                    .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous), isActive: working && animate)
                     // blue mic, red stop: on a solid white face it stands out from the light behind
                     .foregroundStyle(listening ? Color.live : Color.brand)
                     // the old icon fades out in place, the new one rises in: no downward slide
