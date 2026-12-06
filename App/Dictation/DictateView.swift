@@ -762,6 +762,9 @@ struct ButtonLight: View {
     var dayPart: DayPart? = nil
     /// 0 → 1 as the app opens: the light blooms up from the button
     var bloom: Double = 1
+    /// the soft glow hugging the record button (off where there's no button: the main screen's light laid over
+    /// another tab's as it fades, where it showed as a blue circle)
+    var ring = true
 
     /// HOVIR_SHADES=0 (Debug): the drift off, to measure what it costs
     static let shadesAllowed: Bool = {
@@ -887,7 +890,7 @@ struct ButtonLight: View {
             Self.ring(core, peak: dark ? 0.6 : 0.4, radius: OrbSize.app * 1.25)
                 .scaleEffect(on ? 1.05 + voice * 0.45 : 1)
                 .opacity(on ? 0.65 + Double(voice) * 0.35 : 0.6)
-                .opacity(ambient && !on ? 0 : 1)  // the ring hugs the record button; History has none
+                .opacity((ambient && !on) || !ring ? 0 : 1)  // the ring hugs the record button; History has none
                 .breathing(breathe, by: 1.08, period: 1.9)
         }
     }

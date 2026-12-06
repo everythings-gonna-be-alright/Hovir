@@ -217,9 +217,17 @@ final class SettingsBackdrop: ObservableObject {
     @Published private(set) var tint: Tint = .rest
     /// the colour it's turning from
     private(set) var from: Tint = .rest
-    /// counts the fades: each new one plays the light's 1 s turn from `from` to `tint`
-    @Published private(set) var fades = 0
+    /// how far the turn from `from` to `tint` has gone: 0 → 1 over each new fade (1 at rest). Kept here, not in each
+    /// view: a view made mid-way (the tab come back to) had its own at 1 then 0 and never saw the animation to 1,
+    /// staying on the old colour (Settings stayed blue when opened from the main screen)
+    @Published private(set) var turn = 1.0
+    /// a turn under way: the old colour is drawn under the new one only meanwhile
+    @Published private(set) var turning = false
+    /// counts the fades: a late end of an earlier one doesn't stop this one's old colour
+    private var fades = 0
     static let fadeSeconds = 1.0
+    /// the main screen's light laid over, gone (fadeFromMain)
+    static let mainFadeSeconds = 0.4
     /// the main screen (Dictate, with its own light) was the last thing in view
     var atMain = false
     /// how much of the main screen's light is laid over the shared one (1 → 0 as a page comes from it)
@@ -233,7 +241,8 @@ final class SettingsBackdrop: ObservableObject {
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { mainLight = 1 }
         DispatchQueue.main.async {
-            withAnimation(.easeInOut(duration: Self.fadeSeconds)) { self.mainLight = 0 }
+            // quicker than the colour's turn: the main screen's light is gone by the end of the tab's slide
+            withAnimation(.easeOut(duration: Self.mainFadeSeconds)) { self.mainLight = 0 }
         }
     }
     /// the light a quarter dimmer than the main screen's ambient one: the settings are what you look at
@@ -242,9 +251,21 @@ final class SettingsBackdrop: ObservableObject {
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
         guard t != tint else { return }
-        from = tint
-        tint = t
         fades += 1
+        let fade = fades
+        var tr = Transaction(); tr.disablesAnimations = true
+        withTransaction(tr) {
+            from = tint
+            tint = t
+            turn = 0
+            turning = true
+        }
+        // the next turn of the run loop, so the 0 is drawn before the animation to 1 (else the two coalesce)
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: Self.fadeSeconds)) { self.turn = 1 } completion: {
+                if self.fades == fade { self.turning = false }
+            }
+        }
     }
 
     /// Settings' main page came into view: fade from where the light was (the tab left, or the page come back from)
@@ -282,7 +303,7 @@ struct SharedLight: View {
             .overlay {
                 ZStack {
                     solid ? Color(.systemGroupedBackground) : Color.page
-                    ButtonLight(shades: true, dayPart: .now)
+                    ButtonLight(shades: true, dayPart: .now, ring: false)
                 }
                 .ignoresSafeArea()
                 .opacity(backdrop.mainLight)
@@ -297,31 +318,16 @@ struct SettingsBackdropView: View {
     /// History's solid cards: on the grouped grey
     var solid = false
 
-    /// 0 → 1 over each new fade (1 at rest, and on a page that opens after the fade began)
-    @State private var p = 1.0
-    /// the colour faded from: drawn under the new one only while the fade lasts
-    @State private var old: SettingsBackdrop.Tint?
-
     /// Two lights of fixed colours cross-faded by opacity, which the GPU only composites. Mixing the colours frame by
     /// frame (as before) redrew the large gradients on the main thread at every frame of the 1 s turn, twice
     /// (behind the sliding tab and inside its page): the tabs stuttered as they slid.
     var body: some View {
         ZStack {
             solid ? Color(.systemGroupedBackground) : Color.page
-            if let old { light(old).opacity(1 - p) }
-            light(backdrop.tint).opacity(p)
+            if backdrop.turning { light(backdrop.from).opacity(1 - backdrop.turn) }
+            light(backdrop.tint).opacity(backdrop.turn)
         }
         .ignoresSafeArea()
-        .onChange(of: backdrop.fades) {
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { old = backdrop.from; p = 0 }
-            // the next turn of the run loop, so the 0 is drawn before the animation to 1 (else the two coalesce)
-            DispatchQueue.main.async {
-                withAnimation(.easeInOut(duration: SettingsBackdrop.fadeSeconds)) { p = 1 } completion: {
-                    if p == 1 { old = nil }
-                }
-            }
-        }
     }
 
     private func light(_ tint: SettingsBackdrop.Tint) -> some View {

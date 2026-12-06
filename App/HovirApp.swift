@@ -299,6 +299,16 @@ struct RootView: View {
         .modifier(FakeFoldMark())  // HOVIR_FAKE_FOLD: where the pretend fold runs
         // HOVIR_TAB_LATER=settings|history: switch to that tab after 4 s, as a tap would (a first opening, to record)
         .task {
+            // HOVIR_TABS=settings,dictate,settings: through those tabs, 2 s apart, from 4 s after launch (switches to
+            // record or screenshot)
+            if let list = ProcessInfo.processInfo.environment["HOVIR_TABS"] {
+                try? await Task.sleep(for: .seconds(4))
+                for name in list.split(separator: ",") {
+                    go(name == "history" ? .history : name == "settings" ? .settings : .dictate)
+                    try? await Task.sleep(for: .seconds(2))
+                }
+                return
+            }
             guard let later = ProcessInfo.processInfo.environment["HOVIR_TAB_LATER"] else { return }
             try? await Task.sleep(for: .seconds(4))
             go(later == "history" ? .history : .settings)

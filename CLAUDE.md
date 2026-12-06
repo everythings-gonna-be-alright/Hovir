@@ -54,6 +54,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
 | `HOVIR_TAB_LATER=settings` / `=history` | switches to that tab 4 s after launch, as a tap would (a first opening, to record) |
+| `HOVIR_TABS=settings,dictate,settings` | through those tabs, 2 s apart, from 4 s after launch (switches to record or screenshot) |
 | `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page (`=about`: the main page scrolled to its bottom) |
 | `HOVIR_TEST_WAV=/path` + `HOVIR_AUTOSTART=1` | presses the mic by itself; the file plays in as the mic, in real time |
 | `HOVIR_AUTOSTART=memo` | holds the mic by itself: a voice memo (the Voice Memo badge) |
