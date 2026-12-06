@@ -46,11 +46,13 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// The block at the top of a sub-page: the area's icon, larger, and one sentence on what the page is for.
+/// The block at the top of a sub-page: the area's icon, larger, and one sentence on what the page is for, on a soft
+/// wash of the area's own colour (a gentle diagonal gradient of it), so each page is recognisably its area.
 struct SettingsIntro: View {
     let symbol: String
     let color: Color
     let text: String
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 14) {
@@ -62,12 +64,17 @@ struct SettingsIntro: View {
                 .accessibilityHidden(true)
             Text(text.localized)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
-        .settingsSurface()
+        .background {
+            let strength = scheme == .dark ? 0.26 : 0.16
+            RoundedRectangle(cornerRadius: Radius.card + 4, style: .continuous)
+                .fill(LinearGradient(colors: [color.opacity(strength), color.opacity(strength * 0.45)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
     }
 }
 

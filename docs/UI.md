@@ -65,7 +65,7 @@ these, not `Form` or `List`:
 | Part | Use |
 |---|---|
 | `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, large title (content starts at the main page's height) |
-| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt, its colour) and one sentence on what the page is for |
+| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt) and one sentence on what the page is for, on a soft diagonal wash of the area's colour (16 % → 7 % light, 26 % → 12 % dark) |
 | `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a flat card of rows, a one-sentence footer (only when needed) |
 | `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |
 | `SettingsToggle`, `SettingsPicker`, `SettingsChoice` | a switch (brand-tinted), a choice in a menu, one of a few (blue tick) |
