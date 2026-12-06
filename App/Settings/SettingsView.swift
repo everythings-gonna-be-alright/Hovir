@@ -3,7 +3,7 @@ import SwiftUI
 /// The dictation languages to pick from (shared with the keyboard's): Auto, Ukrainian, English and the downloaded ones.
 var languageOptions: [(code: String, short: String, name: String)] { Bridge.offeredLanguages }
 
-/// Settings, in Hovir's own look (the parts: SettingsHome.swift): a row per area in glass cards (each saying what
+/// Settings, in Hovir's own look (the parts: SettingsHome.swift): a row per area in flat cards (each saying what
 /// it holds and its current value, opening its own page), support, and about (is Hovir set up, the tour, licences).
 struct SettingsView: View {
     @EnvironmentObject private var service: DictationService

@@ -90,7 +90,7 @@ final class TipJar: ObservableObject {
 
 /// Settings section: three tip buttons with their local prices, a thank-you once one goes through.
 struct TipJarSection: View {
-    /// a glass card of its own (Hovir Settings' main page), not a Form section
+    /// a flat card of its own (Hovir Settings' main page), not a Form section
     var card = false
     @ObservedObject private var jar = TipJar.shared
 
@@ -131,18 +131,13 @@ struct TipJarSection: View {
                     if jar.tipped {
                         HeartBadge(size: 42)
                     } else {
-                        // Settings' glyph style, larger: a hierarchical heart on a soft round wash (no tile)
+                        // Settings' glyph style, larger: a hierarchical heart on a flat pale circle (no tile)
                         Image(systemName: "heart.fill")
                             .font(.system(size: 20, weight: .bold))
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(Color.live)
                             .frame(width: 42, height: 42)
-                            .background {
-                                Circle()
-                                    .fill(LinearGradient(colors: [Color.live.opacity(0.26), Color.live.opacity(0.10)],
-                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .overlay(Circle().strokeBorder(Color.live.opacity(0.22), lineWidth: 0.5))
-                            }
+                            .background(Color.live.opacity(0.15), in: .circle)
                             .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
                     }
                     Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")
@@ -189,7 +184,7 @@ struct TipJarSection: View {
             .background(alignment: .topTrailing) { if sparkles { Sparkles() } }
         return Group {
             if card {
-                content.glass(in: .rect(cornerRadius: TipCard.corner, style: .continuous))
+                content.settingsSurface(cornerRadius: TipCard.corner)  // flat, as every Settings card
             } else {
                 Section { content.listRowInsets(EdgeInsets()) }
             }

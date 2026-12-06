@@ -79,7 +79,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   colours (`Color.brand` blue, `Color.accent` yellow, History's kind colours). Plain boxes, no red badges, no
   hiding things behind icons when scrolling works. The UI system and its rules: `docs/UI.md`. Settings pages are
   built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
-  are SF Symbols in `SettingsGlyph`'s soft round wash, never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
+  are SF Symbols on `SettingsGlyph`'s flat pale circle, cards flat (`settingsSurface()`, no glass), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).
 - Privacy is a feature: no network requests except what the user starts (a shared page, a voice download).
   ONNX Runtime's telemetry is switched off in `OnnxSession.mm`; keep it that way.

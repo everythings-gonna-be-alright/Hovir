@@ -2,7 +2,7 @@ import AVFAudio
 import SwiftUI
 
 // Settings in Hovir's own look, every page alike (not iOS Settings' grouped list of coloured tiles, which App Review
-// took for a copy of it, 5.2.5): glass cards on the page colour, a small-capitals heading over each, a line under
+// took for a copy of it, 5.2.5): flat cards on the page colour, a small-capitals heading over each, a line under
 // it; rows with a glyph in one of Hovir's colours (no tile), their name, a line on what they do, their value.
 // The parts are here; the pages are in SettingsView.swift. The rules: CLAUDE.md › UI.
 
@@ -73,14 +73,33 @@ struct BetaBadge: View {
     }
 }
 
-/// A glass card holding rows (separated by `SettingsDivider`).
+/// A flat card holding rows (separated by `SettingsDivider`).
 struct SettingsCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
+            .settingsSurface()
+    }
+}
+
+extension View {
+    /// Settings' flat surface: a soft solid fill on the page (History's flat bubbles' grey), no glass, no shadow,
+    /// no gradient. Glass is for controls floating above content (the tab bar, the player's controls), not for
+    /// the content itself.
+    func settingsSurface(cornerRadius: CGFloat = Radius.card + 4) -> some View {
+        modifier(SettingsSurface(cornerRadius: cornerRadius))
+    }
+}
+
+private struct SettingsSurface: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.background(Color.primary.opacity(scheme == .dark ? 0.1 : 0.05),
+                           in: .rect(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
@@ -168,13 +187,14 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's glyph: an SF Symbol in its colour, hierarchical (its layers in shades of that colour), on a soft
-/// round wash of the same colour with a hairline edge. Round and pale on purpose: never a solid square tile with a
-/// white symbol (iOS Settings' look, 5.2.5). Prefer the filled variant of a symbol where there is one.
+/// A row's glyph: an SF Symbol in its colour, hierarchical (its layers in shades of that colour), on a flat pale
+/// circle of the same colour (one solid tint: no gradient, edge or glass). Round and pale on purpose: never a solid
+/// square tile with a white symbol (iOS Settings' look, 5.2.5). Prefer the filled variant of a symbol.
 struct SettingsGlyph: View {
     static let size: CGFloat = 32
     let symbol: String
     var color: Color = SettingsTint.blue
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Image(systemName: symbol)
@@ -183,12 +203,7 @@ struct SettingsGlyph: View {
             .foregroundStyle(color)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
-            .background {
-                Circle()
-                    .fill(LinearGradient(colors: [color.opacity(0.24), color.opacity(0.10)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(Circle().strokeBorder(color.opacity(0.22), lineWidth: 0.5))
-            }
+            .background(color.opacity(scheme == .dark ? 0.22 : 0.13), in: .circle)
             .accessibilityHidden(true)
     }
 }
@@ -441,7 +456,8 @@ struct SetupStatusRow: View {
         } else if !voiceReady {
             NavigationLink { VoiceSettings() } label: { Text("Get") }
                 .font(.subheadline.weight(.semibold))
-                .glassButtonStyle()
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
                 .controlSize(.small)
         }
     }
@@ -449,7 +465,8 @@ struct SetupStatusRow: View {
     private func step(_ title: String, perform: @escaping () -> Void) -> some View {
         Button(title.localized, action: perform)
             .font(.subheadline.weight(.semibold))
-            .glassButtonStyle()
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
             .controlSize(.small)
     }
 
