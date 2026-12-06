@@ -629,6 +629,24 @@ struct ListenView: View {
     }
 
     private func reader(_ session: ReadingSession) -> some View {
+        // a split screen (iPhone Duo: a fold, or the large screen on its side): the text in one pane, the controls
+        // in the other; else the controls float over the text's end, as on the phone
+        Panes(share: 0.6) { split in readerText(session, split: split) } secondary: {
+            controls(session)
+                .readableColumn(scroll: false, maxWidth: 520)  // a long slider in a wide pane: kept to a hand's reach
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(alignment: .top) {
+            LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
+                .ignoresSafeArea()
+        }
+    }
+
+    @ViewBuilder private func controls(_ session: ReadingSession) -> some View {
+        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
+    }
+
+    private func readerText(_ session: ReadingSession, split: ReadableLayout.Split) -> some View {
         VStack(spacing: 0) {
             Group {
                 // Now Playing: what's playing as a card (the site's initial, the title, where in it; a recording: its
@@ -743,10 +761,7 @@ struct ListenView: View {
                 // Liquid Glass: the controls float on the page as a bar, the faint trace of the text under them
                 // softened by the system's edge, so the glass has something to bend
                 .bottomBar {
-                    Group {
-                        if let recording = model.recording { recordingPlayer(session, recording) } else { player(session) }
-                    }
-                    .readableColumn(scroll: false)
+                    if split == .single { controls(session).readableColumn(scroll: false) }
                 }
                 .softScrollEdge(.bottom)
                 // the paragraph being read near the top, large, with what comes next below it (a recording: centred)
@@ -760,10 +775,6 @@ struct ListenView: View {
                     if let line { withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(line, anchor: .center) } }
                 }
             }
-        }
-        .background(alignment: .top) {
-            LinearGradient(colors: [Color.brand.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
-                .ignoresSafeArea()
         }
     }
 

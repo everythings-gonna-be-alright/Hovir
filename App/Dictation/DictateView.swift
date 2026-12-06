@@ -53,18 +53,29 @@ struct DictateView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if hasText && translating { conversation } else { page }
-            }
-            // voices downloading (started in the tour): right under the wordmark, the page moved down for it
-            .safeAreaInset(edge: .top, spacing: 0) {
-                DownloadIsland(open: openSettings)
-                    .padding(.bottom, Space.s)
-                    .readableColumn(scroll: false)
-            }
-            .background {
-                ButtonLight(active: listening, level: service.level, warm: warm)
-                    .ignoresSafeArea()
+            // a split screen (iPhone Duo: a fold, or the large screen on its side): the text in one pane, the mic
+            // and its light in the other; else the mic under the text, as on the phone
+            Panes(share: 0.6) { split in
+                Group {
+                    if hasText && translating { conversation } else { page }
+                }
+                // voices downloading (started in the tour): right under the wordmark, the page moved down for it
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    DownloadIsland(open: openSettings)
+                        .padding(.bottom, Space.s)
+                        .readableColumn(scroll: false)
+                }
+                .background {
+                    if split == .single {
+                        ButtonLight(active: listening, level: service.level, warm: warm)
+                            .ignoresSafeArea()
+                    }
+                }
+                .safeAreaInset(edge: .bottom) {
+                    if split == .single { bottomCluster.readableColumn(scroll: false) }  // large screens: under the text, off the fold
+                }
+            } secondary: {
+                micPane
             }
             // just out of the welcome tour (its last page glows orange): start orange, ease back to blue
             .onChange(of: tourWarm, initial: true) {
@@ -72,14 +83,6 @@ struct DictateView: View {
                 tourWarm = false
                 warm = 1
                 withAnimation(.easeInOut(duration: 1.6).delay(0.25)) { warm = 0 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    if feed.lastRemoved != nil { undoPill.transition(.move(edge: .bottom).combined(with: .opacity)) }
-                    controls
-                }
-                .animation(.smooth, value: feed.lastRemoved?.phrase.id)
-                .readableColumn(scroll: false)  // large screens: under the text, off the fold
             }
             .onChange(of: speakTranslation) { Bridge.speakTranslation = speakTranslation }
             .modifier(LiveTranslation())
@@ -113,6 +116,29 @@ struct DictateView: View {
             .toolbar { toolbar }
             .sheet(isPresented: $rewriting) { RewriteView(original: feed.text) }
             .sensoryFeedback(trigger: copied) { _, now in now ? .success : nil }
+        }
+    }
+
+    /// The undo pill (after a phrase is removed) over the controls.
+    private var bottomCluster: some View {
+        VStack(spacing: 0) {
+            if feed.lastRemoved != nil { undoPill.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            controls
+        }
+        .animation(.smooth, value: feed.lastRemoved?.phrase.id)
+    }
+
+    /// A split screen's other pane: the controls in its middle, the light behind them centred on the mic.
+    private var micPane: some View {
+        GeometryReader { g in
+            bottomCluster
+                .frame(width: g.size.width, height: g.size.height)
+                .background {
+                    // the light's centre from the pane's bottom edge (it reaches past the safe area): about the mic
+                    ButtonLight(active: listening, level: service.level,
+                                fromBottom: g.safeAreaInsets.bottom + g.size.height / 2 + Space.l, warm: warm)
+                        .ignoresSafeArea()
+                }
         }
     }
 

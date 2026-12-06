@@ -59,6 +59,8 @@ struct HistoryView: View {
             else { HistoryRow(item: entry.items[0], mark: mark) }
         }
         .historyCard(chevron: !selecting)
+        // two panes: the entry open beside the list, marked in it (as Mail marks the open message)
+        .background(!selecting && opened == route(entry) ? Color.brand.opacity(0.22) : .clear)
         // one button in both modes (a link while browsing and a button while selecting were two different
         // views, so the switch couldn't animate): it opens the entry, or ticks it while selecting
         Button {
@@ -67,8 +69,10 @@ struct HistoryView: View {
                 withAnimation(.snappy(duration: 0.25)) {
                     if selection.contains(entry.id) { selection.remove(entry.id) } else { selection.insert(entry.id) }
                 }
+            } else if twoPanes {
+                opened = route(entry)
             } else {
-                path.append(entry.isConversation ? .conversation(entry.id) : .dictation(entry.items[0]))
+                path.append(route(entry))
             }
         } label: { card }
         .buttonStyle(CardPressStyle())
@@ -90,6 +94,57 @@ struct HistoryView: View {
     private enum Route: Hashable { case dictation(Dictation), conversation(UUID) }
     /// the open entry (rows push it themselves, so a row is the same view in both modes and can animate)
     @State private var path: [Route] = []
+    /// A split screen (iPhone Duo: a fold, or the large screen on its side): the list in one pane and the entry
+    /// open in the other (`opened`), in place of pushing it over the list.
+    @State private var twoPanes = false
+    @State private var opened: Route?
+
+    private func route(_ entry: Entry) -> Route { entry.isConversation ? .conversation(entry.id) : .dictation(entry.items[0]) }
+
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case .dictation(let item): DictationDetail(item: item)
+        case .conversation(let id): ConversationDetail(session: id)
+        }
+    }
+
+    /// Unfolded or turned: an entry open over the list moves beside it, and back.
+    private func paneChange(_ split: ReadableLayout.Split) {
+        let two = split != .single
+        guard two != twoPanes else { return }
+        twoPanes = two
+        if two { if let last = path.last { opened = last }; path = [] }
+        else if let opened { path = [opened]; self.opened = nil }
+    }
+
+    /// Opens an entry: beside the list, or over it.
+    private func show(_ route: Route) { if twoPanes { opened = route } else { path = [route] } }
+
+    /// The pane beside the list: the open entry, or a word on what goes there.
+    private var detailPane: some View {
+        NavigationStack {
+            Group {
+                if let opened {
+                    destination(opened).id(opened)
+                } else {
+                    ContentUnavailableView {
+                        Label("No Entry Open", systemImage: "text.alignleft")
+                    } description: {
+                        Text("Tap an entry in the list to read it here.")
+                    }
+                }
+            }
+            .background(Color.page.ignoresSafeArea())
+        }
+        // the entry was deleted: nothing open
+        .onChange(of: history.items) {
+            switch opened {
+            case .dictation(let d) where !history.items.contains(where: { $0.id == d.id }): opened = nil
+            case .conversation(let id) where !history.items.contains(where: { $0.session == id }): opened = nil
+            default: break
+            }
+        }
+    }
 
     /// The list, worked out once per change (items, filter, search) and kept: computed in body it was rebuilt,
     /// grouped and sorted on every redraw, e.g. when the date index fades in at the start of a fling.
@@ -133,16 +188,24 @@ struct HistoryView: View {
         guard let open = ProcessInfo.processInfo.environment["HOVIR_HISTORY_OPEN"] else { return }
         try? await Task.sleep(for: .seconds(1))
         if open == "conversation", let e = entries.first(where: { $0.isConversation }) {
-            path = [.conversation(e.id)]
+            show(.conversation(e.id))
         } else if open == "recording", let e = entries.first(where: { !$0.isConversation && $0.items[0].recording != nil }) {
-            path = [.dictation(e.items[0])]
+            show(.dictation(e.items[0]))
         } else if let e = entries.first(where: { !$0.isConversation && $0.items[0].translation != nil }) {
-            path = [.dictation(e.items[0])]
+            show(.dictation(e.items[0]))
         }
     }
     #endif
 
     var body: some View {
+        Panes(share: 0.42, stacks: false) { split in
+            list.onChange(of: split, initial: true) { paneChange(split) }
+        } secondary: {
+            detailPane
+        }
+    }
+
+    private var list: some View {
         NavigationStack(path: $path) {
             List {
                 // the filter as chips at the top (one tap, always in view), not a menu behind a toolbar button; kept
@@ -179,14 +242,7 @@ struct HistoryView: View {
             .onChange(of: history.items) { rebuild() }  // in the change's own transaction: deletes still animate
             .onChange(of: query) { rebuild() }
             .onChange(of: filter) { rebuild() }
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .dictation(let item):
-                    DictationDetail(item: item)
-                case .conversation(let id):
-                    ConversationDetail(session: id)
-                }
-            }
+            .navigationDestination(for: Route.self) { destination($0) }
             .overlay {
                 if history.items.isEmpty {
                     ContentUnavailableView {

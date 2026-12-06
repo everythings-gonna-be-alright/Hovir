@@ -55,4 +55,42 @@ struct ReadableLayoutTests {
         #expect(ReadableLayout.orientations(screen: CGSize(width: 669, height: 951)) == .allButUpsideDown)
         #expect(ReadableLayout.orientations(screen: CGSize(width: 951, height: 669)) == .allButUpsideDown)
     }
+
+    // MARK: two panes
+
+    /// A phone, the cover screen, the inner screen upright with no fold: one pane, as on the phone.
+    @Test func onePaneWhereNothingSplits() {
+        #expect(ReadableLayout.split(size: CGSize(width: 402, height: 800), divisions: []) == .single)
+        #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: []) == .single)
+    }
+
+    /// A fold down the screen: the panes meet at it, the fold itself between them.
+    @Test func panesBesideAFold() {
+        let fold = CGRect(x: 320, y: 0, width: 28, height: 900)
+        #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: [fold])
+            == .sideBySide(lead: 320, gap: 28))
+    }
+
+    /// A fold across (half open, like a laptop): the content above it, the controls below.
+    @Test func panesAboveAndBelowAFold() {
+        let fold = CGRect(x: 0, y: 430, width: 669, height: 24)
+        #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: [fold])
+            == .stacked(top: 430, gap: 24))
+        // a screen that only splits side by side (History): one pane then
+        #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: [fold], stacks: false) == .single)
+    }
+
+    /// The large screen on its side, no fold: side by side, the first pane taking its share.
+    @Test func aWideScreenSplitsByShare() {
+        #expect(ReadableLayout.split(size: CGSize(width: 1000, height: 640), divisions: [], share: 0.4)
+            == .sideBySide(lead: 400, gap: 0))
+        // a wide phone-height window isn't enough on its own
+        #expect(ReadableLayout.split(size: CGSize(width: 860, height: 400), divisions: []) == .single)
+    }
+
+    /// A fold too near an edge to leave two usable panes: one pane (the column still keeps off it).
+    @Test func aFoldNearTheEdgeDoesntSplit() {
+        let fold = CGRect(x: 40, y: 0, width: 20, height: 900)
+        #expect(ReadableLayout.split(size: CGSize(width: 669, height: 900), divisions: [fold]) == .single)
+    }
 }

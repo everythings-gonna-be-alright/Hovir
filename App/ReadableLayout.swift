@@ -38,9 +38,59 @@ enum ReadableLayout {
     static var fakeFold: CGRect? {
         guard ProcessInfo.processInfo.environment["HOVIR_FAKE_FOLD"] != nil,
               let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first else { return nil }
-        return CGRect(x: screen.bounds.midX - 14, y: -5000, width: 28, height: 10_000)
+        // =across: a fold across the screen (half open, like a laptop); else one down the middle
+        return ProcessInfo.processInfo.environment["HOVIR_FAKE_FOLD"] == "across"
+            ? CGRect(x: -5000, y: screen.bounds.midY - 14, width: 10_000, height: 28)
+            : CGRect(x: screen.bounds.midX - 14, y: -5000, width: 28, height: 10_000)
     }
     #endif
+
+    /// The active folds over a view, in its coordinates.
+    static func divisions(_ proxy: GeometryProxy) -> [CGRect] {
+        if #available(iOS 27.1, *) {
+            let folds = proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
+            if !folds.isEmpty { return folds }
+        }
+        #if DEBUG
+        if let fold = fakeFold {
+            let at = proxy.frame(in: .global).origin
+            return [fold.offsetBy(dx: -at.x, dy: -at.y)]
+        }
+        #endif
+        return []
+    }
+
+    // MARK: two panes
+
+    /// How a screen splits into two panes: not at all (a phone, or the inner screen upright with no fold), side by
+    /// side (a fold down the screen; or the large screen on its side), or one above the other (a fold across:
+    /// half open, like a laptop: the content above, the controls below).
+    enum Split: Equatable {
+        case single
+        case sideBySide(lead: CGFloat, gap: CGFloat)
+        case stacked(top: CGFloat, gap: CGFloat)
+    }
+
+    /// A pane narrower (or shorter) than this isn't worth it: one pane then.
+    static let minPane: CGFloat = 260
+
+    /// `share`: the first pane's part of a wide screen with no fold. `stacks`: whether this screen can go one
+    /// above the other (a list can't: it scrolls across the fold instead).
+    static func split(size: CGSize, divisions: [CGRect], share: CGFloat = 0.5, stacks: Bool = true) -> Split {
+        for fold in divisions {
+            if fold.height > fold.width {   // down the screen
+                let lead = max(0, fold.minX), rest = size.width - min(size.width, fold.maxX)
+                if lead >= minPane && rest >= minPane { return .sideBySide(lead: lead, gap: fold.maxX - lead) }
+            } else if stacks {               // across
+                let top = max(0, fold.minY), rest = size.height - min(size.height, fold.maxY)
+                if top >= minPane && rest >= minPane * 0.8 { return .stacked(top: top, gap: fold.maxY - top) }
+            }
+        }
+        if size.width >= 900 && size.height >= 480 && size.width > size.height {
+            return .sideBySide(lead: (size.width * share).rounded(), gap: 0)
+        }
+        return .single
+    }
 
     /// Phones (and iPhone Duo's cover screen) stay in portrait, as the app was designed; a screen whose shorter
     /// side is a small tablet's turns with the device.
@@ -68,20 +118,10 @@ struct ReadableColumn: ViewModifier {
             }
         }
         .onGeometryChange(for: ReadableLayout.Margins.self) { proxy in
-            ReadableLayout.margins(width: proxy.size.width, divisions: Self.divisions(proxy), maxWidth: maxWidth)
+            ReadableLayout.margins(width: proxy.size.width, divisions: ReadableLayout.divisions(proxy), maxWidth: maxWidth)
         } action: { margins = $0 }
     }
 
-    private static func divisions(_ proxy: GeometryProxy) -> [CGRect] {
-        if #available(iOS 27.1, *) {
-            let folds = proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
-            if !folds.isEmpty { return folds }
-        }
-        #if DEBUG
-        if let fold = ReadableLayout.fakeFold { return [fold.offsetBy(dx: -proxy.frame(in: .global).minX, dy: 0)] }
-        #endif
-        return []
-    }
 }
 
 extension View {
@@ -98,9 +138,11 @@ struct FakeFoldMark: ViewModifier {
         content.overlay {
             if let fold = ReadableLayout.fakeFold {
                 GeometryReader { g in
+                    let at = g.frame(in: .global).origin
+                    let r = fold.offsetBy(dx: -at.x, dy: -at.y).intersection(CGRect(origin: .zero, size: g.size))
                     Rectangle().fill(.orange.opacity(0.35))
-                        .frame(width: fold.width)
-                        .position(x: fold.midX - g.frame(in: .global).minX, y: g.size.height / 2)
+                        .frame(width: r.width, height: r.height)
+                        .position(x: r.midX, y: r.midY)
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -109,3 +151,37 @@ struct FakeFoldMark: ViewModifier {
     }
 }
 #endif
+
+/// Two panes where the screen splits (`ReadableLayout.split`): `primary` first (left, or above), `secondary` in the
+/// other; where it doesn't, `primary` alone, laid out as on the phone. `primary` is told the split, to leave out
+/// what the other pane now shows.
+struct Panes<Primary: View, Secondary: View>: View {
+    var share: CGFloat = 0.5
+    var stacks = true
+    @ViewBuilder var primary: (ReadableLayout.Split) -> Primary
+    @ViewBuilder var secondary: () -> Secondary
+    @State private var split = ReadableLayout.Split.single
+
+    var body: some View {
+        Group {
+            switch split {
+            case .single:
+                primary(split)
+            case let .sideBySide(lead, gap):
+                HStack(spacing: gap) {
+                    primary(split).frame(width: lead)
+                    secondary().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            case let .stacked(top, gap):
+                VStack(spacing: gap) {
+                    primary(split).frame(height: top)
+                    secondary().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: ReadableLayout.Split.self) { proxy in
+            ReadableLayout.split(size: proxy.size, divisions: ReadableLayout.divisions(proxy), share: share, stacks: stacks)
+        } action: { split = $0 }
+    }
+}
