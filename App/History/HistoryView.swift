@@ -3,6 +3,8 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
     @State private var query = ""
+    /// the days opened out of their stacks (this visit)
+    @State private var openDays: Set<Date> = []
     @State private var confirmClear = false
     @State private var copied = false
     /// which kind of entry to show (nil: all)
@@ -36,6 +38,53 @@ struct HistoryView: View {
             setSelecting(true)
             selection = [id]
         }
+    }
+
+    /// The days opened out of their stacks.
+    private var stacksAllOpen: Bool { selecting || !query.isEmpty }
+
+    /// a day shown as a stack: several entries, not opened, and not searching or selecting (nothing hidden then)
+    private func stacked(_ group: (day: Date, entries: [Entry])) -> Bool {
+        HistoryLook.current == .cards && group.entries.count > 1 && !openDays.contains(group.day) && !stacksAllOpen
+    }
+
+    /// A day's stack: its newest entry's card on top, the edges of two more peeking out under it, and how many more;
+    /// a tap opens it into a card each (as notifications' stacks).
+    @ViewBuilder private func stackRow(_ group: (day: Date, entries: [Entry])) -> some View {
+        let top = group.entries[0], more = group.entries.count - 1
+        Button {
+            withAnimation(.snappy(duration: 0.4)) { _ = openDays.insert(group.day) }
+        } label: {
+            VStack(spacing: 0) {
+                Group {
+                    if top.isConversation { ConversationRow(items: top.items) }
+                    else { HistoryRow(item: top.items[0]) }
+                }
+                .historyCard(.only)
+                .overlay(alignment: .bottomTrailing) {
+                    Text(String(format: "%lld more".localized, more))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                        .padding(10)
+                }
+                // the cards behind: their lower edges, each a little narrower
+                ForEach(1...min(2, more), id: \.self) { k in
+                    let sliver = UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14, style: .continuous)
+                    LiteGlass(shape: sliver)
+                        .overlay { sliver.fill(Color.primary.opacity(0.05 * Double(k))) }  // further back, dimmer
+                        .frame(height: 8)
+                        .padding(.horizontal, CGFloat(k) * 12)
+                }
+            }
+            .padding(.bottom, 8)
+            .contentShape(.rect)
+        }
+        .buttonStyle(CardPressStyle(slice: .only))
+        .historyCardRow()
+        .accessibilityHint("Shows the day's entries")
     }
 
     /// An entry in the list: its card, swipe actions and touch-and-hold (kept out of body for the type checker).
@@ -263,19 +312,34 @@ struct HistoryView: View {
                 }
                 ForEach(days, id: \.day) { group in
                     Section {
-                        // the day's entries as one glass card: each row draws its slice of it
-                        ForEach(Array(group.entries.enumerated()), id: \.element.id) { n, entry in
-                            listRow(entry, slice: CardSlice(n, of: group.entries.count))
+                        // a day of several entries is a stack (its newest on top) until tapped, then a card each
+                        if stacked(group) {
+                            stackRow(group)
+                        } else {
+                            ForEach(Array(group.entries.enumerated()), id: \.element.id) { n, entry in
+                                listRow(entry, slice: CardSlice(n, of: group.entries.count))
+                            }
                         }
                     } header: {
-                        // the day as Settings' headings: small capitals over its cards
-                        Text(Self.dayTitle(group.day).uppercased())
-                            .font(.caption.weight(.semibold))
-                            .kerning(0.8)
-                            .foregroundStyle(.secondary)
-                            .textCase(nil)
-                            .padding(.leading, Space.l)
-                            .padding(.top, Space.s)
+                        // the day as Settings' headings: small capitals over its cards; an open stack folds back
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(Self.dayTitle(group.day).uppercased())
+                                .font(.caption.weight(.semibold))
+                                .kerning(0.8)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if group.entries.count > 1 && openDays.contains(group.day) && !stacksAllOpen {
+                                Button("Show Less") {
+                                    withAnimation(.snappy(duration: 0.35)) { _ = openDays.remove(group.day) }
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.brand)
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .textCase(nil)
+                        .padding(.horizontal, Space.l)
+                        .padding(.top, Space.s)
                     }
                 }
             }
@@ -332,6 +396,12 @@ struct HistoryView: View {
             .task { await debugOpen() }
             // HOVIR_HISTORY_RANGE=today|week|month: the date filter on; =custom: its sheet open
             .task { await debugRange() }
+            // HOVIR_HISTORY_STACK=4: the first day's stack opened after 4 s, as a tap would
+            .task {
+                guard let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_STACK"], let s = Double(v) else { return }
+                try? await Task.sleep(for: .seconds(s))
+                if let day = days.first?.day { withAnimation(.snappy(duration: 0.4)) { _ = openDays.insert(day) } }
+            }
             // HOVIR_HISTORY_DELETE=5: after 5 s the second entry deleted as a swipe would (its animation, the Undo bar)
             .task {
                 guard let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_DELETE"], let s = Double(v) else { return }
@@ -1061,15 +1131,15 @@ private extension View {
 
 }
 
-/// How History's list is drawn: `glass` (the shipping look). The others are design previews in Debug builds only
-/// (HOVIR_HISTORY_LOOK=grouped / plain / cards).
+/// How History's list is drawn: `cards` (shipping: a card per entry, Liquid Glass lite, a day stacked until tapped).
+/// The others are design previews in Debug builds only (HOVIR_HISTORY_LOOK=glass / grouped / plain).
 enum HistoryLook: String {
     case glass, grouped, plain, cards
     static let current: HistoryLook = {
         #if DEBUG
         if let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_LOOK"], let look = HistoryLook(rawValue: v) { return look }
         #endif
-        return .grouped
+        return .cards
     }()
 }
 
@@ -1089,8 +1159,7 @@ private struct DayCardSurface: View {
             LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .plain: Color.clear
         case .cards:
-            shape.fill(.regularMaterial)
-                .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.06), radius: 8, y: 2)
+            LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .glass: glassLike
         }
     }

@@ -136,6 +136,10 @@ grouped grey under it; seamless when drawn in slices, unlike real glass): the da
 a conversation's bubbles. Glass stays on its controls (chips, toolbar and action buttons, the Undo bar) and on the
 header cards (`SettingsIntro`, always tinted glass).
 
+- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, a gap between). A day of
+  several entries is a stack until tapped, as notifications': its newest entry on top, the lower edges of two more
+  under it, "4 more"; a tap opens it into a card each, Show Less in the day's heading folds it back. Searching and
+  Select mode show every day open (nothing hidden). Opened days are kept for the visit.
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the
