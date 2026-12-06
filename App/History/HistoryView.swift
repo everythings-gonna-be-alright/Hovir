@@ -1000,8 +1000,11 @@ private struct FilterChips: View {
             .offset(x: lifted ? heldX - (slots(liveOrder ?? order)[k] ?? heldX) : 0)
             .scaleEffect(lifted ? 1.1 : 1)
             .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 8, y: 3)
-            .zIndex(lifted ? 1 : 0)
             .animation(.snappy(duration: 0.2), value: lifted)
+            .zIndex(lifted ? 1 : 0)
+            // the others glide aside as it passes; the held one goes nowhere but under the finger (its slot animated
+            // as well, it lagged behind the finger and wobbled at every pass)
+            .animation(lifted ? nil : .snappy(duration: 0.25), value: liveOrder)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.35)
                     .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("kindChips")))
@@ -1011,7 +1014,8 @@ private struct FilterChips: View {
                         if held == nil {
                             justHeld = true
                             rowStart = order.compactMap { k in mids[k].map { $0 - (widths[k] ?? 0) / 2 } }.min() ?? 0
-                            heldStart = mids[k] ?? 0
+                            // its place as worked out, so it doesn't jump when lifted (measured, it was a few points off)
+                            heldStart = KindChipOrder.middles(order, widths: widths, start: rowStart, spacing: 6)[k] ?? 0
                             heldX = heldStart
                             liveOrder = order
                             held = k
@@ -1019,7 +1023,7 @@ private struct FilterChips: View {
                         guard let drag, let live = liveOrder else { return }
                         heldX = heldStart + drag.translation.width
                         let next = KindChipOrder.dragged(k, to: heldX, mids: slots(live), in: live)
-                        if next != live { withAnimation(.snappy(duration: 0.25)) { liveOrder = next } }
+                        if next != live { liveOrder = next }
                     }
                     .onEnded { _ in drop() }
             )
