@@ -26,16 +26,16 @@ Hovir uses SF Symbols only, following Apple's [icon guidelines](https://develope
 simple, recognisable shapes, one consistent weight and size per context, and meaning that matches the system's.
 Icons are **bright and clear**: you can tell them apart at a glance, by colour and by shape.
 
-- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a solid 30 pt **circle** of its
-  colour. Colours are fully saturated, never pastel: no tint, sheen, edge, shadow or glass.
-- **Always a circle.** Never a rounded square: white-on-coloured-square tiles are iOS Settings' look, and App Review
-  rejected that under guideline 5.2.5.
+- **Row icons** (`SettingsGlyph`): the symbol alone, 18 pt semibold, in its bright colour, centred in a 30 pt
+  column. No shape behind it: no circle, tile, tint, sheen, shadow or glass (History's rows do the same).
+- **Never a tile.** A white symbol on a coloured rounded square is iOS Settings' look, and App Review rejected it
+  under guideline 5.2.5.
 - **Colour means importance.** Only the settings that matter most get a bright colour: each area on the main
   page, and on a sub-page its main switch or choice (Language, Fix Mistakes, Keep Recordings, Languages, Natural
   Voice, the Ukrainian voice, Layout, Keep History). Everything secondary has a **grey** icon: Stop After Silence,
   Copy When Finished, Word Replacements, the keyboard's options and slots, voice pickers, Preview, Storage, About's
   rows. Destructive actions are red. A page should have one or two coloured icons, so they lead the eye.
-- **Colours** (`SettingsTint`), bright and checked with white on top in light and dark mode:
+- **Colours** (`SettingsTint`): bright, and readable as symbol colours on the card in light and dark mode:
 
   | Tint | Light / dark | Used for |
   |---|---|---|
@@ -46,7 +46,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   | amber | `#FF7A00` / `#FF8A00` | Keyboard, Layout, the Ukrainian voice, "almost ready" |
   | teal | `#00A6D6` / `#0DB8E6` | History, Keep History |
   | indigo, pink | `#4B3BFF` / `#5E50FF`, `#FF1F6E` / `#FF3A80` | spare, for a new area; pink for the tip heart |
-  | grey | `#9A9AA1` / `#6C6C73` | every secondary row |
+  | grey | `#8E8E95` | every secondary row |
 
   An area keeps its colour on every page (the keyboard is amber everywhere).
 - **Prefer the filled variant** (`keyboard.fill`, `speaker.wave.2.fill`) with simple, bold shapes that read in white
@@ -54,7 +54,7 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
 - **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
   row's text says what it is.
-- The tip card's heart uses the same style, larger (42 pt, pink).
+- The tip card's heart uses the same style, larger (30 pt, pink).
 
 ## Settings pages
 

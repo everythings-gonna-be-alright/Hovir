@@ -131,12 +131,11 @@ struct TipJarSection: View {
                     if jar.tipped {
                         HeartBadge(size: 42)
                     } else {
-                        // Settings' icon style, larger: a white heart on a bright pink circle (never a square tile)
+                        // Settings' icon style, larger: the heart alone, bright pink
                         Image(systemName: "heart.fill")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(SettingsTint.pink)
                             .frame(width: 42, height: 42)
-                            .background(SettingsTint.pink, in: .circle)
                             .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
                     }
                     Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")

@@ -18,7 +18,7 @@ enum SettingsTint {
     static let green = Color.dynamic(light: 0x00B84A, dark: 0x14CC5C)
     static let teal = Color.dynamic(light: 0x00A6D6, dark: 0x0DB8E6)
     /// the less important rows: quiet, so the coloured ones lead
-    static let grey = Color.dynamic(light: 0x9A9AA1, dark: 0x6C6C73)
+    static let grey = Color.dynamic(light: 0x8E8E95, dark: 0x8E8E95)
 }
 
 /// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
@@ -192,8 +192,8 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's icon: a white SF Symbol (filled variant) on a solid, fully saturated circle of its colour (no pastel, no
-/// sheen, edge, shadow or glass). Colour for the settings that matter most; grey for the rest. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
+/// A row's icon: the SF Symbol alone (filled variant) in its bright colour, no shape behind it (History's rows do the
+/// same). Colour for the settings that matter most; grey for the rest. Never a tile (iOS Settings' look, 5.2.5). Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
 struct SettingsGlyph: View {
     static let size: CGFloat = 30
     let symbol: String
@@ -201,12 +201,11 @@ struct SettingsGlyph: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 18, weight: .semibold))
             .symbolRenderingMode(.monochrome)
-            .foregroundStyle(.white)
+            .foregroundStyle(color)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
-            .background(color, in: .circle)
             .accessibilityHidden(true)
     }
 }
