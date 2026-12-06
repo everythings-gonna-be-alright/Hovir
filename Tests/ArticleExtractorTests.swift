@@ -83,12 +83,4 @@ struct ArticleExtractorTests {
             try await ArticleExtractor().extract(home)
         }
     }
-
-    /// The player's headline is topped by the site it came from: the host without "www."; nothing for text with no page.
-    @Test func headlineSite() {
-        #expect(ListenView.site(URL(string: "https://www.anthropic.com/news/statement")) == "anthropic.com")
-        #expect(ListenView.site(URL(string: "https://zn.ua/ukr/article")) == "zn.ua")
-        #expect(ListenView.site(nil) == nil)
-        #expect(ListenView.site(URL(string: "file:///tmp/a.txt")) == nil)
-    }
 }

@@ -317,8 +317,14 @@ struct ListenView: View {
 
     private func playNext() { NowPlaying.shared.playNext() }
 
-    /// A page's site, a recording's date, or Listen.
+    /// An article with its headline in the text: the headline and its site are on the page (each once), so the bar
+    /// and the Now Playing card don't repeat them
+    private var hasHeadline: Bool { model.recording == nil && !(model.session?.article.title.isEmpty ?? true) }
+
+    /// An article with a headline: where it is in the queue (its site and title are on the page); else a page's site,
+    /// a recording's date, or Listen.
     private var title: String {
+        if hasHeadline { return queuePosition ?? "Listen".localized }
         if let site = model.url.flatMap(HistoryView.site) { return site }
         if let date = model.recordedAt { return date.formatted(date: .abbreviated, time: .shortened) }
         return (model.recording == nil ? "Listen" : "Recording").localized
@@ -634,8 +640,8 @@ struct ListenView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 6)
-            } else {
-                NowPlayingCard(kind: ListenFacts.kind(model), title: session.article.title.isEmpty ? title : session.article.title,
+            } else if !hasHeadline {
+                NowPlayingCard(kind: ListenFacts.kind(model), title: title,
                                subtitle: [model.url.flatMap(HistoryView.site), queuePosition].compactMap { $0 }.joined(separator: " · "))
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
@@ -777,7 +783,7 @@ struct ListenView: View {
         let reading = current && !recording && mark == nil && shown.count > 400 && ReadingSession.sentences(shown).count > 1
             ? session.sentenceRange(spoken, inLine: i, shown: shown) : nil
         return VStack(alignment: .leading, spacing: 6) {
-            if isTitle, let site = Self.site(session.article.url) {
+            if isTitle, let site = session.article.url.flatMap(HistoryView.site) {
                 Text(site.uppercased())
                     .font(.caption.weight(.semibold))
                     .kerning(1.2)
@@ -802,11 +808,6 @@ struct ListenView: View {
         .animation(.smooth, value: marked)
     }
 
-    /// The site an article is from, as the headline's kicker: "anthropic.com" (no "www."); nil for text with no page.
-    static func site(_ url: URL?) -> String? {
-        guard let host = url?.host(), !host.isEmpty else { return nil }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-    }
 
     /// The paragraph being read: the sentence being spoken in full colour, the rest of the paragraph dimmer.
     private static func reading(_ text: String, sentence range: Range<Int>) -> AttributedString {
