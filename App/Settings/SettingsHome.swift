@@ -9,14 +9,15 @@ import SwiftUI
 /// The icon colours of Settings: bright and opaque, to sit behind a white symbol (each readable with white on it in
 /// light and dark). Each area keeps its colour on every page. Text and values stay in the app's own colours.
 enum SettingsTint {
-    static let blue = Color.dynamic(light: 0x1677FF, dark: 0x2F8CFF)
-    static let green = Color.dynamic(light: 0x1FAD4F, dark: 0x2BC25B)
-    static let amber = Color.dynamic(light: 0xFF8A00, dark: 0xFF9500)
-    static let violet = Color.dynamic(light: 0x8B5CF6, dark: 0x9B6CFF)
-    static let red = Color.dynamic(light: 0xF0443A, dark: 0xFF5147)
-    static let teal = Color.dynamic(light: 0x0EA5B7, dark: 0x1CB5C7)
-    static let pink = Color.dynamic(light: 0xEC4899, dark: 0xF25AA5)
-    static let grey = Color.dynamic(light: 0x8E8E93, dark: 0x7C7C82)
+    static let blue = Color.dynamic(light: 0x2F7BF5, dark: 0x3D8BFF)
+    static let indigo = Color.dynamic(light: 0x5B5FE8, dark: 0x6E72F5)
+    static let violet = Color.dynamic(light: 0x9B5DE5, dark: 0xA96DF2)
+    static let pink = Color.dynamic(light: 0xE8508F, dark: 0xF0609C)
+    static let red = Color.dynamic(light: 0xEF4B42, dark: 0xF85A50)
+    static let amber = Color.dynamic(light: 0xF57C1F, dark: 0xFF8A30)
+    static let green = Color.dynamic(light: 0x22A45D, dark: 0x2DB86A)
+    static let teal = Color.dynamic(light: 0x1396B0, dark: 0x1FA8C2)
+    static let grey = Color.dynamic(light: 0x8A8A94, dark: 0x7A7A84)
 }
 
 /// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
@@ -190,8 +191,8 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's icon: a white SF Symbol (filled variant, one solid colour) on a bright, flat circle of its colour: no
-/// gradient, edge or glass. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
+/// A row's icon: a white SF Symbol (filled variant) on a bright circle of its colour, lit softly from the top (a white
+/// sheen, 28 % to 0): no edge, shadow or glass. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
 struct SettingsGlyph: View {
     static let size: CGFloat = 30
     let symbol: String
@@ -204,7 +205,12 @@ struct SettingsGlyph: View {
             .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
-            .background(color, in: .circle)
+            .background {
+                // the colour, with a soft light from the top: depth without a border or glass
+                Circle().fill(color)
+                    .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0)],
+                                                          startPoint: .top, endPoint: .bottom)))
+            }
             .accessibilityHidden(true)
     }
 }
@@ -405,8 +411,8 @@ struct SettingsRowPress: ButtonStyle {
     }
 }
 
-/// Settings › About: is Hovir set up? A card of its own, unlike every other: solid colour, white text. Green when
-/// everything is ready (a seal); amber while something's left (what, and the next step's white button).
+/// Settings › About: is Hovir set up? A card of its own, set apart quietly by a pale wash of its colour (not a solid
+/// block): green when everything is ready (a seal), amber while something's left (what, and the next step's button).
 struct SetupStatusRow: View {
     let keyboardReady: Bool
     @ObservedObject private var natural = NaturalVoice.shared
@@ -424,33 +430,26 @@ struct SetupStatusRow: View {
     }
 
     private var tint: Color { left.isEmpty ? SettingsTint.green : SettingsTint.amber }
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark.circle.fill")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(tint)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 38, height: 38)
-                .background(.white, in: .circle)
-                .accessibilityHidden(true)
+            SettingsGlyph(symbol: left.isEmpty ? "checkmark.seal.fill" : "exclamationmark", color: tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(left.isEmpty ? "Ready to dictate".localized : "Almost ready".localized)
-                    .font(.headline)
                 Text(left.isEmpty ? "Everything is set up on this iPhone.".localized
                                   : String(format: "Still to do: %@".localized,
                                            left.map(\.localized).joined(separator: " · ")))
                     .font(.footnote)
-                    .opacity(0.9)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(.white)
             Spacer(minLength: Space.s)
             next
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint, in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
+        .settingsRow()
+        .background(tint.opacity(scheme == .dark ? 0.16 : 0.10),
+                    in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
         .accessibilityElement(children: .contain)
         .onChange(of: scenePhase) { if scenePhase == .active { mic = AVAudioApplication.shared.recordPermission } }
         .animation(.smooth, value: left)
@@ -471,21 +470,21 @@ struct SetupStatusRow: View {
                 }
             }
         } else if case .downloading(let p) = natural.status {
-            Text(verbatim: "\(Int(p * 100))%").font(.subheadline.weight(.semibold)).foregroundStyle(.white).monospacedDigit()
+            Text(verbatim: "\(Int(p * 100))%").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
         } else if !voiceReady {
             NavigationLink { VoiceSettings() } label: { pill("Get") }
                 .buttonStyle(.plain)
         }
     }
 
-    /// a white capsule with the card's colour for its text
+    /// the next step: a small capsule in the card's colour
     private func pill(_ title: String) -> some View {
         Text(title.localized)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(.white, in: .capsule)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(tint, in: .capsule)
     }
 
     private func step(_ title: String, perform: @escaping () -> Void) -> some View {

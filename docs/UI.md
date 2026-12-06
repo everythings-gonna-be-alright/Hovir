@@ -26,25 +26,26 @@ Hovir uses SF Symbols only, following Apple's [icon guidelines](https://develope
 simple, recognisable shapes, one consistent weight and size per context, and meaning that matches the system's.
 Icons are **bright and clear**: you can tell them apart at a glance, by colour and by shape.
 
-- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a bright, solid 30 pt **circle**
-  of its colour. Flat: no gradient, edge, shadow or glass.
+- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a bright 30 pt **circle** of its
+  colour, lit softly from the top (a white sheen, 28 % to 0) for depth. No edge, shadow or glass.
 - **Always a circle.** Never a rounded square: white-on-coloured-square tiles are iOS Settings' look, and App Review
   rejected that under guideline 5.2.5.
-- **Colours** (`SettingsTint`): bright and opaque, each tested with white on it in light and dark mode.
+- **Colours** (`SettingsTint`): one harmonious set at the same brightness, each tested with white on it in light and
+  dark mode.
 
   | Tint | Light / dark | Used for |
   |---|---|---|
-  | blue | `#1677FF` / `#2F8CFF` | Dictation, Language, Languages, Privacy |
-  | red | `#F0443A` / `#FF5147` | Recordings, destructive actions |
-  | green | `#1FAD4F` / `#2BC25B` | Translation, Preview, Predictive Text, ready |
-  | violet | `#8B5CF6` / `#9B6CFF` | Voice, Fix Mistakes, Autocorrect |
-  | amber | `#FF8A00` / `#FF9500` | Keyboard, Stop After Silence, Haptics, Welcome Tour |
-  | teal | `#0EA5B7` / `#1CB5C7` | History, Copy When Finished, the voice pickers |
-  | pink | `#EC4899` / `#F25AA5` | Acknowledgements, Mic Key Color, the tip heart |
-  | grey | `#8E8E93` / `#7C7C82` | neutral facts only: Storage Used, Source Code |
+  | blue | `#2F7BF5` / `#3D8BFF` | Dictation, Language, Languages |
+  | indigo | `#5B5FE8` / `#6E72F5` | More Languages, Privacy |
+  | violet | `#9B5DE5` / `#A96DF2` | Voice, Fix Mistakes, Autocorrect, Your Voices |
+  | pink | `#E8508F` / `#F0609C` | Acknowledgements, Mic Key Color, the tip heart |
+  | red | `#EF4B42` / `#F85A50` | Recordings, destructive actions |
+  | amber | `#F57C1F` / `#FF8A30` | Keyboard, Stop After Silence, Welcome Tour, the Ukrainian voice, "almost ready" |
+  | green | `#22A45D` / `#2DB86A` | Translation, Preview, Predictive Text, Word Replacements, "ready" |
+  | teal | `#1396B0` / `#1FA8C2` | History, Copy When Finished, Key Haptics, the voice pickers |
+  | grey | `#8A8A94` / `#7A7A84` | neutral facts only: Source Code |
 
-  An area keeps its colour on every page (the keyboard is amber everywhere). Neighbouring rows should differ in
-  colour where possible.
+  An area keeps its colour on every page (the keyboard is amber everywhere). Rows next to each other differ in colour.
 - **Prefer the filled variant** (`keyboard.fill`, `speaker.wave.2.fill`) with simple, bold shapes that read in white
   at 14 pt. Newer symbols beat older near-duplicates (`arrow.trianglehead.swap`,
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
@@ -72,11 +73,10 @@ Rules:
 
 - **Main page.** One compact card: a row per area, with its name and what it's set to, and no detail lines (the
   page itself explains). Then Support, then About.
-- **The setup status is special** (`SetupStatusRow`), the one card in Settings that looks unlike the rest: it sits
-  first under About, as a card of its own in a solid colour with white text and a white circle icon. **Green** with a
-  seal: "Ready to dictate". **Amber** with "!": "Almost ready – Still to do: …", plus the next step as a white capsule
-  button in the card's colour (Set Up, Allow, Get), or the download's percentage. No other card is solid colour, so
-  the state stands out at a glance.
+- **The setup status stands apart, quietly** (`SetupStatusRow`): its own card, first under About, on a pale wash
+  of its colour (10 % light, 16 % dark) instead of the grey card. **Green**, with a seal: "Ready to dictate".
+  **Amber**, with "!": "Almost ready – Still to do: …" and the next step as a small amber capsule (Set Up, Allow, Get),
+  or the download's percentage. It isn't a solid block, so it doesn't compete with the content.
 - **Names.** The tab is "Settings"; the main page's title is "Hovir Settings" (whose settings these are). Above all, the
   look must differ from iOS Settings.
 - **Delete list items** with a visible bin on the row (confirmed first), not by swiping (cards aren't lists).
@@ -88,20 +88,25 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 1. **Name, value, control.** Each row is an icon, a short name and its current value or switch. You can read a page
    by scanning down its left edge.
-2. **Every row on a sub-page explains itself in one short line.** That's a `detail` of two to six words under the
-   name, saying what it does or why you'd want it, not repeating the name: Stop After Silence, "Stops when you go
-   quiet"; Key Haptics, "A light tap on each key". Short and sharp: no full sentences, no "This setting…". The main
-   page has no detail lines; it stays a compact index, and each page explains its own rows.
-3. **No paragraphs.** Nothing beyond the detail lines: no marketing, no credits (those go in Acknowledgements), no
-   restating what the details say. A footer is one short sentence, and only for something you can't see on the
-   page: a gesture ("To record a memo, hold the record button on the main screen") or a state ("Nothing you
-   dictate is saved").
+2. **A detail line only where the name isn't enough.** Two to six words under the name, saying what the name can't:
+   Fix Mistakes, "Apple Intelligence, on this iPhone"; Predictive Text, "Suggests the next word"; Input History,
+   "What you dictate in other apps". **No detail** when it would repeat the name ("Speak Translation: reads each
+   translation aloud"), on pickers that already show their value (Language, Layout, Voice), or on buttons (Preview,
+   Add, Delete, Get). One explanation per thing: a row's detail and its section's footer never say the same, and a
+   line that applies to every row in a card is one footer, not a detail on each row. The main page has none.
+3. **No paragraphs.** No marketing, no credits (those go in Acknowledgements). A footer is one short sentence, and
+   only for something you can't see on the page: a gesture ("To record a memo, hold the record button on the main
+   screen"), a state ("Nothing you dictate is saved"), or a fact about the whole card ("Downloaded once, then works
+   offline").
 4. **Warnings appear only when they apply.** Something wrong (Fix Mistakes unavailable, a failed download) shows in
    red under its row while it's wrong, and is silent otherwise.
 5. **Group by task, fewest cards possible.** The most-used settings come first, in one unheaded card. Then named
    groups (Corrections, More Languages). A card has a heading only when it adds meaning.
 6. **One row per thing.** A download is one row: Get with its size, a bar while downloading, then ✓ with a bin.
    Not a row and a separate Delete row.
-7. **Destructive actions come last,** red with a bin, and are always confirmed first.
+7. **Settings and actions don't share a card.** Switches and pickers go in one card. Actions with consequences go in
+   their own card below: Forget Learned Words, Clear History. A download's size and its bin go on one row in a
+   Storage card at the end of the page (Voice), or on the item's own row (More Languages). Destructive actions are
+   red, with a bin, and always confirmed first.
 8. **Compact rhythm.** Rows are at least 48 pt with 10 pt vertical padding, glyphs 30 pt, 16 pt between groups.
    Nothing is hidden to save space: compactness comes from cutting words, not features.

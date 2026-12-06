@@ -69,7 +69,7 @@ struct SettingsView: View {
                         .buttonStyle(SettingsRowPress())
                         SettingsDivider()
                         Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md")!) {
-                            SettingsRow(title: "Privacy Policy", symbol: "lock.shield.fill", color: SettingsTint.blue, chevron: false)
+                            SettingsRow(title: "Privacy Policy", symbol: "lock.shield.fill", color: SettingsTint.indigo, chevron: false)
                         }
                         .buttonStyle(SettingsRowPress())
                         SettingsDivider()
@@ -159,18 +159,18 @@ private struct DictationSettings: View {
         SettingsPage("Dictation") {
             // how it listens: the language, when it stops, what happens to the text
             SettingsCard {
-                SettingsPicker("Language", detail: "What you'll speak", symbol: "globe", selection: $service.langs) {
+                SettingsPicker("Language", symbol: "globe", selection: $service.langs) {
                     ForEach(languageOptions, id: \.code) { Text($0.name.localized).tag($0.code) }
                 }
                 SettingsDivider()
-                SettingsPicker("Stop After Silence", detail: "Stops when you go quiet", symbol: "timer", color: SettingsTint.amber, selection: $stopAfterSilence) {
+                SettingsPicker("Stop After Silence", symbol: "timer", color: SettingsTint.amber, selection: $stopAfterSilence) {
                     Text("Off").tag(0.0)
                     ForEach([3.0, 5.0, 10.0], id: \.self) { t in
                         Text(Duration.seconds(t).formatted(.units(allowed: [.seconds], width: .abbreviated))).tag(t)
                     }
                 }
                 SettingsDivider()
-                SettingsToggle("Copy When Finished", detail: "The text goes to the clipboard", symbol: "doc.on.clipboard.fill", color: SettingsTint.teal, isOn: $copyWhenFinished)
+                SettingsToggle("Copy When Finished", symbol: "doc.on.clipboard.fill", color: SettingsTint.teal, isOn: $copyWhenFinished)
             }
 
             // fixing what it heard
@@ -308,7 +308,7 @@ private struct VoiceMemoSettings: View {
             if recordings != .off {
                 // where from
                 SettingsSection("Record From") {
-                    SettingsChoice(title: "Main Screen", detail: "Dictations in Hovir", selected: recordings == .app) { set(.app) }
+                    SettingsChoice(title: "Main Screen", selected: recordings == .app) { set(.app) }
                     SettingsDivider(inset: 16)
                     SettingsChoice(title: "Main Screen and Keyboard", detail: "Also when typing in other apps", selected: recordings == .everywhere) { set(.everywhere) }
                 } footer: {
@@ -344,11 +344,11 @@ private struct TranslationSettings: View {
                         .navigationTitle("Languages")
                         .navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    SettingsRow(title: "Languages", detail: "The two you translate between", symbol: "character.bubble.fill") { Text(verbatim: pairName) }
+                    SettingsRow(title: "Languages", symbol: "character.bubble.fill") { Text(verbatim: pairName) }
                 }
                 .buttonStyle(SettingsRowPress())
                 SettingsDivider()
-                SettingsToggle("Speak Translation", detail: "Reads each translation aloud", symbol: "speaker.wave.2.fill", color: SettingsTint.green,
+                SettingsToggle("Speak Translation", symbol: "speaker.wave.2.fill", color: SettingsTint.green,
                                isOn: Binding(get: { speak }, set: { speak = $0; Bridge.speakTranslation = $0 }))
             }
 
@@ -360,11 +360,30 @@ private struct TranslationSettings: View {
 /// Voice: the one voice that reads everything aloud (translations, web pages, History): the optional natural
 /// voice (download, choice, preview, storage) or Apple's.
 struct VoiceSettings: View {
-    /// what the natural voice takes on disk (measured when the page opens)
+    /// what the voices take on disk (measured when the page opens)
     @State private var usage: Int64?
+    @State private var holosUsage: Int64?
     @State private var confirmDelete = false
+    @State private var confirmHolosDelete = false
     @ObservedObject private var natural = NaturalVoice.shared
+    @ObservedObject private var holos = HolosVoice.shared
     @ObservedObject private var custom = CustomVoices.shared
+
+    /// A downloaded voice in Storage: its name, its size, its bin.
+    private func storageRow(_ title: String, symbol: String, color: Color, size: Int64?,
+                            delete: @escaping () -> Void) -> some View {
+        HStack(spacing: 14) {
+            SettingsRowLabel(title: title, symbol: symbol, color: color)
+            Spacer(minLength: Space.s)
+            Text(bytes(size)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(SettingsTint.red)
+                .buttonStyle(.borderless)
+                .padding(.leading, 4)
+        }
+        .settingsRow()
+    }
 
     var body: some View {
         SettingsPage("Voice") {
@@ -373,7 +392,7 @@ struct VoiceSettings: View {
                 case .notInstalled, .failed:
                     // as the Ukrainian voice's row: Download Voice, its size on the button
                     Button { natural.download() } label: {
-                        SettingsRow(title: "Download Voice", detail: "Sounds more like a person", symbol: "person.wave.2.fill", color: SettingsTint.violet,
+                        SettingsRow(title: "Download Voice", detail: "For English and other languages", symbol: "person.wave.2.fill", color: SettingsTint.violet,
                                     chevron: false) {
                             Text(natural.status == .notInstalled ? "Get · \(NaturalVoice.downloadMB) MB" : "Try Again")
                                 .foregroundStyle(Color.brand)
@@ -391,7 +410,7 @@ struct VoiceSettings: View {
                                    isOn: $natural.enabled)
                     if natural.enabled {
                         SettingsDivider()
-                        SettingsPicker("Voice", detail: "Who you hear", symbol: "person.fill", color: SettingsTint.teal, selection: $natural.voice) {
+                        SettingsPicker("Voice", symbol: "person.fill", color: SettingsTint.teal, selection: $natural.voice) {
                             ForEach(NaturalVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
                         }
                         .id(custom.list)  // a voice added or removed: the picker's list again
@@ -399,7 +418,7 @@ struct VoiceSettings: View {
                         Button {
                             Speaker.shared.speak("Привіт! Я перекладаю те, що ви кажете.", lang: "uk")
                         } label: {
-                            SettingsRow(title: "Preview", detail: "Hear a sample", symbol: "play.fill", color: SettingsTint.green, chevron: false) {
+                            SettingsRow(title: "Preview", symbol: "play.fill", color: SettingsTint.green, chevron: false) {
                                 switch natural.engine {
                                 case .loading(let p):
                                     HStack(spacing: Space.s) {
@@ -419,27 +438,40 @@ struct VoiceSettings: View {
                                 .font(.footnote).foregroundStyle(Color.live).settingsRow()
                         }
                     }
-                    SettingsDivider()
-                    SettingsRow(title: "Storage Used", detail: "Space on this iPhone", symbol: "internaldrive.fill", color: SettingsTint.grey, chevron: false) {
-                        Text(bytes(usage))
-                    }
-                    .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
-                    SettingsDivider()
-                    // as the Ukrainian voice's: asked first, on the button (a large download to get back)
-                    SettingsAction("Delete", detail: "Download again any time", destructive: true) { confirmDelete = true }
-                        .confirmationDialog("Delete Natural Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button("Delete", role: .destructive) { natural.delete() }
-                        } message: {
-                            Text("You can download it again at any time.")
-                        }
                 }
-            } footer: {
-                if natural.status != .installed { Text("For English and other languages. Works offline.") }
             }
 
             if natural.status == .installed { CustomVoicesSection() }
 
             UkrainianVoiceSection()
+
+            // what the voices take, each with its bin: apart from the settings above
+            if natural.status == .installed || holos.status == .installed {
+                SettingsSection("Storage") {
+                    if natural.status == .installed {
+                        storageRow("Natural Voice", symbol: "person.wave.2.fill", color: SettingsTint.violet,
+                                   size: usage) { confirmDelete = true }
+                            .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
+                    }
+                    if natural.status == .installed && holos.status == .installed { SettingsDivider() }
+                    if holos.status == .installed {
+                        storageRow("Enhanced Ukrainian Voice", symbol: "waveform.badge.mic", color: SettingsTint.amber,
+                                   size: holosUsage) { confirmHolosDelete = true }
+                            .task { holosUsage = await Task.detached { HolosVoice.diskUsage() }.value }
+                    }
+                }
+            }
+        }
+        // asked first (a large download to get back)
+        .confirmationDialog("Delete Natural Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { natural.delete() }
+        } message: {
+            Text("You can download it again at any time.")
+        }
+        .confirmationDialog("Delete Enhanced Ukrainian Voice?", isPresented: $confirmHolosDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { holos.delete() }
+        } message: {
+            Text("You can download it again at any time.")
         }
         .onAppear { natural.preload() }
     }
@@ -483,7 +515,7 @@ private struct CustomVoicesSection: View {
                 .settingsRow()
                 SettingsDivider()
             }
-            SettingsAction("Add Voice…", detail: "A voice file (.json) from Files", symbol: "plus", color: SettingsTint.violet) { importing = true }
+            SettingsAction("Add Voice…", symbol: "plus", color: SettingsTint.violet) { importing = true }
         }
         .confirmationDialog("Delete this voice?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible, presenting: pendingDelete) { v in
@@ -519,8 +551,6 @@ private struct CustomVoicesSection: View {
 /// One row tells what it is and what it costs; installed, it's a switch with its voice, a preview and storage.
 private struct UkrainianVoiceSection: View {
     @ObservedObject private var holos = HolosVoice.shared
-    @State private var usage: Int64?
-    @State private var confirmDelete = false
 
     private static let icon = "waveform.badge.mic"
 
@@ -542,18 +572,18 @@ private struct UkrainianVoiceSection: View {
                 SettingsProgressRow(title: "Downloading Enhanced Ukrainian Voice…", progress: p,
                                     note: String(format: "%lld%% of %lld MB · keep Hovir open".localized, Int(p * 100), HolosVoice.downloadMB))
             case .installed:
-                SettingsToggle("Ukrainian Voice", detail: "Reads Ukrainian text", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
+                SettingsToggle("Ukrainian Voice", symbol: Self.icon, color: SettingsTint.amber, isOn: $holos.enabled)
                     .onChange(of: holos.enabled) { _, on in if !on { NaturalVoice.shared.dropHolos() } }
                 if holos.enabled {
                     SettingsDivider()
-                    SettingsPicker("Voice", detail: "Who you hear", symbol: "person.fill", color: SettingsTint.teal, selection: $holos.voice) {
+                    SettingsPicker("Voice", symbol: "person.fill", color: SettingsTint.teal, selection: $holos.voice) {
                         ForEach(HolosVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
                     }
                     SettingsDivider()
                     Button {
                         Speaker.shared.speak("Привіт! Це новий український голос. Зустріч перенесли на третю годину.", lang: "uk")
                     } label: {
-                        SettingsRow(title: "Preview", detail: "Hear a sample", symbol: "play.fill", color: SettingsTint.green, chevron: false) {
+                        SettingsRow(title: "Preview", symbol: "play.fill", color: SettingsTint.green, chevron: false) {
                             if holos.loading {
                                 HStack(spacing: Space.s) {
                                     ProgressView().controlSize(.small)
@@ -565,21 +595,7 @@ private struct UkrainianVoiceSection: View {
                     }
                     .buttonStyle(SettingsRowPress())
                 }
-                SettingsDivider()
-                SettingsRow(title: "Storage Used", detail: "Space on this iPhone", symbol: "internaldrive.fill", color: SettingsTint.grey, chevron: false) {
-                    Text(bytes(usage))
-                }
-                .task { usage = await Task.detached { HolosVoice.diskUsage() }.value }
-                SettingsDivider()
-                SettingsAction("Delete", detail: "Download again any time", destructive: true) { confirmDelete = true }
-                    .confirmationDialog("Delete Enhanced Ukrainian Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { holos.delete() }
-                    } message: {
-                        Text("You can download it again at any time.")
-                    }
             }
-        } footer: {
-            if holos.status != .installed { Text("Clearer stress, names and numbers.") }
         }
     }
 }
@@ -597,7 +613,7 @@ private struct KeyboardSettings: View {
     var body: some View {
         SettingsPage("Keyboard") {
             SettingsSection {
-                SettingsPicker("Layout", detail: "Keys, or one big mic", symbol: "keyboard.badge.ellipsis", color: SettingsTint.amber,
+                SettingsPicker("Layout", symbol: "keyboard.badge.ellipsis", color: SettingsTint.amber,
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
                     ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
@@ -607,38 +623,39 @@ private struct KeyboardSettings: View {
                 KeyboardLanguagesSection()
 
                 SettingsSection {
-                    SettingsPicker("Mic Key Color", detail: "How the mic key looks", symbol: "paintpalette.fill", color: SettingsTint.pink,
+                    SettingsPicker("Mic Key Color", symbol: "paintpalette.fill", color: SettingsTint.pink,
                                    selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
                         Text("Blue").tag(false)
                         Text("Grey").tag(true)
                     }
                     SettingsDivider()
-                    SettingsToggle("Key Haptics", detail: "A light tap on each key", symbol: "hand.tap.fill", color: SettingsTint.amber,
+                    SettingsToggle("Key Haptics", symbol: "hand.tap.fill", color: SettingsTint.teal,
                                    isOn: Binding(get: { keyHaptics }, set: { keyHaptics = $0; Bridge.keyboardHaptics = $0 }))
                     SettingsDivider()
-                    SettingsToggle("Autocorrect", detail: "Fixes typos as you type", symbol: "textformat.abc", color: SettingsTint.violet,
+                    SettingsToggle("Autocorrect", symbol: "textformat.abc", color: SettingsTint.violet,
                                    isOn: Binding(get: { autocorrect }, set: { autocorrect = $0; Bridge.keyboardAutocorrect = $0 }))
                     SettingsDivider()
                     // next-word suggestions in the strip when no word is being typed (NextWord)
                     SettingsToggle("Predictive Text", detail: "Suggests the next word", symbol: "text.word.spacing", color: SettingsTint.green,
                                    isOn: Binding(get: { predictions }, set: { predictions = $0; Bridge.keyboardPredictions = $0 }))
-                    if predictions {
-                        SettingsDivider()
-                        // as every destructive action: red, asked first, with what it means
+                }
+                // apart from the switches: an action, red, asked first
+                if predictions {
+                    SettingsCard {
                         SettingsAction(forgotten ? "Learned Words Forgotten" : "Forget Learned Words",
-                                       detail: "Clears what it learned from you", symbol: "eraser.fill", destructive: true) {
+                                       symbol: "eraser.fill", destructive: true) {
                             confirmForget = true
                         }
                         .disabled(forgotten)
                         .opacity(forgotten ? 0.5 : 1)
-                        .confirmationDialog("Forget learned words?", isPresented: $confirmForget, titleVisibility: .visible) {
-                            Button("Forget", role: .destructive) {
-                                NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
-                                forgotten = true
-                            }
-                        } message: {
-                            Text("The keyboard forgets the words it learned from your typing. Its built-in suggestions stay.")
+                    }
+                    .confirmationDialog("Forget learned words?", isPresented: $confirmForget, titleVisibility: .visible) {
+                        Button("Forget", role: .destructive) {
+                            NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
+                            forgotten = true
                         }
+                    } message: {
+                        Text("The keyboard forgets the words it learned from your typing. Its built-in suggestions stay.")
                     }
                 }
             }
@@ -724,7 +741,7 @@ private struct HistorySettings: View {
     var body: some View {
         SettingsPage("History") {
             SettingsSection {
-                SettingsToggle("Keep History", detail: "Saves what you dictate", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+                SettingsToggle("Keep History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
                                color: SettingsTint.teal, isOn: $saveHistory)
                 if saveHistory {
                     SettingsDivider()
@@ -739,7 +756,7 @@ private struct HistorySettings: View {
             if !history.items.isEmpty {
                 SettingsSection {
                     // asked twice: a question on the button, then a warning that nothing comes back
-                    SettingsAction("Clear History", detail: "Deletes everything, for good", destructive: true) { confirmFirst = true }
+                    SettingsAction("Clear History", destructive: true) { confirmFirst = true }
                         .confirmationDialog("Delete all dictations?", isPresented: $confirmFirst, titleVisibility: .visible) {
                             Button("Delete All", role: .destructive) { confirmClear = true }
                         }
@@ -825,7 +842,7 @@ private struct SlotKeyboardRow: View {
     @State private var lang = ""
 
     var body: some View {
-        SettingsPicker(name, detail: "Its language", symbol: "keyboard.fill", color: SettingsTint.amber,
+        SettingsPicker(name, symbol: "keyboard.fill", color: SettingsTint.amber,
                        selection: Binding(get: { lang }, set: { lang = $0; Bridge.setKeyboardLanguage($0, slot: slot) })) {
             ForEach(Bridge.typingLanguagesAll, id: \.self) { Text(verbatim: Bridge.languageName($0)).tag($0) }
             // or Multilang: the languages above, swiped on the space bar
