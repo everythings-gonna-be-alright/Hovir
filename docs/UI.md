@@ -129,7 +129,11 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 ## History
 
-History uses Settings' look and parts; the player (`ListenView`) keeps its own.
+History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **solid, not glass**
+(the owner's choice; `.environment(\.solidSurfaces, true)`: `settingsSurface()` draws solid cards and
+`settingsBackground` the grouped grey under them): the day cards, the search field, an entry's text and info cards,
+a conversation's bubbles. Glass stays on its controls (chips, toolbar and action buttons, the Undo bar) and on the
+header cards (`SettingsIntro`, always tinted glass).
 
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between

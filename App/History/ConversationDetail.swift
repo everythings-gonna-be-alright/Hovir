@@ -164,8 +164,11 @@ private struct HistoryPhraseRow: View {
         .textSelection(.enabled)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        // the other side tinted blue, more strongly in the dark, so the two sides tell apart
-        .glass(in: bubble, tint: trailingSide ? Color.brand.opacity(scheme == .dark ? 0.35 : 0.18) : nil)
+        // solid (content, not glass); the other side tinted blue, more strongly in the dark, so the sides tell apart
+        .background {
+            bubble.fill(Color(.secondarySystemGroupedBackground))
+                .overlay { if trailingSide { bubble.fill(Color.brand.opacity(scheme == .dark ? 0.35 : 0.18)) } }
+        }
         // the other side's width left free, so which side a phrase is on shows at a glance
         .padding(trailingSide ? .leading : .trailing, 44)
         .frame(maxWidth: .infinity, alignment: trailingSide ? .trailing : .leading)

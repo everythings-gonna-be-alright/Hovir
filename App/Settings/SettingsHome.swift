@@ -125,7 +125,8 @@ struct SettingsIntro<Detail: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        .settingsSurface(tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
+        // always tinted Liquid Glass, also where the cards under it are solid (History)
+        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
     }
 }
 
@@ -287,6 +288,7 @@ private struct SettingsBackdropView: View {
 private struct SettingsBackground: ViewModifier {
     let area: SettingsBackdrop.Tint
     @Environment(\.settingsBackdrop) private var backdrop
+    @Environment(\.solidSurfaces) private var solid
 
     func body(content: Content) -> some View {
         if let backdrop {
@@ -296,7 +298,8 @@ private struct SettingsBackground: ViewModifier {
         } else {
             content.background {
                 ZStack {
-                    Color.page
+                    // solid cards (History) sit on the grouped grey, as Apple's grouped lists; glass on the page
+                    solid ? Color(.systemGroupedBackground) : Color.page
                     ButtonLight(fromBottom: 60, ambient: true, tint: area.color)
                         .opacity(SettingsBackdrop.strength)
                 }
@@ -322,10 +325,24 @@ extension View {
 private struct SettingsSurface: ViewModifier {
     let cornerRadius: CGFloat
     var tint: Color? = nil
+    @Environment(\.solidSurfaces) private var solid
 
     func body(content: Content) -> some View {
-        content.glass(in: .rect(cornerRadius: cornerRadius, style: .continuous), tint: tint)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if solid {
+            content.background {
+                shape.fill(Color(.secondarySystemGroupedBackground))
+                    .overlay { if let tint { shape.fill(tint) } }
+            }
+        } else {
+            content.glass(in: shape, tint: tint)
+        }
     }
+}
+
+extension EnvironmentValues {
+    /// Cards solid rather than Liquid Glass (History: its content isn't glass; Settings' is)
+    @Entry var solidSurfaces = false
 }
 
 /// A heading (optional), a card of rows, a line under it (optional): one group on a page.

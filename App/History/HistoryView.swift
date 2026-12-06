@@ -229,6 +229,9 @@ struct HistoryView: View {
         } secondary: {
             detailPane
         }
+        // History's content is solid, on the grouped grey (the owner's choice: no Liquid Glass on content here);
+        // glass only on its controls (chips, buttons, the Undo bar) and the entries' header cards
+        .environment(\.solidSurfaces, true)
     }
 
     private var list: some View {
@@ -1066,7 +1069,7 @@ enum HistoryLook: String {
         #if DEBUG
         if let v = ProcessInfo.processInfo.environment["HOVIR_HISTORY_LOOK"], let look = HistoryLook(rawValue: v) { return look }
         #endif
-        return .glass
+        return .grouped
     }()
 }
 
@@ -1163,7 +1166,7 @@ struct SwipeIcon: View {
 }
 
 /// The date filter while it's on, above the list: the days, a tap to change them, × to show every day again.
-/// History's search: a Liquid Glass field (magnifier, text, clear), in the list above the filter chips.
+/// History's search: a solid field (magnifier, text, clear), in the list above the filter chips.
 private struct HistorySearchField: View {
     @Binding var text: String
     @FocusState private var focused: Bool
@@ -1187,7 +1190,7 @@ private struct HistorySearchField: View {
         .frame(height: 44)
         .contentShape(Capsule())
         .onTapGesture { focused = true }
-        .glass(in: Capsule(), interactive: true)
+        .background(Color(.secondarySystemGroupedBackground), in: Capsule())  // solid: content, not glass
     }
 }
 
