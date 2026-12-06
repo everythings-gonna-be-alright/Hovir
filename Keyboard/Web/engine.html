@@ -242,7 +242,9 @@ const engine = {
       const x = ev.data;
       let s = 0; for (const v of x) s += v * v;
       const db = 20 * Math.log10(Math.max(Math.sqrt(s / x.length), 1e-6));
-      native({ type: "level", v: Math.max(0, Math.min(1, (db + 55) / 45)) });  // same scale as the app's meter
+      const level = Math.max(0, Math.min(1, (db + 55) / 45));
+      mic.stats.n++; if (db > mic.stats.peak) mic.stats.peak = db;
+      native({ type: "level", v: level });  // same scale as the app's meter
       if (rec && recLength < REC_MAX) { rec.push(x.slice()); recLength += x.length; }  // a copy: x goes to the worker
       worker.postMessage({ type: "audio", x }, [x.buffer]);
     };
@@ -254,6 +256,12 @@ const engine = {
   },
   openMic() {
     engine.recordingSession();
+    // a parked stream iOS has since muted or ended (another app took the mic, a call, Siri): silent buffers, a
+    // flat meter and no words. Only a live one is used again; else a fresh one
+    if (held && !engine.live(held.stream)) {
+      native({ type: "log", text: "held mic not live (" + engine.trackState(held.stream) + "): a fresh one" });
+      clearTimeout(held.timer); held.stream.getTracks().forEach(t => t.stop()); held = null;
+    }
     if (held) { clearTimeout(held.timer); const s = held.stream; held = null; opening = Promise.resolve(s); }
     if (!opening) {
       const p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
@@ -264,12 +272,23 @@ const engine = {
     }
     return opening;
   },
+  live(stream) {
+    const t = stream && stream.getAudioTracks()[0];
+    return !!t && t.readyState === "live" && !t.muted && t.enabled;
+  },
+  trackState(stream) {
+    const t = stream && stream.getAudioTracks()[0];
+    return t ? `${t.readyState}${t.muted ? " muted" : ""}${t.enabled ? "" : " disabled"}` : "no track";
+  },
   // The keyboard appeared: build the model, context and worklet now, but leave the context suspended. A running
   // context would open the mic in ~70 ms, but iOS then shows Hovir as playing audio the whole time the keyboard is up.
   // Instead the context wakes at the finger's touch-down (prewarm), in parallel with opening the mic.
   async wake() {
     try {
       await engine.load();
+      // a context left asleep since the last dictation may never wake again once other audio has played meanwhile
+      // (a video: resume() hung, and the first press waited 3 s for it). A fresh one now, while nothing waits on it
+      if (audio && audio.ctx.state === "suspended" && !mic && !held && !opening) engine.resetAudio();
       await engine.ensureAudio();
       engine.rest();
     } catch (e) {}
@@ -318,18 +337,33 @@ const engine = {
     await engine.ensureAudio();
     const tCtx = performance.now();
     const resumed = audio.ctx.state !== "running" ? audio.ctx.resume() : Promise.resolve();
+    const reused = !!held || !!opening;
     const stream = await within(engine.openMic(), 4000, "getUserMedia");
     opening = null;
     // the touch-down prewarm may have parked this very stream as held: it's dictating now, never closed by that timer
     if (held && held.stream === stream) { clearTimeout(held.timer); held = null; }
     const tMic = performance.now();
     try {
-      await within(resumed, 3000, "audio resume");
+      // a healthy wake is done by the time the mic is open (0-18 ms more in the log); one that isn't is stuck (iOS
+      // after other audio): a fresh context at once (~20 ms) with the mic already open, not 3 s of waiting
+      try { await within(resumed, 250, "audio resume"); }
+      catch (stuck) {
+        native({ type: "log", text: "audio resume stuck (context " + audio.ctx.state + "): a fresh context, same mic" });
+        engine.resetAudio();
+        await engine.ensureAudio();
+        if (audio.ctx.state !== "running") await within(audio.ctx.resume(), 3000, "audio resume");
+      }
     } catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
     const source = audio.ctx.createMediaStreamSource(stream);
     source.connect(audio.node);
     const tResume = performance.now();
-    mic = { stream, source };
+    mic = { stream, source, stats: { n: 0, peak: -120 } };
+    // the diagnosis of a silent dictation: the track as it starts, and whatever iOS does to it meanwhile
+    native({ type: "log", text: `mic: ${reused ? "opened early" : "fresh"} track ${engine.trackState(stream)}, context ${audio.ctx.state} ${audio.ctx.sampleRate} Hz` });
+    for (const t of stream.getAudioTracks()) {
+      t.onmute = () => native({ type: "log", text: "mic: track muted by iOS" });
+      t.onended = () => native({ type: "log", text: "mic: track ended by iOS" });
+    }
     timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic,
                sinceLast: lastStop ? (t0 - lastStop) : -1 };
     worker.postMessage({ type: "start", langs });
@@ -362,6 +396,8 @@ const engine = {
     // (the log: the first dictation of a keyboard appearance ~0.13 s, every later one ~0.82 s). Pressed again
     // within that time, the same stream goes on at once; otherwise it closes (and the context rests) as before.
     const stream = mic.stream;
+    native({ type: "log", text: `mic: ${mic.stats.n} buffers, peak ${mic.stats.peak.toFixed(0)} dB (silence below -55), track ${engine.trackState(stream)}, context ${audio ? audio.ctx.state : "none"}` });
+    for (const t of stream.getAudioTracks()) { t.onmute = null; t.onended = null; }
     mic = null;
     engine.hold(stream, 6000);
     worker.postMessage({ type: "stop" });
