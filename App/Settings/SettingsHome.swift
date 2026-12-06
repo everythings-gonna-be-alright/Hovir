@@ -192,8 +192,9 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's icon: the SF Symbol alone (filled variant) in its bright colour, no shape behind it (History's rows do the
-/// same). Colour for the settings that matter most; grey for the rest. Never a tile (iOS Settings' look, 5.2.5). Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
+/// A row's icon, Apple-style: a white SF Symbol (filled variant) on a solid circle of its bright colour, with the
+/// system's own subtle top-to-bottom gradient of that colour (`Color.gradient`: same hue, not pastel). Colour for
+/// the settings that matter most; grey for the rest. Always a circle, never a rounded square (iOS Settings, 5.2.5). Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
 struct SettingsGlyph: View {
     static let size: CGFloat = 30
     let symbol: String
@@ -201,11 +202,12 @@ struct SettingsGlyph: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .symbolRenderingMode(.monochrome)
-            .foregroundStyle(color)
+            .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
+            .background(color.gradient, in: .circle)
             .accessibilityHidden(true)
     }
 }
