@@ -914,6 +914,36 @@ extension Color {
 
 /// All · Voice · Keyboard · Translation · Articles, as a row of chips: the chosen one solid, the others glass
 /// capsules; each kind's symbol in its colour, the same as in the rows below.
+/// A chip's hold, as UIKit's long press: fires after 0.35 s still, then reports how far the finger has moved sideways,
+/// and when it lets go (ended or cancelled alike: a cancelled hold must let the chip go too). A touch that moves
+/// before it fires isn't its, and scrolls the row.
+private struct ChipHold: UIGestureRecognizerRepresentable {
+    let began: () -> Void
+    let moved: (CGFloat) -> Void
+    let ended: () -> Void
+
+    final class Coordinator { var startX: CGFloat = 0 }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = 0.35
+        return g
+    }
+
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        let x = context.converter.location(in: .global).x
+        switch g.state {
+        case .began:
+            context.coordinator.startX = x
+            began()
+        case .changed: moved(x - context.coordinator.startX)
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+}
+
 private struct FilterChips: View {
     @Binding var filter: Dictation.Kind?
     /// the user's groups follow the kinds in the same line, then New Group (+)
@@ -935,9 +965,6 @@ private struct FilterChips: View {
     @State private var rowStart: CGFloat = 0
     /// a chip was just held: its button's tap on letting go doesn't choose it
     @State private var justHeld = false
-    /// the hold under way: back to false when it ends or is cancelled (its onEnded isn't called then), which lets
-    /// the chip go: a cancelled hold left it lifted and every chip ignoring taps
-    @GestureState private var holding = false
 
     var body: some View {
         // one line: when it doesn't fit, it scrolls sideways (every chip keeps its name)
@@ -965,7 +992,6 @@ private struct FilterChips: View {
             }
         }
         .coordinateSpace(.named("kindChips"))
-        .onChange(of: holding) { _, now in if !now { drop() } }
         .sensoryFeedback(.impact(weight: .medium), trigger: held) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: liveOrder)
     }
@@ -1005,28 +1031,25 @@ private struct FilterChips: View {
             // the others glide aside as it passes; the held one goes nowhere but under the finger (its slot animated
             // as well, it lagged behind the finger and wobbled at every pass)
             .animation(lifted ? nil : .snappy(duration: 0.25), value: liveOrder)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.35)
-                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("kindChips")))
-                    .updating($holding) { v, state, _ in if case .second(true, _) = v { state = true } }
-                    .onChanged { v in
-                        guard case .second(true, let drag) = v else { return }
-                        if held == nil {
-                            justHeld = true
-                            rowStart = order.compactMap { k in mids[k].map { $0 - (widths[k] ?? 0) / 2 } }.min() ?? 0
-                            // its place as worked out, so it doesn't jump when lifted (measured, it was a few points off)
-                            heldStart = KindChipOrder.middles(order, widths: widths, start: rowStart, spacing: 6)[k] ?? 0
-                            heldX = heldStart
-                            liveOrder = order
-                            held = k
-                        }
-                        guard let drag, let live = liveOrder else { return }
-                        heldX = heldStart + drag.translation.width
-                        let next = KindChipOrder.dragged(k, to: heldX, mids: slots(live), in: live)
-                        if next != live { liveOrder = next }
-                    }
-                    .onEnded { _ in drop() }
-            )
+            // UIKit's long press, not SwiftUI's: it lets go of a touch that moves before it fires, so the row still
+            // scrolls sideways (SwiftUI's press-then-drag claimed every touch on a chip)
+            .gesture(ChipHold(
+                began: {
+                    justHeld = true
+                    rowStart = order.compactMap { k in mids[k].map { $0 - (widths[k] ?? 0) / 2 } }.min() ?? 0
+                    // its place as worked out, so it doesn't jump when lifted (measured, it was a few points off)
+                    heldStart = KindChipOrder.middles(order, widths: widths, start: rowStart, spacing: 6)[k] ?? 0
+                    heldX = heldStart
+                    liveOrder = order
+                    held = k
+                },
+                moved: { dx in
+                    guard held == k, let live = liveOrder else { return }
+                    heldX = heldStart + dx
+                    let next = KindChipOrder.dragged(k, to: heldX, mids: slots(live), in: live)
+                    if next != live { liveOrder = next }
+                },
+                ended: { drop() }))
             .accessibilityAction(named: "Move Left") { if i > 0 { move(k, to: order[i - 1]) } }
             .accessibilityAction(named: "Move Right") { if i + 1 < order.count { move(k, to: order[i + 1]) } }
     }
