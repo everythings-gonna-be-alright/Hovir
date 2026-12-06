@@ -255,11 +255,6 @@ struct RootView: View {
         #endif
     }
 
-    /// a swipe from the screen's edge: the tab beside this one (none past the ends)
-    private func swipeTab(_ step: Int) {
-        if let t = AppTab(rawValue: tab.rawValue + step) { go(t) }
-    }
-
     private func go(_ new: AppTab) {
         guard new != tab else { return }
         tabFrom = tab
@@ -290,8 +285,6 @@ struct RootView: View {
         }
         .environment(\.settingsBackdrop, backdrop)
         .onAppear { router.go = { go($0) } }
-        // a swipe in from the screen's right edge: the next tab; from its left: the one before
-        .background { TabSwipe(go: swipeTab) }
     }
 
     private var tabs: some View {
