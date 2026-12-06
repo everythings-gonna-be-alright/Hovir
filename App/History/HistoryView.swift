@@ -1431,12 +1431,40 @@ struct SwipeIcon: View {
 }
 
 /// The date filter while it's on, above the list: the days, a tap to change them, × to show every day again.
-/// History's search: a Liquid Glass field (magnifier, text, clear), in the list above the filter chips.
+/// History's search: a Liquid Glass field (magnifier, text, clear), in the list above the filter chips. While it's
+/// being typed in, Cancel beside it leaves the search (as the system's search bar): the text cleared, the keyboard
+/// down, for when nothing was typed or the search isn't wanted after all.
 private struct HistorySearchField: View {
     @Binding var text: String
     @FocusState private var focused: Bool
 
     var body: some View {
+        HStack(spacing: 10) {
+            field
+            if focused {
+                Button("Cancel") {
+                    text = ""
+                    focused = false
+                }
+                .font(.body)
+                .foregroundStyle(Color.brand)
+                .buttonStyle(.plain)
+                .fixedSize()
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: focused)
+        #if DEBUG
+        // HOVIR_HISTORY_SEARCH=2: the field tapped after 2 s (its Cancel and the keyboard, to screenshot)
+        .task {
+            guard let s = ProcessInfo.processInfo.environment["HOVIR_HISTORY_SEARCH"], let delay = Double(s) else { return }
+            try? await Task.sleep(for: .seconds(delay))
+            focused = true
+        }
+        #endif
+    }
+
+    private var field: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("Search dictations", text: $text)
