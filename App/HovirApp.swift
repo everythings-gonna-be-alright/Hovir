@@ -249,13 +249,15 @@ struct RootView: View {
         TabView(selection: $tab) {
             // the screens keep the app's accent (swipe actions, toggles, links); only the tab bar is white
             Tab("Dictate", systemImage: "waveform", value: .dictate) {
-                DictateView(openSettings: { tab = .settings }).tint(Color("AccentColor"))
+                DictateView(openSettings: { tab = .settings }).tint(Color("AccentColor")).tabEntrance(tab == .dictate)
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor"))
+                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history)
             }
-            Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView().tint(Color("AccentColor")) }
+            Tab("Settings", systemImage: "gearshape", value: .settings) {
+                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings)
+            }
         }
         // the selected tab in white (black in light mode): blue was lost in the blue light behind the controls
         .tint(.primary)
@@ -546,3 +548,33 @@ enum DemoArticle {
     static let moreUK = ["Коротка історія нічних потягів.", "Як бджоли знаходять дорогу додому."]
 }
 #endif
+
+/// A tab's screen coming in when its tab is picked: a quick fade from a touch smaller, instead of the system's
+/// instant swap (only the fade with Reduce Motion on).
+private struct TabEntrance: ViewModifier {
+    let selected: Bool
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            // a tab's first visit: its screen is made already picked, so no change comes
+            .onAppear { if selected && !shown { comeIn() } }
+            .onChange(of: selected) {
+                guard selected else { return }
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { shown = false }
+                comeIn()
+            }
+    }
+
+    private func comeIn() {
+        DispatchQueue.main.async { withAnimation(.smooth(duration: 0.3)) { shown = true } }
+    }
+}
+
+private extension View {
+    func tabEntrance(_ selected: Bool) -> some View { modifier(TabEntrance(selected: selected)) }
+}
