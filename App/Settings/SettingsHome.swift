@@ -21,57 +21,89 @@ enum SettingsTint {
     static let grey = Color.dynamic(light: 0x8E8E95, dark: 0x8E8E95)
 }
 
-/// A settings page: its cards in a scroll view on the page colour, in the readable column, under a large title.
+/// A settings page: its cards in a scroll view on the page colour, in the readable column. A sub-page with an
+/// intro has its name inside the intro block (which stands where a large title would, so the page starts at the main
+/// page's height); the name shows in the bar only once the block has scrolled away. Without one: a large title.
 struct SettingsPage<Content: View>: View {
+    /// what a sub-page is for: its icon and one sentence (the colour is the area's)
+    struct Intro { let symbol: String; let text: String }
+
     let title: String
     /// the page's light, rising from the bottom as on the main screen: the area's colour
     var area: SettingsBackdrop.Tint = .grey
+    var intro: Intro?
     @ViewBuilder var content: Content
+    @State private var introGone = false
 
-    init(_ title: String, area: SettingsBackdrop.Tint = .grey, @ViewBuilder content: () -> Content) {
+    init(_ title: String, area: SettingsBackdrop.Tint = .grey, intro: Intro? = nil,
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.area = area
+        self.intro = intro
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Space.l) { content }
-                .padding(.horizontal, Space.l)
-                .padding(.top, Space.xs)
-                .padding(.bottom, Space.xl)
+            VStack(spacing: Space.l) {
+                if let intro {
+                    SettingsIntro(title: title, symbol: intro.symbol, color: area.color ?? SettingsTint.blue,
+                                  text: intro.text)
+                }
+                content
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.top, intro == nil ? Space.xs : Space.s)
+            .padding(.bottom, Space.xl)
+        }
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentOffset.y + g.contentInsets.top > 90
+        } action: { _, gone in
+            withAnimation(.easeInOut(duration: 0.2)) { introGone = gone }
         }
         .readableColumn()
         .settingsBackground(area)
         .navigationTitle(title.localized)
-        // a large title, as the main page's: the cards start at the same height on every page
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(intro == nil ? .large : .inline)
+        .toolbar {
+            if intro != nil {
+                ToolbarItem(placement: .principal) {
+                    Text(title.localized).font(.headline).opacity(introGone ? 1 : 0)
+                }
+            }
+        }
     }
 }
 
-/// The block at the top of a sub-page: the area's icon, larger, and one sentence on what the page is for, on glass
-/// tinted with the area's own colour, so each page is recognisably its area.
+/// The block at the top of a sub-page: the area's icon, larger, its name and one sentence on what the page is for,
+/// on glass tinted with the area's own colour, so each page is recognisably its area.
 struct SettingsIntro: View {
+    let title: String
     let symbol: String
     let color: Color
     let text: String
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(color.gradient, in: .circle)
                 .accessibilityHidden(true)
-            Text(text.localized)
-                .font(.subheadline)
-                .foregroundStyle(.primary.opacity(0.75))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title.localized)
+                    .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(text.localized)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
+        .padding(16)
         .settingsSurface(tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
     }
 }
@@ -149,7 +181,7 @@ final class SettingsBackdrop: ObservableObject {
     /// a page came into view: its colour, faded in
     func show(_ t: Tint) {
         guard t != tint else { return }
-        withAnimation(Self.fade) { tint = t }
+        tint = t   // faded by the light's own `.animation`: never animates the page's layout
     }
 
     /// Settings' main page came into view. From another tab: start at the main screen's blue and fade to grey;
@@ -158,10 +190,9 @@ final class SettingsBackdrop: ObservableObject {
         if tint == .grey {
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { tint = .rest }
-            DispatchQueue.main.async { self.show(.grey) }
-        } else {
-            show(.grey)
         }
+        // after the first layout has settled, or the light would grow in with the page
+        DispatchQueue.main.async { self.show(.grey) }
     }
 }
 
@@ -190,6 +221,7 @@ private struct SettingsBackdropView: View {
                     .transition(.opacity)
             }
         }
+        .animation(SettingsBackdrop.fade, value: backdrop.tint)
         .ignoresSafeArea()
     }
 }

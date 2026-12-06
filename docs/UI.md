@@ -65,9 +65,9 @@ these, not `Form` or `List`:
 
 | Part | Use |
 |---|---|
-| `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, large title (content starts at the main page's height) |
-| `SettingsPage(title, area:)` / `.settingsBackground(area)` | one light for all of Settings (`SettingsBackdrop`): the main screen's light (`ButtonLight`, still and dimmed) rising from the bottom, **grey** on the main page and the area's colour on each sub-page (Dictation blue, Recordings red, Translation green, Voice violet, Keyboard amber, History teal). The colour changes by a 0.7 s cross-fade, never a cut: opening Settings fades the main screen's blue to grey, and opening or leaving a page fades between colours. Pages don't bring a light of their own, so nothing slides in. |
-| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt) and one sentence on what the page is for, on glass tinted with the area's colour (18 % light, 30 % dark) |
+| `SettingsPage(title, area:, intro:) { … }` | a sub-page: scroll view, page colour, readable column. Its name is in the intro block, which stands where a large title would (content starts at the main page's height); the bar shows the name only once the block has scrolled away. Pages without an intro get a large title. |
+| `SettingsPage(title, area:)` / `.settingsBackground(area)` | one light for all of Settings (`SettingsBackdrop`): the main screen's light (`ButtonLight`, still and dimmed) rising from the bottom, **grey** on the main page and the area's colour on each sub-page (Dictation blue, Recordings red, Translation green, Voice violet, Keyboard amber, History teal). The colour changes by a 0.7 s cross-fade, never a cut, animated only on the light (`.animation(value:)`, never `withAnimation`, which would animate the page's first layout too): opening Settings fades the main screen's blue to grey, and opening or leaving a page fades between colours. Pages don't bring a light of their own, so nothing slides in. |
+| `SettingsIntro` (made by `SettingsPage`'s `intro: .init(symbol:text:)`) | the block at the top of every sub-page: the area's icon (44 pt), the page's name (title 2, bold) and one sentence on what the page is for, on glass tinted with the area's colour (18 % light, 30 % dark) |
 | `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a glass card of rows, a one-sentence footer (only when needed) |
 | `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |
 | `SettingsToggle`, `SettingsPicker`, `SettingsChoice` | a switch (brand-tinted), a choice in a menu, one of a few (blue tick) |
@@ -93,7 +93,7 @@ Rules:
 
 A settings page is read at a glance, not studied. Every page follows these rules:
 
-0. **Every sub-page opens with its intro** (`SettingsIntro`): the area's icon and one sentence, about twelve words,
+0. **Every sub-page opens with its intro** (`SettingsIntro`): the area's icon, the page's name and one sentence, about twelve words,
    on what the page is for ("Everything you dictate, kept only on this iPhone."). It sits above the first card,
    names the purpose and not the controls, and is the only sentence-length text on the page.
 1. **Name, value, control.** Each row is an icon, a short name and its current value or switch. You can read a page

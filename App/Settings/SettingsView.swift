@@ -159,9 +159,9 @@ private struct DictationSettings: View {
     @State private var replacementCount = Bridge.replacements.count
 
     var body: some View {
-        SettingsPage("Dictation", area: .blue) {
-            SettingsIntro(symbol: "waveform.and.mic", color: SettingsTint.blue,
-                          text: "How Hovir hears you: the language, when it stops, and fixing what it heard.")
+        SettingsPage("Dictation", area: .blue,
+                     intro: .init(symbol: "waveform.and.mic",
+                                  text: "How Hovir hears you: the language, when it stops, and fixing what it heard.")) {
             // how it listens: the language, when it stops, what happens to the text
             SettingsCard {
                 SettingsPicker("Language", symbol: "globe", selection: $service.langs) {
@@ -299,9 +299,9 @@ private struct VoiceMemoSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Recordings", area: .red) {
-            SettingsIntro(symbol: "recordingtape", color: SettingsTint.red,
-                          text: "Keep your voice with the text, to listen back later. It stays on this iPhone.")
+        SettingsPage("Recordings", area: .red,
+                     intro: .init(symbol: "recordingtape",
+                                  text: "Keep your voice with the text, to listen back later. It stays on this iPhone.")) {
             // the one switch: everything else only matters when it's on
             SettingsSection {
                 SettingsToggle("Keep Recordings", detail: "Your voice, saved with the text in History", symbol: "recordingtape",
@@ -342,9 +342,9 @@ private struct TranslationSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Translation", area: .green) {
-            SettingsIntro(symbol: "translate", color: SettingsTint.green,
-                          text: "Speak one language, get the other, translated on this iPhone.")
+        SettingsPage("Translation", area: .green,
+                     intro: .init(symbol: "translate",
+                                  text: "Speak one language, get the other, translated on this iPhone.")) {
             // which two languages: the same chooser as holding Translate on the main screen
             SettingsSection {
                 NavigationLink {
@@ -395,9 +395,9 @@ struct VoiceSettings: View {
     }
 
     var body: some View {
-        SettingsPage("Voice", area: .violet) {
-            SettingsIntro(symbol: "person.wave.2.fill", color: SettingsTint.violet,
-                          text: "The voice that reads translations, web pages and History aloud.")
+        SettingsPage("Voice", area: .violet,
+                     intro: .init(symbol: "person.wave.2.fill",
+                                  text: "The voice that reads translations, web pages and History aloud.")) {
             SettingsSection("Natural Voice") {
                 switch natural.status {
                 case .notInstalled, .failed:
@@ -622,9 +622,9 @@ private struct KeyboardSettings: View {
     @State private var micGrey = Bridge.keyboardMicGrey
 
     var body: some View {
-        SettingsPage("Keyboard", area: .amber) {
-            SettingsIntro(symbol: "keyboard.fill", color: SettingsTint.amber,
-                          text: "Hovir's keyboard, for dictating in any app: its look and its languages.")
+        SettingsPage("Keyboard", area: .amber,
+                     intro: .init(symbol: "keyboard.fill",
+                                  text: "Hovir's keyboard, for dictating in any app: its look and its languages.")) {
             SettingsSection {
                 SettingsPicker("Layout", symbol: "keyboard.badge.ellipsis", color: SettingsTint.amber,
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
@@ -752,9 +752,9 @@ private struct HistorySettings: View {
     @State private var confirmFirst = false
 
     var body: some View {
-        SettingsPage("History", area: .teal) {
-            SettingsIntro(symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90", color: SettingsTint.teal,
-                          text: "Everything you dictate, kept only on this iPhone.")
+        SettingsPage("History", area: .teal,
+                     intro: .init(symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+                                  text: "Everything you dictate, kept only on this iPhone.")) {
             SettingsSection {
                 SettingsToggle("Keep History", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90",
                                color: SettingsTint.teal, isOn: $saveHistory)
