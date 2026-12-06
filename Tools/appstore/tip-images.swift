@@ -1,53 +1,48 @@
-// The tips' App Store images (1024×1024 JPEG, no transparency): Hovir's icon (blue gradient, yellow wave bars,
-// as App/AppIcon.icon) with white hearts under the wave: one for the small tip, two medium, three large.
+// The tips' App Store images (1024×1024 JPEG, no transparency), in the app's look: its dark page with the main
+// screen's blue light rising from the bottom, and one plain white symbol over it, nothing behind it: a coffee for
+// the small tip, a cake for the medium, a gift for the large (the tips' own symbols in the app).
 //   swift Tools/appstore/tip-images.swift Tools/appstore
 import AppKit
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
 let size: CGFloat = 1024
 
-func image(hearts: Int) -> Data {
+func image(symbol: String) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size), pixelsHigh: Int(size), bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let ctx = NSGraphicsContext.current!.cgContext
-    // the icon's fill: top to bottom, srgb(0.05,0.30,0.85) -> srgb(0.20,0.52,0.98)
-    let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-                       colors: [CGColor(srgbRed: 0.20, green: 0.52, blue: 0.98, alpha: 1),
-                                CGColor(srgbRed: 0.05, green: 0.30, blue: 0.85, alpha: 1)] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: size), options: [])
-    // the wave (wave.svg's bars, y flipped), smaller and higher to leave room for the hearts
-    let bars: [(CGFloat, CGFloat, CGFloat)] = [(229.7, 372.5, 279.0), (397.1, 233.0, 558.0), (564.5, 319.8, 384.4), (731.9, 412.8, 198.4)]
-    let scale: CGFloat = 0.62, cx: CGFloat = 512, cy: CGFloat = 610
-    let yellow = NSGradient(starting: NSColor(srgbRed: 1, green: 0.894, blue: 0.361, alpha: 1),
-                            ending: NSColor(srgbRed: 1, green: 0.784, blue: 0, alpha: 1))!
-    for (x, y, h) in bars {
-        let w: CGFloat = 99.2
-        let r = NSRect(x: cx + (x - 512) * scale, y: cy - (y + h - 512) * scale, width: w * scale, height: h * scale)
-        yellow.draw(in: NSBezierPath(roundedRect: r, xRadius: w * scale / 2, yRadius: w * scale / 2), angle: -90)
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    // the page: near black, as the app in dark mode
+    ctx.setFillColor(CGColor(srgbRed: 0.02, green: 0.03, blue: 0.06, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
+    // the main screen's light: its deep blue wide, its lighter core near the bottom (ButtonLight's restDeep, restCore)
+    func glow(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, peak: CGFloat, at y: CGFloat, radius: CGFloat) {
+        let stops = (0...16).map { i -> CGFloat in let x = CGFloat(i) / 16; return 1 - x * x * x * (x * (x * 6 - 15) + 10) }
+        let colors = stops.map { CGColor(srgbRed: r, green: g, blue: b, alpha: peak * $0) } as CFArray
+        let locations = (0...16).map { CGFloat($0) / 16 }
+        let gradient = CGGradient(colorsSpace: space, colors: colors, locations: locations)!
+        let c = CGPoint(x: size / 2, y: y)
+        ctx.drawRadialGradient(gradient, startCenter: c, startRadius: 0, endCenter: c, endRadius: radius, options: [])
     }
-    // the hearts, white, in a row under the wave
-    let heartSize: CGFloat = hearts == 1 ? 190 : hearts == 2 ? 160 : 135
-    let gap: CGFloat = 40
-    let total = CGFloat(hearts) * heartSize + CGFloat(hearts - 1) * gap
-    let config = NSImage.SymbolConfiguration(pointSize: heartSize, weight: .bold)
-        .applying(.init(paletteColors: [.white]))
-    let heart = NSImage(systemSymbolName: "heart.fill", accessibilityDescription: nil)!.withSymbolConfiguration(config)!
-    for i in 0..<hearts {
-        let s = heart.size, k = heartSize / max(s.width, s.height)
-        let w = s.width * k, h = s.height * k
-        let x = (size - total) / 2 + CGFloat(i) * (heartSize + gap) + (heartSize - w) / 2
-        heart.draw(in: NSRect(x: x, y: 150 + (heartSize - h) / 2, width: w, height: h))
-    }
+    glow(0.05, 0.30, 0.85, peak: 0.95, at: 40, radius: 900)
+    glow(0.35, 0.68, 1.0, peak: 0.55, at: 120, radius: 520)
+    // the symbol: plain white, centred a little above the middle
+    let point: CGFloat = 400
+    let config = NSImage.SymbolConfiguration(pointSize: point, weight: .semibold).applying(.init(paletteColors: [.white]))
+    let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)!.withSymbolConfiguration(config)!
+    let s = icon.size, k = 440 / max(s.width, s.height)
+    let w = s.width * k, h = s.height * k
+    icon.draw(in: NSRect(x: (size - w) / 2, y: (size - h) / 2 + 40, width: w, height: h))
     NSGraphicsContext.restoreGraphicsState()
     // JPEG: fully opaque, no alpha channel (App Store Connect's images take none)
     return rep.representation(using: .jpeg, properties: [.compressionFactor: 0.95])!
 }
 
-for (name, n) in [("small", 1), ("medium", 2), ("large", 3)] {
+for (name, symbol) in [("small", "cup.and.saucer.fill"), ("medium", "birthday.cake.fill"), ("large", "gift.fill")] {
     let url = URL(fileURLWithPath: out).appendingPathComponent("tip-\(name).jpg")
-    try! image(hearts: n).write(to: url)
+    try! image(symbol: symbol).write(to: url)
     print(url.path)
 }
