@@ -107,7 +107,7 @@ struct SettingsView: View {
             }
             .readableColumn()
             .background(Color.page.ignoresSafeArea())
-            .navigationTitle("Hovir Settings")  // App Review (5.2.5): not to be taken for iOS's Settings
+            .navigationTitle("Settings")
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
