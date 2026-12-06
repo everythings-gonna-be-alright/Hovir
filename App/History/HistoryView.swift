@@ -952,14 +952,14 @@ struct EntryHeadline: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             // a memo's paragraphs run on in the list: no blank line eating one of its two
             Text(text.replacingOccurrences(of: "\n\n", with: " "))
-                .font(.body)
+                .font(.subheadline)  // 15 pt, as Mail's rows: more of what was said fits in two lines
                 .lineLimit(2)
                 // Select mode narrows the row and a two-line headline wraps differently: crossfaded, not animated
                 // line by line (words flew between the lines)
                 .contentTransition(.opacity)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(date.formatted(.dateTime.hour().minute()))
-                .font(.subheadline)
+                .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
