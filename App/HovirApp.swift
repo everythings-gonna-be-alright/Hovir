@@ -561,7 +561,7 @@ enum DemoArticle {
 #endif
 
 /// A tab's screen coming in when its tab is picked: it slides in from the side of the tab left (from the right
-/// when going right), fading in, instead of the system's instant swap (only the fade with Reduce Motion on).
+/// when going right), drawn whole all the way (no fade), instead of the system's instant swap (still with Reduce Motion on).
 private struct TabEntrance: ViewModifier {
     let selected: Bool
     /// 1: in from the right, -1: from the left
@@ -571,7 +571,6 @@ private struct TabEntrance: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(shown ? 1 : 0)
             .offset(x: shown || reduceMotion ? 0 : from * 70)
             // a tab's first visit: its screen is made already picked, so no change comes
             .onAppear { if selected && !shown { comeIn() } }

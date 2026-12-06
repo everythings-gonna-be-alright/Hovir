@@ -156,8 +156,8 @@ header cards (`SettingsIntro`, always tinted glass).
   rows, grey headings and its own separators. (Rows folded to nothing don't work either: a List row won't shrink
   below its minimum height.)
 - **Search.** A real Liquid Glass capsule (`.glass(in:interactive:)`), not the cards' lite glass.
-- **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fading in (from the right going
-  right; `TabEntrance` in `HovirApp.swift`; the fade only with Reduce Motion), not the system's instant swap. Every
+- **Tab switches.** A tab's screen slides in 70 pt from the side of the tab left, fully drawn, no fade (from the right going
+  right; `TabEntrance` in `HovirApp.swift`; no motion with Reduce Motion), not the system's instant swap. Every
   switch goes through `go(_:)`, which remembers the tab left (`tabFrom`).
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
