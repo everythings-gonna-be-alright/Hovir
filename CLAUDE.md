@@ -81,7 +81,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   has a 2–6 word detail line, no paragraphs). Settings pages are
   built only from `SettingsHome.swift`'s parts (`SettingsPage`, `SettingsSection`, `SettingsRow`…), never `Form`; icons
   are white SF Symbols on Apple-style bright circles (`SettingsGlyph`, `SettingsTint`: colour for the most important
-  settings, grey for the rest), cards flat (`settingsSurface()`, no glass), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
+  settings, grey for the rest), cards Liquid Glass blurring the page's light (`settingsSurface()`), never a white glyph on a solid coloured square (App Review 5.2.5). Every user-facing string gets a Ukrainian translation in
   the `.xcstrings` catalog (keep its formatting: `json.dumps(…, ensure_ascii=False, indent=2)`).
 - Privacy is a feature: no network requests except what the user starts (a shared page, a voice download).
   ONNX Runtime's telemetry is switched off in `OnnxSession.mm`; keep it that way.

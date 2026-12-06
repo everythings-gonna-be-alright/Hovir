@@ -12,9 +12,10 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings cards
   `Radius.card + 4`).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
-- **Surfaces.** Content sits on flat surfaces: a soft solid fill on the page colour (`Color.page`), no glass, shadow
-  or gradient (`settingsSurface()`, History's flat bubbles). Liquid Glass (`.glass(in:)`) is only for controls
-  floating above content: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
+- **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
+  before iOS 26). They blur the page's coloured light behind them, with no extra shadow or gradient. The intro and
+  status blocks are the same glass, tinted with their colour. History's bubbles stay flat. Controls floating above
+  content are glass too: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass. Plain boxes: no red badges, nothing hidden behind an icon where
   scrolling works.
 - **Large screens.** Every screen's scroll view gets `.readableColumn()`; screens that split use `Panes`
@@ -66,8 +67,8 @@ these, not `Form` or `List`:
 |---|---|
 | `SettingsPage(title) { … }` | a sub-page: scroll view, page colour, readable column, large title (content starts at the main page's height) |
 | `SettingsPage(title, area:)` / `.settingsBackground(area)` | one light for all of Settings (`SettingsBackdrop`): the main screen's light (`ButtonLight`, still and dimmed) rising from the bottom, **grey** on the main page and the area's colour on each sub-page (Dictation blue, Recordings red, Translation green, Voice violet, Keyboard amber, History teal). The colour changes by a 0.7 s cross-fade, never a cut: opening Settings fades the main screen's blue to grey, and opening or leaving a page fades between colours. Pages don't bring a light of their own, so nothing slides in. |
-| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt) and one sentence on what the page is for, on a soft diagonal wash of the area's colour (16 % → 7 % light, 26 % → 12 % dark) |
-| `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a flat card of rows, a one-sentence footer (only when needed) |
+| `SettingsIntro(symbol, color, text)` | the block at the top of every sub-page: the area's icon (44 pt) and one sentence on what the page is for, on glass tinted with the area's colour (18 % light, 30 % dark) |
+| `SettingsSection(header, beta:) { rows } footer: { Text }` | a small-capitals heading (when it adds meaning), a glass card of rows, a one-sentence footer (only when needed) |
 | `SettingsRow(title, detail, symbol, color) { value }` | icon, name, a 2–6 word detail (every sub-page row), current value, chevron when it opens a page |
 | `SettingsToggle`, `SettingsPicker`, `SettingsChoice` | a switch (brand-tinted), a choice in a menu, one of a few (blue tick) |
 | `SettingsAction(…, destructive:)` | does something; destructive rows are red with a bin and are always confirmed first |
@@ -79,8 +80,8 @@ Rules:
 
 - **Main page.** One compact card: a row per area, with its name and what it's set to, and no detail lines (the
   page itself explains). Then Support, then About.
-- **The setup status stands apart, quietly** (`SetupStatusRow`): its own card, first under About, on a pale wash
-  of its colour (10 % light, 16 % dark) instead of the grey card. **Green**, with a seal: "Ready to dictate".
+- **The setup status stands apart, quietly** (`SetupStatusRow`): its own card, first under About, on glass tinted
+  with its colour (14 % light, 22 % dark). **Green**, with a seal: "Ready to dictate".
   **Amber**, with "!": "Almost ready – Still to do: …" and the next step as a small amber capsule (Set Up, Allow, Get),
   or the download's percentage. It isn't a solid block, so it doesn't compete with the content.
 - **Names.** The tab is "Settings"; the main page's title is "Hovir Settings" (whose settings these are). Above all, the

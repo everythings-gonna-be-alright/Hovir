@@ -183,7 +183,7 @@ struct TipJarSection: View {
             .background(alignment: .topTrailing) { if sparkles { Sparkles() } }
         return Group {
             if card {
-                content.settingsSurface(cornerRadius: TipCard.corner)  // flat, as every Settings card
+                content.settingsSurface(cornerRadius: TipCard.corner)  // glass, as every Settings card
             } else {
                 Section { content.listRowInsets(EdgeInsets()) }
             }
