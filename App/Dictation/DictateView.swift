@@ -231,10 +231,8 @@ struct DictateView: View {
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
                 if let pair = Bridge.translatePairs.first(where: { $0.id == service.translatePair }) {
-                    // translation on: say which two languages, and how the conversation works
-                    Label(pair.name, systemImage: "translate")
-                        .font(.label)
-                        .foregroundStyle(Color.brand)
+                    // translation on: which two languages, as a glass chip that opens the languages
+                    PairBadge(name: pair.name) { showPairs = true }
                         .padding(.bottom, Space.xs)
                 }
                 if !listening {
@@ -916,5 +914,45 @@ struct HoldButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in pressed(down) }
+    }
+}
+
+/// The translation pair on the main screen: a glass chip, the conversation's green translate icon, the two languages
+/// with the swap arrows between them, and a chevron: a tap opens the languages (as holding Translate does).
+private struct PairBadge: View {
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        let sides = name.components(separatedBy: " ⇄ ")
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "translate")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(HistoryView.tint(.conversation).gradient, in: .circle)
+                Text(sides.first ?? name)
+                if sides.count == 2 {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                    Text(sides[1])
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.tertiary)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .padding(.leading, 5)
+            .padding(.trailing, 12)
+            .frame(height: 34)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glass(in: Capsule(), interactive: true)
+        .accessibilityLabel(name)
+        .accessibilityHint("Choose the languages".localized)
     }
 }
