@@ -9,15 +9,16 @@ import SwiftUI
 /// The icon colours of Settings: bright and opaque, to sit behind a white symbol (each readable with white on it in
 /// light and dark). Each area keeps its colour on every page. Text and values stay in the app's own colours.
 enum SettingsTint {
-    static let blue = Color.dynamic(light: 0x2F7BF5, dark: 0x3D8BFF)
-    static let indigo = Color.dynamic(light: 0x5B5FE8, dark: 0x6E72F5)
-    static let violet = Color.dynamic(light: 0x9B5DE5, dark: 0xA96DF2)
-    static let pink = Color.dynamic(light: 0xE8508F, dark: 0xF0609C)
-    static let red = Color.dynamic(light: 0xEF4B42, dark: 0xF85A50)
-    static let amber = Color.dynamic(light: 0xF57C1F, dark: 0xFF8A30)
-    static let green = Color.dynamic(light: 0x22A45D, dark: 0x2DB86A)
-    static let teal = Color.dynamic(light: 0x1396B0, dark: 0x1FA8C2)
-    static let grey = Color.dynamic(light: 0x8A8A94, dark: 0x7A7A84)
+    static let blue = Color.dynamic(light: 0x0A6CFF, dark: 0x1A7DFF)
+    static let indigo = Color.dynamic(light: 0x4B3BFF, dark: 0x5E50FF)
+    static let violet = Color.dynamic(light: 0x8A2BFF, dark: 0x9B45FF)
+    static let pink = Color.dynamic(light: 0xFF1F6E, dark: 0xFF3A80)
+    static let red = Color.dynamic(light: 0xFF2D20, dark: 0xFF3B30)
+    static let amber = Color.dynamic(light: 0xFF7A00, dark: 0xFF8A00)
+    static let green = Color.dynamic(light: 0x00B84A, dark: 0x14CC5C)
+    static let teal = Color.dynamic(light: 0x00A6D6, dark: 0x0DB8E6)
+    /// the less important rows: quiet, so the coloured ones lead
+    static let grey = Color.dynamic(light: 0x9A9AA1, dark: 0x6C6C73)
 }
 
 /// A settings page: its cards in a scroll view on the page colour, in the readable column, its title inline.
@@ -191,8 +192,8 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A row's icon: a white SF Symbol (filled variant) on a bright circle of its colour, lit softly from the top (a white
-/// sheen, 28 % to 0): no edge, shadow or glass. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
+/// A row's icon: a white SF Symbol (filled variant) on a solid, fully saturated circle of its colour (no pastel, no
+/// sheen, edge, shadow or glass). Colour for the settings that matter most; grey for the rest. Always a circle: never a rounded square (iOS Settings' tiles, App Review 5.2.5).
 struct SettingsGlyph: View {
     static let size: CGFloat = 30
     let symbol: String
@@ -205,12 +206,7 @@ struct SettingsGlyph: View {
             .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.size, height: Self.size)
-            .background {
-                // the colour, with a soft light from the top: depth without a border or glass
-                Circle().fill(color)
-                    .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0)],
-                                                          startPoint: .top, endPoint: .bottom)))
-            }
+            .background(color, in: .circle)
             .accessibilityHidden(true)
     }
 }

@@ -40,7 +40,7 @@ struct SpeechLanguagesSection: View {
         case .installed:
             // the languages, a green ✓, and a bin (asked first, the question names them)
             HStack(spacing: 14) {
-                SettingsGlyph(symbol: "globe", color: SettingsTint.indigo)
+                SettingsGlyph(symbol: "globe", color: SettingsTint.grey)
                 Text(verbatim: Self.title(m)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTint.green)
@@ -58,7 +58,7 @@ struct SpeechLanguagesSection: View {
         case .notInstalled, .failed:
             Button { store.download(m) } label: {
                 HStack(spacing: 14) {
-                    SettingsGlyph(symbol: "globe", color: SettingsTint.indigo)
+                    SettingsGlyph(symbol: "globe", color: SettingsTint.grey)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: Self.title(m)).foregroundStyle(.primary)
                         if case .failed(let why) = store.status(of: m) {

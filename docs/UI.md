@@ -26,26 +26,29 @@ Hovir uses SF Symbols only, following Apple's [icon guidelines](https://develope
 simple, recognisable shapes, one consistent weight and size per context, and meaning that matches the system's.
 Icons are **bright and clear**: you can tell them apart at a glance, by colour and by shape.
 
-- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a bright 30 pt **circle** of its
-  colour, lit softly from the top (a white sheen, 28 % to 0) for depth. No edge, shadow or glass.
+- **Row icons** (`SettingsGlyph`): a white symbol (14 pt semibold, monochrome) on a solid 30 pt **circle** of its
+  colour. Colours are fully saturated, never pastel: no tint, sheen, edge, shadow or glass.
 - **Always a circle.** Never a rounded square: white-on-coloured-square tiles are iOS Settings' look, and App Review
   rejected that under guideline 5.2.5.
-- **Colours** (`SettingsTint`): one harmonious set at the same brightness, each tested with white on it in light and
-  dark mode.
+- **Colour means importance.** Only the settings that matter most get a bright colour: each area on the main
+  page, and on a sub-page its main switch or choice (Language, Fix Mistakes, Keep Recordings, Languages, Natural
+  Voice, the Ukrainian voice, Layout, Keep History). Everything secondary has a **grey** icon: Stop After Silence,
+  Copy When Finished, Word Replacements, the keyboard's options and slots, voice pickers, Preview, Storage, About's
+  rows. Destructive actions are red. A page should have one or two coloured icons, so they lead the eye.
+- **Colours** (`SettingsTint`), bright and checked with white on top in light and dark mode:
 
   | Tint | Light / dark | Used for |
   |---|---|---|
-  | blue | `#2F7BF5` / `#3D8BFF` | Dictation, Language, Languages |
-  | indigo | `#5B5FE8` / `#6E72F5` | More Languages, Privacy |
-  | violet | `#9B5DE5` / `#A96DF2` | Voice, Fix Mistakes, Autocorrect, Your Voices |
-  | pink | `#E8508F` / `#F0609C` | Acknowledgements, Mic Key Color, the tip heart |
-  | red | `#EF4B42` / `#F85A50` | Recordings, destructive actions |
-  | amber | `#F57C1F` / `#FF8A30` | Keyboard, Stop After Silence, Welcome Tour, the Ukrainian voice, "almost ready" |
-  | green | `#22A45D` / `#2DB86A` | Translation, Preview, Predictive Text, Word Replacements, "ready" |
-  | teal | `#1396B0` / `#1FA8C2` | History, Copy When Finished, Key Haptics, the voice pickers |
-  | grey | `#8A8A94` / `#7A7A84` | neutral facts only: Source Code |
+  | blue | `#0A6CFF` / `#1A7DFF` | Dictation, Language, Translation › Languages |
+  | red | `#FF2D20` / `#FF3B30` | Recordings, Keep Recordings, destructive actions |
+  | green | `#00B84A` / `#14CC5C` | Translation, "ready" |
+  | violet | `#8A2BFF` / `#9B45FF` | Voice, Natural Voice, Fix Mistakes |
+  | amber | `#FF7A00` / `#FF8A00` | Keyboard, Layout, the Ukrainian voice, "almost ready" |
+  | teal | `#00A6D6` / `#0DB8E6` | History, Keep History |
+  | indigo, pink | `#4B3BFF` / `#5E50FF`, `#FF1F6E` / `#FF3A80` | spare, for a new area; pink for the tip heart |
+  | grey | `#9A9AA1` / `#6C6C73` | every secondary row |
 
-  An area keeps its colour on every page (the keyboard is amber everywhere). Rows next to each other differ in colour.
+  An area keeps its colour on every page (the keyboard is amber everywhere).
 - **Prefer the filled variant** (`keyboard.fill`, `speaker.wave.2.fill`) with simple, bold shapes that read in white
   at 14 pt. Newer symbols beat older near-duplicates (`arrow.trianglehead.swap`,
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
