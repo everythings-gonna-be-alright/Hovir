@@ -768,13 +768,21 @@ struct ListenView: View {
         let marked = current && session.lines.count > 1 && (!recording || session.state == .playing)
         let translated = model.target == nil ? nil : session.translations[i]
         let shown = translated ?? original
-        let font: Font = i == 0 && !session.article.title.isEmpty ? .title2.weight(.bold) : .body
+        let isTitle = i == 0 && !session.article.title.isEmpty
+        // the headline: large and rounded, under the site it's from in small violet capitals (History's article colour)
+        let font: Font = isTitle ? .system(.title, design: .rounded, weight: .bold) : .body
         let colour: Color = .primary
         // a paragraph longer than a screenful: the sentence being spoken stays in full colour, the rest dimmer,
         // so the place isn't lost on the card
         let reading = current && !recording && mark == nil && shown.count > 400 && ReadingSession.sentences(shown).count > 1
             ? session.sentenceRange(spoken, inLine: i, shown: shown) : nil
         return VStack(alignment: .leading, spacing: 6) {
+            if isTitle, let site = Self.site(session.article.url) {
+                Text(site.uppercased())
+                    .font(.caption.weight(.semibold))
+                    .kerning(1.2)
+                    .foregroundStyle(HistoryView.color(.article))
+            }
             Text(reading.map { Self.reading(shown, sentence: $0) }
                  ?? Self.marked(shown, range: mark.flatMap { session.sentenceRange($0, inLine: i, shown: shown) }))
                 .font(font)
@@ -792,6 +800,12 @@ struct ListenView: View {
         .padding(.horizontal, -12)
         .contentShape(.rect)
         .animation(.smooth, value: marked)
+    }
+
+    /// The site an article is from, as the headline's kicker: "anthropic.com" (no "www."); nil for text with no page.
+    static func site(_ url: URL?) -> String? {
+        guard let host = url?.host(), !host.isEmpty else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
     /// The paragraph being read: the sentence being spoken in full colour, the rest of the paragraph dimmer.
