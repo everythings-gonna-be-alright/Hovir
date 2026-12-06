@@ -20,7 +20,7 @@ struct OnboardingView: View {
     private static let keyboardStep = 3
     private static let tryStep = 4
     private static let voicesStep = 5
-    @ObservedObject private var natural = NaturalVoice.shared
+    @ObservedObject private var kokoro = KokoroVoice.shared
     @ObservedObject private var holos = HolosVoice.shared
     @ObservedObject private var models = SpeechModelStore.shared
     /// The iPhone's own language when it's one Hovir downloads (Spanish, Italian, Portuguese, French, German), and
@@ -35,11 +35,22 @@ struct OnboardingView: View {
     /// the voices ticked on the voices step (both, unless one is unticked): only those are downloaded
     /// the Hovir keyboard came up on the try page (switched to with the globe)
     @State private var hovirUp = false
-    @State private var wantNatural = true
+    @State private var wantKokoro = true
     @State private var wantHolos = true
-    /// the Ukrainian voice is offered only in Ukraine or with Ukrainian on the iPhone (Bridge.offersUkrainianVoice)
-    private static let offersHolos = Bridge.offersUkrainianVoice(region: Locale.current.region?.identifier,
-                                                                 preferred: Locale.preferredLanguages)
+    /// the enhanced voices for where the iPhone is (Bridge.enhancedVoicesOffered): Ukrainian in Ukraine or with
+    /// Ukrainian on the iPhone, English in the US; none, and the voices page is skipped
+    private static let enhanced: [String] = {
+        var region = Locale.current.region?.identifier
+        #if DEBUG
+        // HOVIR_REGION=US: the tour as in that country (simulator screenshots)
+        if let r = ProcessInfo.processInfo.environment["HOVIR_REGION"] { region = r }
+        #endif
+        return Bridge.enhancedVoicesOffered(region: region, preferred: Locale.preferredLanguages)
+    }()
+    private static var offersHolos: Bool { enhanced.contains("uk") }
+    private static var offersKokoro: Bool { enhanced.contains("en") }
+    /// the voices page is in the tour: an enhanced voice exists for this iPhone's region or language
+    private static var showsVoices: Bool { !enhanced.isEmpty }
     /// the try step's text field: what was typed or dictated into it, and whether it has the keyboard
     @State private var tried = ""
     @FocusState private var tryFocused: Bool
@@ -58,7 +69,9 @@ struct OnboardingView: View {
                 .accessibilityLabel("Back")
                 .opacity(step > 0 ? 1 : 0)
                 .disabled(step == 0)
-                TourProgress(step: step, steps: Self.steps)
+                // the voices page left out: one dot fewer
+                TourProgress(step: Self.showsVoices || step < Self.voicesStep ? step : step - 1,
+                             steps: Self.showsVoices ? Self.steps : Self.steps - 1)
                     .padding(.horizontal, 12)
                 // skipped: the main screen's setup card picks up what's left (finished: no card)
                 Button("Skip") { UserDefaults.standard.set(true, forKey: "tourSkipped"); onDone() }
@@ -222,7 +235,7 @@ struct OnboardingView: View {
     }
 
     /// a voice that isn't on this iPhone and isn't downloading: offered
-    private static func offered(_ status: NaturalVoice.Status) -> Bool {
+    private static func offered(_ status: KokoroVoice.Status) -> Bool {
         switch status {
         case .notInstalled, .failed: true
         default: false
@@ -236,12 +249,12 @@ struct OnboardingView: View {
         }
     }
 
-    private var naturalStatus: NaturalVoice.Status {
+    private var kokoroStatus: KokoroVoice.Status {
         #if DEBUG
         // HOVIR_VOICE_OFFER: show the step as before the download (simulator screenshots)
         if ProcessInfo.processInfo.environment["HOVIR_VOICE_OFFER"] != nil { return .notInstalled }
         #endif
-        return natural.status
+        return kokoro.status
     }
 
     private var holosStatus: HolosVoice.Status {
@@ -252,41 +265,45 @@ struct OnboardingView: View {
     }
 
     /// some voice is still to download
-    private var voicesOffered: Bool { Self.offered(naturalStatus) || (Self.offersHolos && Self.offered(holosStatus)) }
+    private var voicesOffered: Bool {
+        (Self.offersKokoro && Self.offered(kokoroStatus)) || (Self.offersHolos && Self.offered(holosStatus))
+    }
 
-    /// Optional: the natural voice (translations, web pages) and the Ukrainian one (Holos), downloaded together.
+    /// Optional: the enhanced voice for where the iPhone is (Ukrainian, English in the US; both for a Ukrainian
+    /// speaker there), and where the rest are: Settings › Voice (a Ukrainian in the US who needs the other one).
     private var voices: some View {
         StepLayout(symbol: "speaker.wave.3.fill", tile: .orange, title: "Hear it aloud",
                    text: "Natural voices read translations and web pages, right on your iPhone.") {
             VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 16) {
-                    VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "Natural voice",
-                             text: "English and other languages.", mb: NaturalVoice.downloadMB,
-                             state: Self.rowState(naturalStatus), selected: $wantNatural)
                     if Self.offersHolos {
-                        VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Ukrainian voice",
+                        VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Enhanced Ukrainian Voice",
                                  text: "Holos, made for Ukrainian. Beta.", mb: HolosVoice.downloadMB,
                                  state: Self.rowState(holosStatus), selected: $wantHolos)
+                    }
+                    if Self.offersKokoro {
+                        VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "Enhanced English Voice",
+                                 text: "Kokoro, clear and natural", mb: KokoroVoice.downloadMB,
+                                 state: Self.rowState(kokoroStatus), selected: $wantKokoro)
                     }
                 }
                 .padding(20)
                 .glass(in: .rect(cornerRadius: Radius.card))
-                .animation(.smooth, value: natural.status)
+                .animation(.smooth, value: kokoro.status)
                 .animation(.smooth, value: holos.status)
 
-                if voicesOffered {
-                    Text("Tick the ones you want. You can get them later in Settings › Voice.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(voicesOffered ? "Tick the ones you want. Voices for other languages are in Settings › Voice."
+                                   : "Voices for other languages are in Settings › Voice.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 24)
         }
     }
 
-    private static func rowState(_ status: NaturalVoice.Status) -> VoiceRow.State {
+    private static func rowState(_ status: KokoroVoice.Status) -> VoiceRow.State {
         if case .downloading(let p) = status { return .downloading(p) }
         return status == .installed ? .ready : .offered
     }
@@ -298,12 +315,16 @@ struct OnboardingView: View {
 
     /// a ticked voice is still to download
     private var voicesChosen: Bool {
-        (wantNatural && Self.offered(naturalStatus)) || (Self.offersHolos && wantHolos && Self.offered(holosStatus))
+        (Self.offersKokoro && wantKokoro && Self.offered(kokoroStatus))
+            || (Self.offersHolos && wantHolos && Self.offered(holosStatus))
     }
 
     /// The ticked voices that aren't here yet. The Ukrainian one becomes the voice for Ukrainian, the male blend.
     private func downloadVoices() {
-        if wantNatural && Self.offered(natural.status) { natural.download() }
+        if Self.offersKokoro && wantKokoro && Self.offered(kokoro.status) {
+            kokoro.enabled = true
+            kokoro.download()
+        }
         if Self.offersHolos && wantHolos && Self.offered(holos.status) {
             holos.voice = "male"
             holos.enabled = true
@@ -506,8 +527,11 @@ struct OnboardingView: View {
     /// has the right transition (set in the same update, it would still slide the old way).
     private func turn(by delta: Int) {
         forward = delta > 0
+        var to = step + delta
+        // no enhanced voice for this iPhone's region or language: past the voices page
+        if to == Self.voicesStep && !Self.showsVoices { to += delta > 0 ? 1 : -1 }
         DispatchQueue.main.async {
-            withAnimation(.smooth) { step += delta }
+            withAnimation(.smooth) { step = to }
         }
     }
 

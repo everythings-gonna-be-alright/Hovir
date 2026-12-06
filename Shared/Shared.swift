@@ -141,6 +141,15 @@ enum Bridge {
         region == "UA" || preferred.contains { Locale(identifier: $0).language.languageCode?.identifier == "uk" }
     }
 
+    /// The enhanced voices the tour offers, by where the iPhone is: Ukrainian (HolosTTS) as above, English (Kokoro,
+    /// whose voices are American) in the US. None elsewhere: the tour skips its voices page.
+    static func enhancedVoicesOffered(region: String?, preferred: [String]) -> [String] {
+        var out: [String] = []
+        if offersUkrainianVoice(region: region, preferred: preferred) { out.append("uk") }
+        if region == "US" { out.append("en") }
+        return out
+    }
+
     /// The keyboard's languages once a speech model is downloaded: chosen by hand, kept as they are; never chosen,
     /// pinned to the default with the iPhone's own language counted in if it came with this download (English and
     /// it), not the download's other languages (they're switched on in Settings › Keyboard).

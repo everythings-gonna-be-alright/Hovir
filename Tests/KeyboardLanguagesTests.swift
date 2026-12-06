@@ -54,6 +54,17 @@ struct KeyboardLanguagesTests {
         #expect(!Bridge.offersUkrainianVoice(region: nil, preferred: []))
     }
 
+    /// The tour's enhanced voices: Ukrainian (HolosTTS) as above, English (Kokoro, American voices) in the US; both
+    /// for a Ukrainian speaker there; none elsewhere (the page is skipped, Settings › Voice has them all).
+    @Test func whichEnhancedVoicesTheTourOffers() {
+        #expect(Bridge.enhancedVoicesOffered(region: "UA", preferred: ["uk-UA"]) == ["uk"])
+        #expect(Bridge.enhancedVoicesOffered(region: "US", preferred: ["en-US"]) == ["en"])
+        #expect(Bridge.enhancedVoicesOffered(region: "US", preferred: ["uk-US", "en-US"]) == ["uk", "en"])
+        #expect(Bridge.enhancedVoicesOffered(region: "GB", preferred: ["en-GB"]) == [])
+        #expect(Bridge.enhancedVoicesOffered(region: "FR", preferred: ["fr-FR"]) == [])
+        #expect(Bridge.enhancedVoicesOffered(region: nil, preferred: []) == [])
+    }
+
     /// A download's languages don't all join the keyboard: only the iPhone's own (with English), when nothing
     /// was chosen yet. A Spanish iPhone getting Spanish, Italian, Portuguese: Spanish and English.
     @Test func aDownloadAddsOnlyTheLocalLanguage() {

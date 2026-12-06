@@ -33199,6 +33199,98 @@
           }
         }
       }
+    },
+    "Tick the ones you want. Voices for other languages are in Settings › Voice.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позначте потрібні. Голоси для інших мов: Параметри › Голос."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca las que quieras. Las voces de otros idiomas están en Ajustes › Voz."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona quelle che vuoi. Le voci per altre lingue sono in Impostazioni › Voce."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marque as que quiser. Vozes para outros idiomas ficam em Ajustes › Voz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marque as que quiser. As vozes para outras línguas estão em Definições › Voz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cochez celles que vous voulez. Les voix d’autres langues sont dans Réglages › Voix."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die gewünschten aus. Stimmen für andere Sprachen findest du unter Einstellungen › Stimme."
+          }
+        }
+      }
+    },
+    "Voices for other languages are in Settings › Voice.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голоси для інших мов: Параметри › Голос."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las voces de otros idiomas están en Ajustes › Voz."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le voci per altre lingue sono in Impostazioni › Voce."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vozes para outros idiomas ficam em Ajustes › Voz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As vozes para outras línguas estão em Definições › Voz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les voix d’autres langues sont dans Réglages › Voix."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stimmen für andere Sprachen findest du unter Einstellungen › Stimme."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
