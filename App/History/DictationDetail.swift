@@ -13,6 +13,9 @@ struct DictationDetail: View {
     @State private var copied = false
     @State private var confirmDelete = false
     @State private var rewriting = false
+    @Environment(\.colorScheme) private var scheme
+    /// the scroll view's height: the page fills at least that, so the text's card reaches the bottom
+    @State private var visibleHeight: CGFloat = 0
     @ObservedObject private var nowPlaying = NowPlaying.shared
     @ObservedObject private var queue = ListeningQueue.shared
 
@@ -26,9 +29,7 @@ struct DictationDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                SettingsIntro(title: kindName, symbol: HistoryView.icon(item.kind), color: HistoryView.tint(item.kind),
-                              text: item.date.formatted(date: .long, time: .shortened))
-                info
+                overview
                 actions
                 VStack(alignment: .leading, spacing: 20) {
                     SavedText(text: item.text, headline: item.kind == .article)
@@ -37,12 +38,16 @@ struct DictationDetail: View {
                     }
                 }
                 .padding(16)
+                // the text's card takes all the room left on the screen, even for one word
+                .frame(maxHeight: .infinity, alignment: .top)
                 .settingsSurface()
             }
             .padding(.horizontal, Space.l)
             .padding(.top, 8)
             .padding(.bottom, 24)
+            .frame(minHeight: visibleHeight, alignment: .top)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             .readableColumn()
         .settingsBackground(HistoryView.area(item.kind))
         // its name is in the intro block; the bar shows it once the block has scrolled away (as Settings' pages)
@@ -67,10 +72,30 @@ struct DictationDetail: View {
         .sheet(isPresented: $rewriting) { RewriteView(original: item.text) }
     }
 
-    /// Its facts, one a row as Settings' rows (a grey icon, the name, the value): language, length or source, words.
-    /// What it is and when are in the intro above.
-    private var info: some View {
-        SettingsCard {
+    /// What it is and its facts, one card: on top, tinted in its kind's colour, the kind's icon, name, date and time
+    /// (as Settings' intro blocks); under it, clear glass, a Settings row per fact (Language, Length or Source, Words).
+    private var overview: some View {
+        let tint = HistoryView.tint(item.kind)
+        return VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Image(systemName: HistoryView.icon(item.kind))
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(tint.gradient, in: .circle)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(kindName)
+                        .font(.title2.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(item.date.formatted(date: .long, time: .shortened))
+                        .font(.subheadline)
+                        .foregroundStyle(.primary.opacity(0.75))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(16)
+            .background(tint.opacity(scheme == .dark ? 0.30 : 0.18))
             if !item.lang.isEmpty {
                 fact("Language", Bridge.languageName(item.lang), symbol: "globe")
                 SettingsDivider()
@@ -85,6 +110,8 @@ struct DictationDetail: View {
             }
             fact("Words", "\(words)", symbol: "textformat.size")
         }
+        .clipShape(.rect(cornerRadius: Radius.card + 4, style: .continuous))
+        .settingsSurface()
     }
 
     private func fact(_ label: String, _ value: String, symbol: String) -> some View {
@@ -98,26 +125,64 @@ struct DictationDetail: View {
     private var actions: some View {
         GlassGroup(spacing: 10) {
             HStack(spacing: 10) {
-                Button { NowPlaying.shared.open(.saved(item)) } label: {
-                    Label(item.recording != nil ? "Play" : "Listen", systemImage: "play.fill")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .glass(in: Capsule(), tint: Color.brand, interactive: true)
-                        .contentShape(Capsule())   // the whole pill takes the tap, not only its label
-                }
+                Button { NowPlaying.shared.open(.saved(item)) } label: { playFace }
+                    .accessibilityLabel(item.recording != nil ? "Play" : "Listen")
                 circle(copied ? "checkmark" : "doc.on.doc", label: "Copy") {
                     UIPasteboard.general.string = item.text
                     copied.toggle()
                 }
-                ShareLink(item: item.text) { circleFace("square.and.arrow.up") }
-                    .accessibilityLabel("Share")
+                share
                 if Rewriter.isAvailable {
                     circle("wand.and.stars", label: "Rewrite") { rewriting = true }
                 }
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// The main action, made to be tapped: the play symbol in a white disc at the pill's left, its name, and a
+    /// recording's length; blue glass with a soft glow of its own colour under it.
+    private var playFace: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Color.brand)
+                .offset(x: 1)   // the triangle's weight sits left of its frame: centred by eye
+                .frame(width: 36, height: 36)
+                .background(.white, in: .circle)
+            Text((item.recording != nil ? "Play" : "Listen").localized)
+                .font(.headline)
+            Spacer(minLength: 0)
+            if item.recording != nil, item.duration > 0 {
+                Text(Duration.seconds(item.duration.rounded()).formatted(.time(pattern: .minuteSecond)))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .opacity(0.85)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 8)
+        .padding(.trailing, 18)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .glass(in: Capsule(), tint: Color.brand, interactive: true)
+        .shadow(color: Color.brand.opacity(0.45), radius: 14, y: 6)
+        .contentShape(Capsule())   // the whole pill takes the tap, not only its label
+    }
+
+    /// Share: the text; with a recording kept, a choice of the text or the audio.
+    @ViewBuilder private var share: some View {
+        if let url = item.recording {
+            Menu {
+                ShareLink(item: item.text) { Label("Text", systemImage: "text.alignleft") }
+                ShareLink(item: url) { Label("Audio", systemImage: "waveform") }
+            } label: {
+                circleFace("square.and.arrow.up")
+            }
+            .accessibilityLabel("Share")
+        } else {
+            ShareLink(item: item.text) { circleFace("square.and.arrow.up") }
+                .accessibilityLabel("Share")
+        }
     }
 
     private func circleFace(_ symbol: String) -> some View {
@@ -134,7 +199,7 @@ struct DictationDetail: View {
             .accessibilityLabel(label.localized)
     }
 
-    /// The rarer actions: edit, queue it, the page it came from, its recording as a file, delete.
+    /// The rarer actions: edit, queue it, the page it came from, delete (its recording is shared from Share).
     private var moreMenu: some View {
         Menu {
             Button("Edit", systemImage: "pencil") { editing = true }
@@ -148,9 +213,6 @@ struct DictationDetail: View {
             }
             if let url = item.url {
                 Link(destination: url) { Label("Original", systemImage: "safari") }
-            }
-            if let url = item.recording {
-                ShareLink(item: url) { Label("Share Recording", systemImage: "waveform") }
             }
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }

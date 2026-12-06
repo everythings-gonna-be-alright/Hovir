@@ -135,11 +135,13 @@ History uses Settings' look and parts; the player (`ListenView`) keeps its own.
   bright set (`HistoryView.tint`): voice note blue, keyboard amber, conversation green, article violet. Select mode
   puts its tick circle before it; nothing else moves.
 - **Filter chips.** Glass capsules with the kind's icon in its colour; the chosen one solid.
-- **An open entry** (`DictationDetail`): the light in its kind's colour (`HistoryView.area`); its intro block
-  (`SettingsIntro`: the kind's icon and name, the date and time) where the title would be, the name in the bar once
-  it has scrolled away (`settingsTitle(_, inIntro: true)`); its facts in a card of Settings rows with grey icons
-  (Language, Length or Source, Words); the glass actions (Listen, Copy, Share, Rewrite); the text and its
-  translation on one glass card.
+- **An open entry** (`DictationDetail`): the light in its kind's colour (`HistoryView.area`). One overview card:
+  its top tinted in the kind's colour (the kind's icon, name, date and time, as an intro block), under it clear
+  glass with a Settings row per fact (grey icons: Language, Length or Source, Words). The kind's name shows in the
+  bar once that card has scrolled away (`settingsTitle(_, inIntro: true)`). Then the actions: Play / Listen, the
+  main one (the play symbol in a white disc, a recording's length, blue glass with a soft blue glow), and clear
+  glass circles for Copy, Share (with a recording kept: a choice of Text or Audio) and Rewrite. Then the text and
+  its translation on one glass card that takes all the room left on the screen, however short the text.
 - **A conversation** (`ConversationDetail`): green light; its intro block (languages · date · phrases); each
   phrase a glass bubble on its speaker's side, the other speaker's tinted blue.
 
