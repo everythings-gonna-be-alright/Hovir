@@ -1085,9 +1085,8 @@ private struct DayCardSurface: View {
     var body: some View {
         switch HistoryLook.current {
         case .grouped:
-            shape.fill(Color(.secondarySystemGroupedBackground))
-                .overlay { if open { shape.fill(Color.brand.opacity(0.22)) } }
-                .cardShadow()  // cut off at the joins with the card's other rows: only its outer edges cast it
+            // Liquid Glass lite; its shadow and rim cut off at the joins with the card's other rows
+            LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .plain: Color.clear
         case .cards:
             shape.fill(.regularMaterial)
@@ -1193,7 +1192,7 @@ private struct HistorySearchField: View {
         .frame(height: 44)
         .contentShape(Capsule())
         .onTapGesture { focused = true }
-        .background { Capsule().fill(Color(.secondarySystemGroupedBackground)).cardShadow() }  // solid: content, not glass
+        .background { LiteGlass(shape: Capsule()) }  // Liquid Glass lite, as History's cards
     }
 }
 

@@ -129,9 +129,10 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 ## History
 
-History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **solid, not glass**
-(the owner's choice; `.environment(\.solidSurfaces, true)`: `settingsSurface()` draws solid cards and
-`settingsBackground` the grouped grey under them): the day cards, the search field, an entry's text and info cards,
+History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **"Liquid Glass lite", not real
+glass** (the owner's choice; `.environment(\.solidSurfaces, true)`: `settingsSurface()` draws `LiteGlass`, a
+see-through fill with a hairline rim lit from the top and a soft shadow only outside it, and `settingsBackground` the
+grouped grey under it; seamless when drawn in slices, unlike real glass): the day cards, the search field, an entry's text and info cards,
 a conversation's bubbles. Glass stays on its controls (chips, toolbar and action buttons, the Undo bar) and on the
 header cards (`SettingsIntro`, always tinted glass).
 
