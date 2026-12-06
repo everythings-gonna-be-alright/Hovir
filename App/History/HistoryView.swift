@@ -3,6 +3,8 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
     @State private var query = ""
+    /// the search field is being typed in: Cancel stands where Select is
+    @FocusState private var searching: Bool
     /// the days opened out of their stacks (this visit)
     @State private var openDays: Set<Date> = []
     /// a day whose cards are tucked under its top card: just opened (they slide out next) or folding back
@@ -332,7 +334,7 @@ struct HistoryView: View {
                 // search as a glass field of its own at the top, as the chips under it (the system's search bar
                 // in the navigation bar was the one plain grey thing on the page)
                 if !history.items.isEmpty {
-                    HistorySearchField(text: $query)
+                    HistorySearchField(text: $query, focused: $searching)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -538,10 +540,19 @@ struct HistoryView: View {
                 }
                 if !selecting && !history.items.isEmpty {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-                    // the filter lives in the chips at the top of the list; here only Select
+                    // the filter lives in the chips at the top of the list; here only Select, or while the search is
+                    // typed in, Cancel in its place (as the system's search bar): the search cleared, the keyboard down
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Select") { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { setSelecting(true) } }
+                        if searching {
+                            Button("Cancel") {
+                                query = ""
+                                searching = false
+                            }
                             .tint(.primary)
+                        } else {
+                            Button("Select") { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { setSelecting(true) } }
+                                .tint(.primary)
+                        }
                     }
                 }
             }
@@ -1432,34 +1443,19 @@ struct SwipeIcon: View {
 
 /// The date filter while it's on, above the list: the days, a tap to change them, × to show every day again.
 /// History's search: a Liquid Glass field (magnifier, text, clear), in the list above the filter chips. While it's
-/// being typed in, Cancel beside it leaves the search (as the system's search bar): the text cleared, the keyboard
-/// down, for when nothing was typed or the search isn't wanted after all.
+/// typed in, the toolbar's Cancel (in Select's place) leaves the search.
 private struct HistorySearchField: View {
     @Binding var text: String
-    @FocusState private var focused: Bool
+    var focused: FocusState<Bool>.Binding
 
     var body: some View {
-        HStack(spacing: 10) {
-            field
-            if focused {
-                Button("Cancel") {
-                    text = ""
-                    focused = false
-                }
-                .font(.body)
-                .foregroundStyle(Color.brand)
-                .buttonStyle(.plain)
-                .fixedSize()
-                .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: focused)
+        field
         #if DEBUG
         // HOVIR_HISTORY_SEARCH=2: the field tapped after 2 s (its Cancel and the keyboard, to screenshot)
         .task {
             guard let s = ProcessInfo.processInfo.environment["HOVIR_HISTORY_SEARCH"], let delay = Double(s) else { return }
             try? await Task.sleep(for: .seconds(delay))
-            focused = true
+            focused.wrappedValue = true
         }
         #endif
     }
@@ -1468,7 +1464,7 @@ private struct HistorySearchField: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("Search dictations", text: $text)
-                .focused($focused)
+                .focused(focused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
             if !text.isEmpty {
@@ -1482,7 +1478,7 @@ private struct HistorySearchField: View {
         .padding(.horizontal, 14)
         .frame(height: 44)
         .contentShape(Capsule())
-        .onTapGesture { focused = true }
+        .onTapGesture { focused.wrappedValue = true }
         .glass(in: Capsule(), interactive: true)  // real Liquid Glass, as the toolbar's buttons
     }
 }
