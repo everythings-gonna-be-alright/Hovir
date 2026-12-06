@@ -90,6 +90,8 @@ final class TipJar: ObservableObject {
 
 /// Settings section: three tip buttons with their local prices, a thank-you once one goes through.
 struct TipJarSection: View {
+    /// a glass card of its own (Hovir Settings' main page), not a Form section
+    var card = false
     @ObservedObject private var jar = TipJar.shared
 
     var body: some View {
@@ -123,8 +125,7 @@ struct TipJarSection: View {
         let sparkles = !jar.tipped
         let ink: Color = .primary
         let soft: Color = .secondary
-        return Section {
-            VStack(alignment: .leading, spacing: 14) {
+        let content = VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     // a supporter gets Hovir's heart badge, and thanks in place of the pitch
                     if jar.tipped {
@@ -179,7 +180,12 @@ struct TipJarSection: View {
             .padding(TipCard.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .topTrailing) { if sparkles { Sparkles() } }
-            .listRowInsets(EdgeInsets())
+        return Group {
+            if card {
+                content.glass(in: .rect(cornerRadius: TipCard.corner, style: .continuous))
+            } else {
+                Section { content.listRowInsets(EdgeInsets()) }
+            }
         }
     }
 }

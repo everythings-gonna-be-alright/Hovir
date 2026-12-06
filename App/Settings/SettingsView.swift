@@ -3,8 +3,8 @@ import SwiftUI
 /// The dictation languages to pick from (shared with the keyboard's): Auto, Ukrainian, English and the downloaded ones.
 var languageOptions: [(code: String, short: String, name: String)] { Bridge.offeredLanguages }
 
-/// Settings as iOS lays them out: the keyboard's setup first, then one row per area (each showing its current
-/// value and opening its own page), support, and about.
+/// Hovir Settings, in Hovir's own look (SettingsHome.swift): what's ready, then a row per area in glass cards (each
+/// saying what it holds and its current value, opening its own page), support, and about.
 struct SettingsView: View {
     @EnvironmentObject private var service: DictationService
     @AppStorage("saveHistory") private var saveHistory = true
@@ -25,112 +25,88 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    NavigationLink { DictationSettings() } label: {
-                        LabeledContent {
-                            Text((languageOptions.first { $0.code == service.langs }?.name ?? "Automatic").localized)
-                        } label: {
-                            SettingsLabel("Dictation", symbol: "mic.fill", color: .blue)
-                        }
-                    }
-                    // voice memos: recording one, and keeping dictations' recordings (from where)
-                    NavigationLink { VoiceMemoSettings() } label: {
-                        LabeledContent {
-                            Text(recordingsOn ? "On".localized : "Off".localized)
-                        } label: {
-                            SettingsLabel("Recordings", symbol: "waveform", color: .red)
-                        }
-                    }
-                    NavigationLink { TranslationSettings() } label: {
-                        LabeledContent {
-                            Text(Bridge.speakTranslation ? "Read Aloud".localized : "Text Only".localized)
-                        } label: {
-                            SettingsLabel("Translation", symbol: "translate", color: .green)
-                        }
-                    }
-                    // the voice reads translations, web pages and History: its own page, not under Translation
-                    NavigationLink { VoiceSettings() } label: {
-                        LabeledContent {
-                            Text(natural.status == .installed && natural.enabled
-                                 ? (NaturalVoice.voices.first { $0.id == natural.voice }?.name ?? "Natural voice".localized)
-                                 : "Apple voice".localized)
-                        } label: {
-                            SettingsLabel("Voice", symbol: "waveform.and.person.filled", color: .orange)
-                        }
-                    }
-                    NavigationLink { KeyboardSettings() } label: {
-                        LabeledContent {
-                            Text(Bridge.keyboardLayout.name)
-                        } label: {
-                            SettingsLabel("Keyboard", symbol: "keyboard.badge.ellipsis", color: .indigo)
-                        }
-                    }
-                    NavigationLink { HistorySettings() } label: {
-                        LabeledContent {
-                            Text(saveHistory ? "On".localized : "Off".localized)
-                        } label: {
-                            SettingsLabel("History", symbol: "clock.arrow.circlepath", color: .gray)
-                        }
-                    }
-                }
+            ScrollView {
+                VStack(spacing: Space.m) {
+                    SetupStatusCard(keyboardReady: keyboardReady)
 
-                TipJarSection()
+                    SettingsHeading("Speak")
+                    SettingsCard {
+                        link(DictationSettings(), "Dictation", detail: "Language, proofreading, words it fixes",
+                             symbol: "mic.fill", color: HistoryView.color(.voiceNote),
+                             value: (languageOptions.first { $0.code == service.langs }?.name ?? "Automatic").localized)
+                        SettingsDivider()
+                        // voice memos: recording one, and keeping dictations' recordings (from where)
+                        link(VoiceMemoSettings(), "Recordings", detail: "Voice memos, and your voice kept with the text",
+                             symbol: "waveform", color: Color.live, value: recordingsOn ? "On".localized : "Off".localized)
+                    }
 
-                Section {
-                    // the keyboard's status, here with the app's other facts: Ready, or Set Up (straight to Hovir's
-                    // page in iOS Settings, where its Keyboards switches are)
-                    if keyboardReady {
-                        LabeledContent {
-                            Label("Ready", systemImage: "checkmark.circle.fill")
-                                .labelStyle(.titleAndIcon)
-                                .foregroundStyle(.secondary)
-                        } label: {
-                            SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
-                        }
-                    } else {
+                    SettingsHeading("Translate & Listen")
+                    SettingsCard {
+                        link(TranslationSettings(), "Translation", detail: "Languages, and reading translations aloud",
+                             symbol: "translate", color: HistoryView.color(.conversation),
+                             value: Bridge.speakTranslation ? "Read Aloud".localized : "Text Only".localized)
+                        SettingsDivider()
+                        // the voice reads translations, web pages and History: its own page, not under Translation
+                        link(VoiceSettings(), "Voice", detail: "Who reads translations, pages and History to you",
+                             symbol: "waveform.and.person.filled", color: HistoryView.color(.article),
+                             value: natural.status == .installed && natural.enabled
+                                ? (NaturalVoice.voices.first { $0.id == natural.voice }?.name ?? "Natural voice".localized)
+                                : "Apple voice".localized)
+                    }
+
+                    SettingsHeading("Keyboard & History")
+                    SettingsCard {
+                        link(KeyboardSettings(), "Keyboard", detail: "Its languages, look and learned words",
+                             symbol: "keyboard", color: HistoryView.color(.keyboard), value: Bridge.keyboardLayout.name)
+                        SettingsDivider()
+                        link(HistorySettings(), "History", detail: "What's kept on this iPhone",
+                             symbol: "clock.arrow.circlepath", color: .secondary,
+                             value: saveHistory ? "On".localized : "Off".localized)
+                    }
+
+                    TipJarSection(card: true).padding(.top, Space.s)
+
+                    SettingsHeading("About")
+                    SettingsCard {
+                        // the welcome tour again, from its first page
                         Button {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                            UserDefaults.standard.set(0, forKey: "onboardingStep")
+                            onboarded = false
                         } label: {
-                            LabeledContent {
-                                Text("Set Up").foregroundStyle(Color.brand)
-                            } label: {
-                                SettingsLabel("Hovir Keyboard", symbol: "keyboard", color: .cyan)
-                            }
+                            SettingsRow(title: "Welcome Tour", symbol: "sparkles", chevron: false)
                         }
-                        .tint(.primary)
+                        .buttonStyle(SettingsRowPress())
+                        SettingsDivider()
+                        NavigationLink { AcknowledgementsView() } label: {
+                            SettingsRow(title: "Acknowledgements", symbol: "doc.text", color: .secondary)
+                        }
+                        .buttonStyle(SettingsRowPress())
+                        SettingsDivider()
+                        Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md")!) {
+                            SettingsRow(title: "Privacy Policy", symbol: "hand.raised.fill", color: .secondary, chevron: false)
+                        }
+                        .buttonStyle(SettingsRowPress())
+                        SettingsDivider()
+                        Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir")!) {
+                            SettingsRow(title: "Source Code", symbol: "chevron.left.forwardslash.chevron.right",
+                                        color: .secondary, chevron: false)
+                        }
+                        .buttonStyle(SettingsRowPress())
                     }
-                    // the welcome tour again, from its first page
-                    Button {
-                        UserDefaults.standard.set(0, forKey: "onboardingStep")
-                        onboarded = false
-                    } label: {
-                        SettingsLabel("Welcome Tour", symbol: "sparkles", color: .brand)
-                    }
-                    .tint(.primary)
-                    NavigationLink {
-                        AcknowledgementsView()
-                    } label: {
-                        SettingsLabel("Acknowledgements", symbol: "doc.text", color: .gray)
-                    }
-                    Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir/blob/main/PRIVACY.md")!) {
-                        SettingsLabel("Privacy Policy", symbol: "hand.raised.fill", color: .blue)
-                    }
-                    .tint(.primary)
-                    Link(destination: URL(string: "https://github.com/everythings-gonna-be-alright/hovir")!) {
-                        SettingsLabel("Source Code", symbol: "chevron.left.forwardslash.chevron.right", color: .black)
-                    }
-                    .tint(.primary)
-                } header: {
-                    Text("About")
-                } footer: {
+
                     Text("Hovir \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · speech recognition by tinyasr · voice by Supertonic")
-                        .frame(maxWidth: .infinity)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                         .padding(.top, Space.s)
                 }
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.xs)
+                .padding(.bottom, Space.xl)
             }
-                .readableColumn()
+            .readableColumn()
+            .background(Color.page.ignoresSafeArea())
             .navigationTitle("Hovir Settings")  // App Review (5.2.5): not to be taken for iOS's Settings
             #if DEBUG
             // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
@@ -441,7 +417,7 @@ private struct TranslationSettings: View {
 
 /// Voice: the one voice that reads everything aloud (translations, web pages, History): the optional natural
 /// voice (download, choice, preview, storage) or Apple's.
-private struct VoiceSettings: View {
+struct VoiceSettings: View {
     /// what the natural voice takes on disk (measured when the page opens)
     @State private var usage: Int64?
     @State private var confirmDelete = false
@@ -924,6 +900,17 @@ private struct HistorySettings: View {
 }
 
 /// iOS Settings-style row label: white symbol on a coloured rounded square.
+extension SettingsView {
+    /// A row opening its page.
+    func link<D: View>(_ destination: D, _ title: String, detail: String, symbol: String, color: Color,
+                       value: String) -> some View {
+        NavigationLink { destination } label: {
+            SettingsRow(title: title, detail: detail, symbol: symbol, color: color) { Text(value) }
+        }
+        .buttonStyle(SettingsRowPress())
+    }
+}
+
 struct SettingsLabel: View {
     let title: String
     let symbol: String
