@@ -114,7 +114,8 @@ struct FullKeyboard: View {
     /// keyboard's height there, ~201 pt; taller keys squeezed the suggestion strip).
     static var keyHeight: CGFloat { KeyboardView.landscape ? 31.6 : 43 }
     static var rowGap: CGFloat { KeyboardView.landscape ? 8.4 : 11 }
-    static let keyRadius: CGFloat = 8.5
+    /// a little rounder than iOS 18's 8.5: iOS 26's softer keys
+    static let keyRadius: CGFloat = 10
     static let sideMargin: CGFloat = 6
     /// The whole keyboard's height (the controller sizes the view to this, so nothing floats above the bottom).
     /// The suggestion strip, which is also the room above the top row for its key callouts (iOS clips anything
@@ -678,8 +679,8 @@ struct FullKeyboard: View {
             .frame(width: width, height: Self.keyHeight)
             // characters: Apple's callout (the key grows a bubble above it with the character); other keys
             // brighten while held
-            .background(fill ?? (isDown ? Color.keyPressed : Color.keyGlass),
-                        in: .rect(cornerRadius: Self.keyRadius))
+            // a Liquid Glass face (the mic key, drawn clear here, has its own)
+            .background(KeyFace(fill: fill ?? (isDown ? Color.keyPressed : Color.keyGlass), rim: fill != .clear))
             .overlay(alignment: .bottomLeading) {
                 if altPanelKey == k, let w = width {
                     // above the key (top row: as high as the room above it allows), its first choice centred on it

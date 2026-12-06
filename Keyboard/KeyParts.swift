@@ -29,6 +29,36 @@ struct FinishingLabel: View {
     }
 }
 
+/// A key's face, as a piece of Liquid Glass: its translucent fill over the keyboard's glass, a soft sheen from the
+/// top, and a fine rim catching the light, bright along the top edge and fading down the sides (dark: a light
+/// edge; light: a white one with a faint shade at the bottom). Drawn flat (a gradient and a stroke), not with
+/// glassEffect: a real glass layer per key, thirty-odd of them, cost the keyboard's memory and frames.
+struct KeyFace: View {
+    let fill: Color
+    /// the sheen and rim (off for a key drawn with its own face, such as the mic's)
+    var rim = true
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: FullKeyboard.keyRadius, style: .continuous)
+        let dark = scheme == .dark
+        shape.fill(fill)
+            .overlay {
+                if rim {
+                    // the sheen: the top a touch brighter, as glass lit from above
+                    shape.fill(LinearGradient(colors: [.white.opacity(dark ? 0.07 : 0.35), .clear],
+                                              startPoint: .top, endPoint: .center))
+                    // the rim: light along the top, fading down; a faint shade along the bottom in light mode
+                    shape.strokeBorder(LinearGradient(colors: dark
+                                                      ? [.white.opacity(0.28), .white.opacity(0.06), .white.opacity(0.02)]
+                                                      : [.white.opacity(0.95), .white.opacity(0.4), .black.opacity(0.06)],
+                                                      startPoint: .top, endPoint: .bottom),
+                                       lineWidth: 0.75)
+                }
+            }
+    }
+}
+
 struct RecordingBar: View {
     @ObservedObject var model: KeyboardModel
     let startedAt: Date
@@ -122,6 +152,14 @@ struct MicKeyFace: View {
                 .modifier(StartingFade(active: starting && !listening && !reduceMotion))
             // stopping: a soft flash, inside the key's shape
             shape.fill(Color.white.opacity(0.35 * flash))
+            // as glass: a sheen from the top and a light rim (the other keys' rim, brighter on the colour)
+            if !grey {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
+                    .allowsHitTesting(false)
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.12), .white.opacity(0.05)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
         }
         .clipShape(shape)
         .scaleEffect(pressed ? 0.86 : 1)
