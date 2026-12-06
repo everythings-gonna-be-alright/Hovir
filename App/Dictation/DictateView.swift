@@ -35,7 +35,8 @@ struct DictateView: View {
     @State private var veil = 0.0
     @State private var dayPart = DayPart.now
     @State private var bloom = 1.0
-    @State private var openings = 0
+    /// when the app last opened (not a tab switch): the lines type themselves in, timed from it
+    @State private var openedAt = Date.distantPast
     /// each opening's turn: the greeting, then a fact from History, the greeting, the next fact… (`HomeFacts`)
     @AppStorage("homeTurn") private var homeTurn = 0
     /// what this opening says over the prompt (nil: the greeting)
@@ -120,7 +121,7 @@ struct DictateView: View {
                 guard ProcessInfo.processInfo.environment["HOVIR_HOME_FACT"] != nil else { return }
                 try? await Task.sleep(for: .seconds(2))
                 fact = Self.fact(turn: homeTurn)
-                openings += 1
+                openedAt = .now
             }
             #endif
             .onChange(of: scenePhase) { _, phase in
@@ -178,7 +179,7 @@ struct DictateView: View {
         homeTurn += 1
         fact = Self.fact(turn: homeTurn)
         prompt = Self.prompt(turn: homeTurn, dayPart: dayPart)
-        openings += 1
+        openedAt = .now
         guard !reduceMotion else { return }
         var t = Transaction()
         t.disablesAnimations = true
@@ -314,16 +315,16 @@ struct DictateView: View {
                      : "Speech becomes text right on your iPhone. Nothing is sent anywhere.").localized
                 let typed = lineDelay + line.count * 12
                 if !listening {
-                    TypedLine(text: greeting, trigger: openings)
+                    TypedLine(text: greeting, since: openedAt)
                         .font(.label)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
                 }
-                TypedLine(text: promptText, trigger: openings, delay: promptDelay)
+                TypedLine(text: promptText, since: openedAt, delay: promptDelay)
                     .font(.display)
                     .foregroundStyle(listening ? .primary : .secondary)
                     .contentTransition(.opacity)
-                TypedLine(text: line, trigger: openings, delay: lineDelay, pace: 12)
+                TypedLine(text: line, since: openedAt, delay: lineDelay, pace: 12)
                     .font(.body)
                     .foregroundStyle(.tertiary)
                 // what's left to set up (until done), or a check after an update (the keyboard's Full Access): after
@@ -336,10 +337,12 @@ struct DictateView: View {
                     .opacity(cardsIn ? 1 : 0)
                     .offset(y: cardsIn ? 0 : 12)
                     .allowsHitTesting(cardsIn)
-                    .task(id: openings) {
-                        guard !reduceMotion else { cardsIn = true; return }
+                    // once an opening, timed from it: shown again later (a tab switch), there at once
+                    .task(id: openedAt) {
+                        let left = typed + 200 - Int(Date.now.timeIntervalSince(openedAt) * 1000)
+                        guard !reduceMotion, left > 0 else { cardsIn = true; return }
                         cardsIn = false
-                        try? await Task.sleep(for: .milliseconds(typed + 200))
+                        try? await Task.sleep(for: .milliseconds(left))
                         withAnimation(.smooth(duration: 0.5)) { cardsIn = true }
                     }
                 }

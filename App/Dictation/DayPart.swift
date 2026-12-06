@@ -51,13 +51,14 @@ enum DayPart: String, CaseIterable {
     var lightStrength: Double { self == .night ? 0.75 : 1 }
 }
 
-/// A line that types itself in, letter by letter, each time `trigger` changes (the app opened); the rest of the
-/// line holds its place, so nothing moves while it types. At once with Reduce Motion. Lines typed one after another
-/// start later (`delay`: the main screen's greeting, then its prompt, then the line under it); a change of text
-/// in between (Listening…) shows whole.
+/// A line that types itself in, letter by letter, once an opening of the app (`since`: when it opened); the rest of
+/// the line holds its place, so nothing moves while it types. Timed from the opening, not from the line appearing:
+/// shown again later (a tab switch, a dictation ending) it's whole, or carries on where the typing is. At once with
+/// Reduce Motion. Lines typed one after another start later (`delay`: the main screen's greeting, then its prompt,
+/// then the line under it); a change of text in between (Listening…) shows whole.
 struct TypedLine: View {
     let text: String
-    let trigger: Int
+    let since: Date
     /// from the opening to the first letter: after the light has started to bloom
     var delay = 350
     /// milliseconds a letter
@@ -70,16 +71,24 @@ struct TypedLine: View {
         let n = min(shown, chars.count)
         Text("\(Text(String(chars[..<n])))\(Text(String(chars[n...])).foregroundStyle(.clear))")
             .accessibilityLabel(text)
-            .task(id: trigger) {
+            .task(id: since) {
+                let count = chars.count
                 guard !reduceMotion else { shown = Int.max; return }
-                shown = 0
-                try? await Task.sleep(for: .milliseconds(delay))
-                for i in 1...max(1, chars.count) {
-                    try? await Task.sleep(for: .milliseconds(pace))
-                    if Task.isCancelled { shown = Int.max; return }
-                    shown = i
+                while true {
+                    let elapsed = Int(Date.now.timeIntervalSince(since) * 1000)
+                    let n = Self.letters(elapsed: elapsed, delay: delay, pace: pace, count: count)
+                    if n >= count { break }
+                    shown = n
+                    try? await Task.sleep(for: .milliseconds(n == 0 ? max(1, delay - elapsed) : pace))
+                    if Task.isCancelled { break }
                 }
                 shown = Int.max  // whole, whatever the text becomes
             }
+    }
+
+    /// how many letters show `elapsed` ms after the opening
+    static func letters(elapsed: Int, delay: Int, pace: Int, count: Int) -> Int {
+        guard elapsed >= delay else { return 0 }
+        return min(count, (elapsed - delay) / max(1, pace))
     }
 }
