@@ -222,6 +222,20 @@ final class SettingsBackdrop: ObservableObject {
     static let fadeSeconds = 1.0
     /// the main screen (Dictate, with its own light) was the last thing in view
     var atMain = false
+    /// how much of the main screen's light is laid over the shared one (1 → 0 as a page comes from it)
+    @Published private(set) var mainLight = 0.0
+
+    /// A page came from the main screen, whose own light the shared one can't turn from: a copy of it laid over,
+    /// faded away while the colour turns.
+    func fadeFromMain() {
+        guard atMain else { return }
+        atMain = false
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { mainLight = 1 }
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: Self.fadeSeconds)) { self.mainLight = 0 }
+        }
+    }
     /// the light a quarter dimmer than the main screen's ambient one: the settings are what you look at
     static let strength = 0.75
 
@@ -257,6 +271,27 @@ extension EnvironmentValues {
 /// bottom. A new colour is mixed in from the old one over a second: the colour itself turns, one light, never two
 /// fading across each other (which dimmed through the dark between them). Nothing but the colour is animated: a
 /// fade carried in the transaction also animated the light's first layout, sliding it in from the top-left corner.
+/// The shared light as a page shows it: the backdrop, and the main screen's light over it while fading from there
+/// (always there, unseen until needed: put in mid-slide, it was swept in from a corner).
+struct SharedLight: View {
+    @ObservedObject var backdrop: SettingsBackdrop
+    var solid = false
+
+    var body: some View {
+        SettingsBackdropView(backdrop: backdrop, solid: solid)
+            .overlay {
+                ZStack {
+                    solid ? Color(.systemGroupedBackground) : Color.page
+                    ButtonLight(shades: true, dayPart: .now)
+                }
+                .ignoresSafeArea()
+                .opacity(backdrop.mainLight)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 struct SettingsBackdropView: View {
     @ObservedObject var backdrop: SettingsBackdrop
     /// History's solid cards: on the grouped grey
@@ -288,33 +323,13 @@ private struct SettingsBackground: ViewModifier {
     @Environment(\.settingsBackdrop) private var backdrop
     @Environment(\.solidSurfaces) private var solid
     @Environment(\.tabSlide) private var slide
-    /// come from the main screen: its light laid over this page's, faded away as the colour turns
-    @State private var mainLight = 0.0
-
     func body(content: Content) -> some View {
         if let backdrop {
             content
                 // held in place while the tab's screen slides in over it
-                .background {
-                    SettingsBackdropView(backdrop: backdrop, solid: solid)
-                        .overlay {
-                            if mainLight > 0 {
-                                ZStack { Color.page; ButtonLight(shades: true, dayPart: .now) }
-                                    .ignoresSafeArea()
-                                    .opacity(mainLight)
-                            }
-                        }
-                        .offset(x: -slide.width, y: -slide.height)
-                }
+                .background { SharedLight(backdrop: backdrop, solid: solid).offset(x: -slide.width, y: -slide.height) }
                 .onAppear {
-                    // the main screen draws its own light, which the shared one can't turn from: fade out a copy
-                    if backdrop.atMain {
-                        backdrop.atMain = false
-                        mainLight = 1
-                        DispatchQueue.main.async {
-                            withAnimation(.easeInOut(duration: SettingsBackdrop.fadeSeconds)) { mainLight = 0 }
-                        }
-                    }
+                    backdrop.fadeFromMain()
                     area == .grey ? backdrop.enterMain() : backdrop.show(area)
                 }
         } else {

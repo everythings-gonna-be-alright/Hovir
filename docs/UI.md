@@ -164,7 +164,10 @@ header cards (`SettingsIntro`, always tinted glass).
   instead: 8 % larger and a little higher, settling into place. The light's colour fades over 1 s from the tab left
   to the new one's, as between Settings' pages: one `SettingsBackdrop` for the whole app (`RootView`), History's
   pages on it too. Dictate draws its own light, so each side lays the other's over its own and fades it away
-  (Dictate: `arriveFromTab`; the others: `SettingsBackdrop.atMain`, a copy of Dictate's resting light).
+  (Dictate: `arriveFromTab`; the others: `SettingsBackdrop.fadeFromMain`, a copy of Dictate's resting light, in
+  `SharedLight`). A list's background is drawn inside the list and clipped at its edge: mid-slide that left a hard
+  vertical edge and a dark strip, so `TabEntrance` draws `SharedLight` behind the sliding screen as well (History,
+  Settings).
 - **The list.** The page's still light in History's teal (`.settingsBackground(.teal)`). Each day is one glass
   card, as Settings' sections: a small-capitals heading over it, its entries as rows with inset dividers between
   them. Each row draws only its slice of the card (`CardSlice`: the first rounds the top corners, the last the

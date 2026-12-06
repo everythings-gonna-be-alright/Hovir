@@ -270,10 +270,10 @@ struct RootView: View {
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: .history) {
                 // high contrast: pure black in dark mode, pure white in light mode
-                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history))
+                HistoryView().tint(Color("AccentColor")).tabEntrance(tab == .history, from: edge(.history), light: true, solid: true)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings))
+                SettingsView().tint(Color("AccentColor")).tabEntrance(tab == .settings, from: edge(.settings), light: true)
             }
         }
         .environment(\.settingsBackdrop, backdrop)
@@ -574,8 +574,13 @@ private struct TabEntrance: ViewModifier {
     let selected: Bool
     /// 1: in from the right, -1: from the left, 0: from in front (the app opening)
     let from: CGFloat
+    /// the shared light also behind the sliding screen (History, Settings): a page's own is drawn inside its list,
+    /// clipped at the list's edge, which left a hard vertical edge and a dark strip mid-slide
+    var light = false
+    var solid = false
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.settingsBackdrop) private var backdrop
 
     func body(content: Content) -> some View {
         let away = from == 0 ? CGSize(width: 0, height: -24) : CGSize(width: from * 70, height: 0)
@@ -584,6 +589,7 @@ private struct TabEntrance: ViewModifier {
             // the screen's light stays put, as if shared by the tabs: only what's on it slides
             .environment(\.tabSlide, shift)
             .offset(shift)
+            .background { if light, let backdrop { SharedLight(backdrop: backdrop, solid: solid) } }
             // the app opening: the screen comes from in front, a little larger, settling down into place
             .scaleEffect(from == 0 && !shown && !reduceMotion ? 1.08 : 1, anchor: .top)
             // a tab's first visit: its screen is made already picked, so no change comes
@@ -607,5 +613,7 @@ extension EnvironmentValues {
 }
 
 private extension View {
-    func tabEntrance(_ selected: Bool, from: CGFloat) -> some View { modifier(TabEntrance(selected: selected, from: from)) }
+    func tabEntrance(_ selected: Bool, from: CGFloat, light: Bool = false, solid: Bool = false) -> some View {
+        modifier(TabEntrance(selected: selected, from: from, light: light, solid: solid))
+    }
 }
