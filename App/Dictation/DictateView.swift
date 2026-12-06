@@ -300,21 +300,27 @@ struct DictateView: View {
                     PairBadge(name: pair.name) { showPairs = true }
                         .padding(.bottom, Space.xs)
                 }
+                // the three lines type themselves in as the app opens, one after another: the greeting ("Good
+                // evening", or now and then a fact from History: "1,240 words dictated this week"), the prompt, the
+                // line under it (quicker: it's longer)
+                let greeting = fact ?? dayPart.greeting.localized
+                let promptText = (listening ? "Listening…" : prompt).localized
+                let promptDelay = 350 + greeting.count * 30 + 120
+                let lineDelay = promptDelay + promptText.count * 30 + 120
                 if !listening {
-                    // "Good evening", or now and then a fact from History ("1,240 words dictated this week"),
-                    // typed in as the app opens
-                    TypedLine(text: fact ?? dayPart.greeting.localized, trigger: openings)
+                    TypedLine(text: greeting, trigger: openings)
                         .font(.label)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
                 }
-                Text((listening ? "Listening…" : prompt).localized)
+                TypedLine(text: promptText, trigger: openings, delay: promptDelay)
                     .font(.display)
                     .foregroundStyle(listening ? .primary : .secondary)
                     .contentTransition(.opacity)
-                Text(translating
+                TypedLine(text: (translating
                      ? "Speak either language: each phrase is translated as you go. Swipe a phrase left, then tap Remove to delete it."
-                     : "Speech becomes text right on your iPhone. Nothing is sent anywhere.")
+                     : "Speech becomes text right on your iPhone. Nothing is sent anywhere.").localized,
+                          trigger: openings, delay: lineDelay, pace: 12)
                     .font(.body)
                     .foregroundStyle(.tertiary)
                 // what's left to set up (until done), or a check after an update (the keyboard's Full Access)

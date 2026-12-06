@@ -52,10 +52,16 @@ enum DayPart: String, CaseIterable {
 }
 
 /// A line that types itself in, letter by letter, each time `trigger` changes (the app opened); the rest of the
-/// line holds its place, so nothing moves while it types. At once with Reduce Motion.
+/// line holds its place, so nothing moves while it types. At once with Reduce Motion. Lines typed one after another
+/// start later (`delay`: the main screen's greeting, then its prompt, then the line under it); a change of text
+/// in between (Listening…) shows whole.
 struct TypedLine: View {
     let text: String
     let trigger: Int
+    /// from the opening to the first letter: after the light has started to bloom
+    var delay = 350
+    /// milliseconds a letter
+    var pace = 30
     @State private var shown = Int.max
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -67,12 +73,13 @@ struct TypedLine: View {
             .task(id: trigger) {
                 guard !reduceMotion else { shown = Int.max; return }
                 shown = 0
-                try? await Task.sleep(for: .milliseconds(350))  // after the light has started to bloom
+                try? await Task.sleep(for: .milliseconds(delay))
                 for i in 1...max(1, chars.count) {
-                    try? await Task.sleep(for: .milliseconds(30))
+                    try? await Task.sleep(for: .milliseconds(pace))
                     if Task.isCancelled { shown = Int.max; return }
                     shown = i
                 }
+                shown = Int.max  // whole, whatever the text becomes
             }
     }
 }
