@@ -8,7 +8,11 @@ struct HistoryView: View {
     /// the search field is being typed in: Cancel stands where Select is
     @FocusState private var searching: Bool
     /// the days opened out of their stacks (this visit)
-    @State private var openDays: Set<Date> = []
+    /// the days opened out of their stacks (Show More), remembered across launches until Show Less
+    @State private var openDays: Set<Date> = HistoryOpenDays.load()
+    /// the days opened now (this run of the app): the page goes black and the other days dim for these only, not for
+    /// days remembered open from before
+    @State private var focusDays: Set<Date> = []
     /// a day whose cards are tucked under its top card: just opened (they slide out next) or folding back
     @State private var tucked: Date?
     /// a day whose cards are hidden: as `tucked`, but on its own timing (they show once spread out, and go before
@@ -56,10 +60,10 @@ struct HistoryView: View {
     /// The days opened out of their stacks.
     private var stacksAllOpen: Bool { selecting || !query.isEmpty }
     /// A day's stack opened: the other days a little dimmed, so the eye stays on its cards (back as it folds).
-    private func dimmed(_ day: Date) -> Bool { !stacksAllOpen && !openDays.isEmpty && !openDays.contains(day) }
+    private func dimmed(_ day: Date) -> Bool { !stacksAllOpen && !focusDays.isEmpty && !focusDays.contains(day) }
     private static let dimming = 0.5
     /// a day's stack is open (not searching or selecting): the page black behind it
-    private var focused: Bool { !stacksAllOpen && !openDays.isEmpty }
+    private var focused: Bool { !stacksAllOpen && !focusDays.isEmpty }
 
     /// a day shown as a stack: several entries, not opened, and not searching or selecting (nothing hidden then)
     private func stacked(_ group: (day: Date, entries: [Entry])) -> Bool {
@@ -72,6 +76,8 @@ struct HistoryView: View {
     private func openStack(_ day: Date) {
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { openDays.insert(day); tucked = day; veiled = day }
+        focusDays.insert(day)
+        HistoryOpenDays.save(openDays)
         DispatchQueue.main.async {
             withAnimation(.snappy(duration: 0.42)) { tucked = nil }
             withAnimation(.easeOut(duration: 0.24)) { veiled = nil }
@@ -93,7 +99,9 @@ struct HistoryView: View {
         // the days below start up once the cards are mostly out of sight, not after they settle (an empty pause)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             guard tucked == day else { return }
+            focusDays.remove(day)
             withAnimation(.snappy(duration: 0.32)) { openDays.remove(day) } completion: {
+                HistoryOpenDays.save(openDays)
                 var t = Transaction(); t.disablesAnimations = true
                 withTransaction(t) { if tucked == day { tucked = nil; veiled = nil } }
             }
@@ -299,6 +307,10 @@ struct HistoryView: View {
     private func rebuild() {
         let e = makeEntries()
         cache = (e, Self.group(e))
+        // a remembered open day whose entries are all gone: forgotten (against all of History, not what's filtered)
+        let all = Set(history.items.map { Calendar.current.startOfDay(for: $0.date) })
+        let kept = HistoryOpenDays.kept(openDays, in: all)
+        if kept != openDays, !history.items.isEmpty { openDays = kept; HistoryOpenDays.save(kept) }
         // selecting, then filtered or searched: only what's in view stays ticked (Delete mustn't reach hidden ones)
         if selecting { selection.formIntersection(e.map(\.id)) }
     }
@@ -1393,6 +1405,23 @@ private struct StackFocus: ViewModifier {
                 }
             }
     }
+}
+
+/// The days History shows opened out of their stacks (Show More), remembered across launches: each day's start as a
+/// number of seconds, in the app's defaults.
+enum HistoryOpenDays {
+    static let key = "historyOpenDays"
+
+    static func load(from d: UserDefaults = .standard) -> Set<Date> {
+        Set((d.array(forKey: key) as? [Double] ?? []).map(Date.init(timeIntervalSinceReferenceDate:)))
+    }
+
+    static func save(_ days: Set<Date>, to d: UserDefaults = .standard) {
+        d.set(days.map(\.timeIntervalSinceReferenceDate).sorted(), forKey: key)
+    }
+
+    /// those still in History
+    static func kept(_ days: Set<Date>, in present: Set<Date>) -> Set<Date> { days.intersection(present) }
 }
 
 enum HistoryLook: String {
