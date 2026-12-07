@@ -36,6 +36,7 @@ Tools/appstore/make-shots.sh es fr                   # some languages
 DEVICES="iphone ipad-13" NO_BUILD=1 Tools/appstore/make-shots.sh en
 python3 -I Tools/appstore/asc_screenshots.py 1.5.0                    # dry run of the upload
 python3 -I Tools/appstore/asc_screenshots.py 1.5.0 --apply --replace  # upload, swapping the version's own
+python3 -I Tools/appstore/asc_tips.py --images --apply                # the tips' images (tip-images.swift)
 ```
 
 What it does, in one thread (no clones, one simulator running at a time):
@@ -48,7 +49,8 @@ What it does, in one thread (no clones, one simulator running at a time):
 3. **The framed images** (`frame-shots.py`, Chrome headless, several at once): the hovir logo, a label, a
    two-line headline (the second line blue), a subtitle (badges on the first), the screen in a device frame.
    The iPhone's: 1206 × 2622 (the store's `APP_IPHONE_61` set); the 13" iPad's (`--ipad`): 2064 × 2752
-   (`APP_IPAD_PRO_3GEN_129`, the set the store asks of an iPad app), "iPhone" in the texts reading "iPad".
+   (`APP_IPAD_PRO_3GEN_129`, the set the store asks of an iPad app), "iPhone" in the texts reading "iPad"; the
+   iPhone Duo's (`--duo`): 2007 × 2853 (`APP_IPHONE_DUO`), the screen as captured (folded: the outer one).
 
 Out: `Tools/appstore/shots/raw/<lang>/` (the iPhone), `shots/raw/{duo,ipad-mini,ipad-13}/<lang>/`,
 `shots/final/<lang>/` and `shots/final/ipad-13/<lang>/` (for the store); logs in `shots/logs/<device>-<lang>.log`.

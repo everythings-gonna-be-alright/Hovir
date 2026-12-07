@@ -5,10 +5,12 @@ capture-shots.sh (make-shots.sh); this lays them out with Chrome (headless) from
 
   python3 -I Tools/appstore/frame-shots.py es it pt fr de          # iPhone, 1206 × 2622 -> shots/final/<lang>/
   python3 -I Tools/appstore/frame-shots.py --ipad es it            # 13" iPad, 2064 × 2752 -> shots/final/ipad-13/<lang>/
+  python3 -I Tools/appstore/frame-shots.py --duo es it             # iPhone Duo (its inner screen's size, 2007 × 2853;
+                                                                   # the screen as captured) -> shots/final/duo/<lang>/
   (no languages: all of them: en uk es it pt fr de; JOBS=6 Chrome processes at once)
 On the iPad, "iPhone" in the texts reads "iPad"; a screen not captured there (the keyboard) is left out.
 """
-import html, os, subprocess, sys, tempfile
+import html, os, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -86,7 +88,16 @@ DEVICES = {
     "iphone": dict(w=1206, h=2622, k=1.0, dev=800, dev_privacy=720, radius=128, bezel=22, buttons=True, raw="", out=""),
     "ipad": dict(w=2064, h=2752, k=1.45, dev=1640, dev_privacy=1520, radius=96, bezel=34, buttons=False,
                  raw="ipad-13", out="ipad-13"),
+    "duo": dict(w=2007, h=2853, k=1.5, dev=1180, dev_privacy=1080, radius=150, bezel=30, buttons=False,
+                raw="duo", out="duo"),
 }
+
+
+def png_size(path):
+    """A PNG's width and height, from its header."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return struct.unpack(">II", head[16:24])
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: "HovirRounded"; src: url("file:///System/Library/Fonts/SFNSRounded.ttf"); font-weight: 100 900; }}
@@ -151,8 +162,10 @@ def render(lang, screen, device="iphone"):
     phonetop = badgetop + int(110 * k) if privacy else subtop + 2 * line + int(90 * k)
     phonew = d["dev_privacy"] if privacy else d["dev"]
     bezel = d["bezel"]
-    # the screen's own proportions plus the bezel; the bottom runs off the image
-    phoneh = int((phonew - 2 * bezel) * d["h"] / d["w"]) + 2 * bezel
+    # the screen's own proportions (as captured: the Duo's outer screen isn't the canvas's shape) plus the bezel;
+    # the bottom runs off the image
+    rw, rh = png_size(raw)
+    phoneh = int((phonew - 2 * bezel) * rh / rw) + 2 * bezel
     badges = ('<div class="badges">' + "".join(f"<span>{html.escape(b)}</span>" for b in badge_texts) + "</div>") if privacy else ""
     page = PAGE.format(w=d["w"], h=d["h"], size=size, headtop=headtop, subtop=subtop, badgetop=badgetop,
                        phonetop=phonetop, phonew=phonew, phoneh=phoneh, radius=d["radius"], bezel=bezel,
@@ -175,7 +188,7 @@ def render(lang, screen, device="iphone"):
 if __name__ == "__main__":
     # every (language, screen) at once, a few Chrome processes at a time
     from concurrent.futures import ThreadPoolExecutor
-    device = "ipad" if "--ipad" in sys.argv else "iphone"
+    device = "ipad" if "--ipad" in sys.argv else "duo" if "--duo" in sys.argv else "iphone"
     langs = [a for a in sys.argv[1:] if not a.startswith("--")] or list(TEXT.keys())
     jobs = [(lang, screen, device) for lang in langs for screen in SCREENS]
     with ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", "6"))) as pool:

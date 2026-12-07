@@ -9,7 +9,7 @@
 #   NO_BUILD=1 ...                                                  # the Debug build already in build/dd
 #
 # Out: Tools/appstore/shots/raw/<lang>/*.png (the iPhone), shots/raw/{duo,ipad-mini,ipad-13}/<lang>/, and framed:
-# shots/final/<lang>/ (1206 × 2622) and shots/final/ipad-13/<lang>/ (2064 × 2752); then
+# shots/final/<lang>/ (1206 × 2622), shots/final/ipad-13/<lang>/ (2064 × 2752), shots/final/duo/<lang>/ (2007 × 2853); then
 # Tools/appstore/asc_screenshots.py uploads those.
 #
 # The simulators: HOVIR_SIM (iPhone 17 Pro, the base), HOVIR_DUO_SIM (Hovir Duo), HOVIR_IPAD_SIM (iPad mini (A20
@@ -101,11 +101,18 @@ if [[ " ${devices[*]} " == *" ipad-13 "* ]]; then
   python3 -I Tools/appstore/frame-shots.py --ipad "${langs[@]}" > "$log/frame-ipad.log"
   framed=1
 fi
+if [[ " ${devices[*]} " == *" duo "* ]]; then
+  echo "framing (iPhone Duo)…"
+  rm -rf "${langs[@]/#/$shots/final/duo/}"
+  python3 -I Tools/appstore/frame-shots.py --duo "${langs[@]}" > "$log/frame-duo.log"
+  framed=1
+fi
 if [[ -n $framed ]]; then
   for lang in "${langs[@]}"; do
     n=$(ls "$shots/final/$lang"/*.png 2>/dev/null | wc -l | tr -d ' ')
     m=$(ls "$shots/final/ipad-13/$lang"/*.png 2>/dev/null | wc -l | tr -d ' ')
-    echo "  $lang: $n iPhone, $m iPad framed"
+    o=$(ls "$shots/final/duo/$lang"/*.png 2>/dev/null | wc -l | tr -d ' ')
+    echo "  $lang: $n iPhone, $m iPad, $o Duo framed"
   done
   echo "upload: python3 -I Tools/appstore/asc_screenshots.py <version> [--apply]"
 fi

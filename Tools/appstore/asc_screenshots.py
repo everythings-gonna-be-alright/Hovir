@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Uploads the framed screenshots (frame-shots.py) to a version's store pages, per language: the iPhone set
-(APP_IPHONE_61, 1206 × 2622, from shots/final/<lang>/) and the 13" iPad set (APP_IPAD_PRO_3GEN_129, 2064 × 2752,
-from shots/final/ipad-13/<lang>/). en -> en-US, uk -> uk, es -> es-ES, it -> it, pt -> pt-BR and pt-PT,
+(APP_IPHONE_61, 1206 × 2622, from shots/final/<lang>/), the 13" iPad set (APP_IPAD_PRO_3GEN_129, 2064 × 2752,
+from shots/final/ipad-13/<lang>/) and the iPhone Duo set (APP_IPHONE_DUO, 2007 × 2853, from shots/final/duo/<lang>/). en -> en-US, uk -> uk, es -> es-ES, it -> it, pt -> pt-BR and pt-PT,
 fr -> fr-FR, de -> de-DE. A set that already has screenshots is left alone, unless --replace (they're deleted
 first: a new version starts with the last one's).
 
   python3 -I Tools/appstore/asc_screenshots.py 1.5.0                      # dry run
   python3 -I Tools/appstore/asc_screenshots.py 1.5.0 --apply --replace
+  python3 -I Tools/appstore/asc_screenshots.py 1.5.0 --apply --replace --only=APP_IPHONE_DUO   # one set
 """
 import hashlib, importlib.util, os, sys
 
@@ -20,7 +21,10 @@ REPLACE = "--replace" in sys.argv
 VERSION = next((a for a in sys.argv[1:] if not a.startswith("--")), "1.5.0")
 APP = "6840847847"
 # display type -> the folder under shots/final its images are in
-SETS = {"APP_IPHONE_61": "", "APP_IPAD_PRO_3GEN_129": "ipad-13"}
+SETS = {"APP_IPHONE_61": "", "APP_IPAD_PRO_3GEN_129": "ipad-13", "APP_IPHONE_DUO": "duo"}
+ONLY = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")), None)
+if ONLY:
+    SETS = {k: v for k, v in SETS.items() if k == ONLY}
 LOCALES = {"en-US": "en", "uk": "uk", "es-ES": "es", "it": "it", "pt-BR": "pt", "pt-PT": "pt", "fr-FR": "fr", "de-DE": "de"}
 SCREENS = ["01-privacy", "02-listen", "05-translation", "06-keyboard", "07-history"]
 
