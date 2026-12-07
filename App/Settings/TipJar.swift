@@ -194,7 +194,7 @@ struct TipJarSection: View {
 
 /// The tip card's measures: its corner (iOS 26's grouped list rows) and the padding inside it.
 private enum TipCard {
-    static let corner: CGFloat = 26
+    static let corner: CGFloat = Radius.surface
     static let padding: CGFloat = 18
 }
 

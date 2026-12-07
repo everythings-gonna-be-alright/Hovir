@@ -127,7 +127,7 @@ struct SettingsIntro<Detail: View>: View {
         .padding(16)
         // the page's head: real Liquid Glass, tinted (one block a page, at its top: worth its cost, where the cards
         // under it are Liquid Glass lite)
-        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
+        .glass(in: .rect(cornerRadius: Radius.surface, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
     }
 }
 
@@ -375,7 +375,7 @@ extension View {
 
     /// Settings' surface: Liquid Glass lite (`LiteGlass`), the page's coloured light showing through (not real glass:
     /// content, under a scroll).
-    func settingsSurface(cornerRadius: CGFloat = Radius.card + 4, tint: Color? = nil) -> some View {
+    func settingsSurface(cornerRadius: CGFloat = Radius.surface, tint: Color? = nil) -> some View {
         modifier(SettingsSurface(cornerRadius: cornerRadius, tint: tint))
     }
 }

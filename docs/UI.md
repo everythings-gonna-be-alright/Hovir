@@ -19,8 +19,8 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
   Beta badge; `Color.live` (red) for recording and destructive actions; History's kind colours
   (`HistoryView.color`: blue voice note, amber keyboard, green conversation, violet article). Text, values and
   controls use only these. Settings' icons have their own bright set (`SettingsTint`, below).
-- **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings cards
-  `Radius.card + 4`).
+- **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings and History cards and page heads
+  `Radius.surface`, 28).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
 - **Surfaces.** Content is never real Liquid Glass: Settings' cards are "Liquid Glass lite" (`settingsSurface()`,
   drawing `LiteGlass`: a see-through fill letting the page's coloured light through, a hairline rim lit from the top,
@@ -147,7 +147,7 @@ entry's text and info cards, its header card, a conversation's bubbles (real gla
 to lite for scrolling's sake). Its controls are real Liquid Glass: chips, search, toolbar and action buttons, the Undo bar. Day
 headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
-- **An open stack** turns the page black behind the list (its light out, `StackFocus`; in light mode the list takes its dark look meanwhile, so its headings stay readable) and dims the other days to half (`dimmed(_:)`), all back as it folds.
+- **An open stack** turns the page black behind the list (its light going out over a second, back in 0.3 s as it folds; `StackFocus`; in light mode the list takes its dark look from halfway, so its headings stay readable) and dims the other days to half (`dimmed(_:)`), all back as it folds.
 - **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 10 pt between: a little more than the system's 8, for the rim). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step

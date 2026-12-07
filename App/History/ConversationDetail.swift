@@ -89,7 +89,8 @@ struct ConversationDetail: View {
         // as the History list: plain, glass over the page's light (the conversation's green)
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .settingsBackground(.green)
+        // a plain page, no light glowing behind (the grouped grey: the bubbles stand off it)
+        .background { Color(.systemGroupedBackground).ignoresSafeArea() }
         .animation(.smooth(duration: 0.25), value: phrases.map(\.id))
         .settingsTitle(HistoryView.name(.conversation), inIntro: true)
         .onChange(of: phrases.isEmpty) { if phrases.isEmpty { dismiss() } }
@@ -174,7 +175,7 @@ private struct HistoryPhraseRow: View {
 
     private var bubble: UnevenRoundedRectangle {
         // the corner on the speaker's side is tighter, like a chat bubble
-        let big: CGFloat = 18, small: CGFloat = 5
+        let big: CGFloat = 22, small: CGFloat = 6
         return UnevenRoundedRectangle(topLeadingRadius: big, bottomLeadingRadius: trailingSide ? big : small,
                                       bottomTrailingRadius: trailingSide ? small : big, topTrailingRadius: big,
                                       style: .continuous)

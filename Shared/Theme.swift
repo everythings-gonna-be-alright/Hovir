@@ -51,6 +51,8 @@ enum Space {
 enum Radius {
     static let chip: CGFloat = 10
     static let card: CGFloat = 20
+    /// Settings' and History's cards and page heads: rounder, as iOS 26's own glass cards (lite and real alike)
+    static let surface: CGFloat = 28
 }
 
 /// Type styles: rounded for the user's words and big titles, the system face for everything else.

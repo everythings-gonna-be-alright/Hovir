@@ -138,6 +138,8 @@ struct HistoryView: View {
             if entry.isConversation { ConversationRow(items: entry.items, mark: mark) }
             else { HistoryRow(item: entry.items[0], mark: mark) }
         }
+        // a stack's top card: a strip of its own along the bottom for "N more", apart from the entry's text
+        .padding(.bottom, stack != nil ? 14 : 0)
         // a glass card, as Settings'; two panes: the entry open beside the list is tinted (as Mail marks the open
         // message)
         .historyCard(slice, open: !selecting && opened == route(entry))
@@ -152,7 +154,8 @@ struct HistoryView: View {
                     .padding(.horizontal, 8)
                     .frame(height: 22)
                     .background(Color.primary.opacity(0.06), in: Capsule())
-                    .padding(10)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 9)
             }
         }
         .background(alignment: .bottom) {
@@ -1289,7 +1292,7 @@ enum CardSlice: Equatable {
     }
 
     var shape: UnevenRoundedRectangle {
-        let r = Radius.card + 4, top = self == .only || self == .first, bottom = self == .only || self == .last
+        let r = Radius.surface, top = self == .only || self == .first, bottom = self == .only || self == .last
         return UnevenRoundedRectangle(topLeadingRadius: top ? r : 0, bottomLeadingRadius: bottom ? r : 0,
                                       bottomTrailingRadius: bottom ? r : 0, topTrailingRadius: top ? r : 0,
                                       style: .continuous)
@@ -1346,17 +1349,29 @@ private extension View {
 
 /// How History's list is drawn: `cards` (shipping: a card per entry, Liquid Glass, a day stacked until tapped).
 /// The others are design previews in Debug builds only (HOVIR_HISTORY_LOOK=glass / grouped / plain).
-/// A day's stack open: the page black behind the list (its light out), faded in and out; the list in its dark look
-/// meanwhile (light mode's dark headings would vanish on the black).
+/// A day's stack open: the page's light goes out slowly (a second to black), back quicker as it folds; the list in
+/// its dark look meanwhile, from halfway through the fade (light mode's dark headings would vanish on the black).
 private struct StackFocus: ViewModifier {
     let on: Bool
     let page: ColorScheme
+    @State private var black = false
+    @State private var dark = false
 
     func body(content: Content) -> some View {
         content
-            .background { Color.black.opacity(on ? 1 : 0).ignoresSafeArea().animation(.easeInOut(duration: 0.3), value: on) }
-            .environment(\.colorScheme, on ? .dark : page)
-            .toolbarColorScheme(on ? .dark : nil, for: .navigationBar)
+            .background { Color.black.opacity(black ? 1 : 0).ignoresSafeArea() }
+            .environment(\.colorScheme, dark ? .dark : page)
+            .toolbarColorScheme(dark ? .dark : nil, for: .navigationBar)
+            .task(id: on) {
+                if on {
+                    withAnimation(.easeInOut(duration: 1)) { black = true }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !Task.isCancelled { dark = true }
+                } else {
+                    dark = false
+                    withAnimation(.easeInOut(duration: 0.3)) { black = false }
+                }
+            }
     }
 }
 

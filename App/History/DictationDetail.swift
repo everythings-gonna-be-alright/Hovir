@@ -58,7 +58,8 @@ struct DictationDetail: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             .readableColumn()
-        .settingsBackground(HistoryView.area(item.kind))
+        // a plain page, no light glowing behind (the grouped grey: the cards stand off it)
+        .background { Color(.systemGroupedBackground).ignoresSafeArea() }
         // its name is in the intro block; the bar shows it once the block has scrolled away (as Settings' pages)
         .settingsTitle(kindName, inIntro: true)
         .toolbar {
