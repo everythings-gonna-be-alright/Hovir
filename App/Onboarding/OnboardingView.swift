@@ -38,14 +38,15 @@ struct OnboardingView: View {
     @State private var hovirUp = false
     /// every voice is offered (Ukrainian, English, the Natural Voice for the other languages); the ones for this
     /// iPhone come ticked (Bridge.tourVoicesTicked): only the ticked are downloaded
-    private static let ticked: Set<String> = {
-        var region = Locale.current.region?.identifier
+    private static let region: String? = {
         #if DEBUG
         // HOVIR_REGION=US: the tour as in that country (simulator screenshots)
-        if let r = ProcessInfo.processInfo.environment["HOVIR_REGION"] { region = r }
+        if let r = ProcessInfo.processInfo.environment["HOVIR_REGION"] { return r }
         #endif
-        return Bridge.tourVoicesTicked(region: region, preferred: Locale.preferredLanguages, natural: Supertonic.languages)
+        return Locale.current.region?.identifier
     }()
+    private static let ticked = Bridge.tourVoicesTicked(region: region, preferred: Locale.preferredLanguages,
+                                                        natural: Supertonic.languages)
     @State private var wantKokoro = OnboardingView.ticked.contains("en")
     @State private var wantHolos = OnboardingView.ticked.contains("uk")
     @State private var wantNatural = OnboardingView.ticked.contains("natural")
@@ -329,10 +330,16 @@ struct OnboardingView: View {
         return status == .installed ? .ready : .offered
     }
 
-    /// Ukrainian, English, the other languages: the ticked ones first
-    private static let voiceOrder: [String] = {
-        let all = ["uk", "en", "natural"]
-        return all.filter(ticked.contains) + all.filter { !ticked.contains($0) }
+    /// Ukrainian, English, the other languages: the one for where the user lives first, then the ticked ones
+    private static let voiceOrder: [String] = Bridge.tourVoiceOrder(region: region, ticked: ticked, natural: Supertonic.languages)
+
+    /// "French, Spanish…" in France, "Spanish, French…" elsewhere: in the app's language, the first capitalised
+    private static let naturalLanguages: String = {
+        let app = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        let names = Bridge.tourNaturalLanguages(region: region, natural: Supertonic.languages)
+            .compactMap { app.localizedString(forLanguageCode: $0) }
+        let joined = names.joined(separator: ", ") + "…"
+        return joined.prefix(1).uppercased() + joined.dropFirst()
     }()
 
     @ViewBuilder private func voiceRow(_ v: String) -> some View {
@@ -348,7 +355,7 @@ struct OnboardingView: View {
                      state: Self.rowState(kokoroStatus), selected: $wantKokoro)
         default:
             VoiceRow(symbol: "person.wave.2.fill", color: .purple, title: "Other Languages",
-                     text: "Spanish, French, German…", mb: NaturalVoice.downloadMB,
+                     text: Self.naturalLanguages, mb: NaturalVoice.downloadMB,
                      state: Self.rowState(naturalStatus), selected: $wantNatural)
         }
     }

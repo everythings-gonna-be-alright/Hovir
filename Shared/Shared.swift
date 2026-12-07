@@ -152,9 +152,42 @@ enum Bridge {
     /// iPhone (as above), and the Natural Voice when the iPhone's own language is one only it reads.
     static func tourVoicesTicked(region: String?, preferred: [String], natural: Set<String>) -> Set<String> {
         var out = Set(enhancedVoicesOffered(region: region, preferred: preferred))
-        if let first = preferred.first.flatMap({ Locale(identifier: $0).language.languageCode?.identifier }),
-           first != "en", first != "uk", natural.contains(first) { out.insert("natural") }
+        // the iPhone's language, or the country's, one only the Natural Voice reads
+        let first = preferred.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier }
+        for l in [first, regionLanguage(region)] {
+            if let l, l != "en", l != "uk", natural.contains(l) { out.insert("natural") }
+        }
         return out
+    }
+
+    /// A country's main language ("FR" → "fr", "UA" → "uk"), from Unicode's likely subtags.
+    static func regionLanguage(_ region: String?) -> String? {
+        guard let region else { return nil }
+        return Locale.Language(identifier: "und-\(region)").maximalIdentifier.split(separator: "-").first.map(String.init)
+    }
+
+    /// The two languages the tour's Natural Voice row names: the country's first, when the voice reads it, then
+    /// Spanish and French.
+    static func tourNaturalLanguages(region: String?, natural: Set<String>) -> [String] {
+        var out: [String] = []
+        if let l = regionLanguage(region), l != "en", l != "uk", natural.contains(l) { out.append(l) }
+        for l in ["es", "fr"] where !out.contains(l) { out.append(l) }
+        return Array(out.prefix(2))
+    }
+
+    /// The tour's voices in order: the one for the country the iPhone is in (its main language: Ukrainian, English,
+    /// or one the Natural Voice reads) first, then the other ticked ones, then the rest.
+    static func tourVoiceOrder(region: String?, ticked: Set<String>, natural: Set<String>) -> [String] {
+        let all = ["uk", "en", "natural"]
+        let local: String? = switch regionLanguage(region) {
+        case "uk": "uk"
+        case "en": "en"
+        case let l? where natural.contains(l): "natural"
+        default: nil
+        }
+        let first = local.map { [$0] } ?? []
+        let rest = all.filter { $0 != local }
+        return first + rest.filter(ticked.contains) + rest.filter { !ticked.contains($0) }
     }
 
     static func enhancedVoicesOffered(region: String?, preferred: [String]) -> [String] {

@@ -992,53 +992,6 @@
         }
       }
     },
-    "Spanish, French, German…": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Іспанська, французька…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Español, francés, alemán…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spagnolo, francese…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Espanhol, francês…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Espanhol, francês…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Espagnol, français…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spanisch, Französisch…"
-          }
-        }
-      }
-    },
     "Speak, I'll type.": {
       "comment": "The main screen's big line: an invitation to speak, one of several that change at each opening (HomePrompts)",
       "extractionState": "manual",
