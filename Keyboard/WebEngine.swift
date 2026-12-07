@@ -21,6 +21,7 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
 
     let webView: WKWebView
     private var pageLoaded = false
+    private let madeAt = CACurrentMediaTime()
     private var startWhenReady: String?
 
     override init() {
@@ -76,6 +77,16 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
 
     #if DEBUG
     func test(langs: String) { webView.evaluateJavaScript("engine.test(\(Self.js(langs)))") }
+    /// "webtest" in the App Group (its text: the languages, "en" if empty): test.wav (16 kHz float WAV, in the App
+    /// Group's SpeechModels) through the in-page recognizer once, its words typed as dictation's are. Checked when
+    /// the page is ready and each time the keyboard wakes it.
+    func testIfAsked() {
+        guard pageLoaded, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) else { return }
+        let url = dir.appendingPathComponent("webtest")
+        guard let text = try? String(contentsOf: url, encoding: .utf8), (try? FileManager.default.removeItem(at: url)) != nil else { return }
+        let langs = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        test(langs: langs.isEmpty ? "en" : langs)
+    }
     #endif
 
     /// The keyboard is on screen: have the model and WebKit's audio built (suspended), so a press only opens the mic.
@@ -88,6 +99,22 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         guard pageLoaded else { wakeWhenReady = true; return }
         webView.evaluateJavaScript("engine.wake()")
+        #if DEBUG
+        testIfAsked()
+        #endif
+    }
+
+    /// The keyboard went: the page goes, and its WebKit process with it (KeyboardModel.dropWeb).
+    func tearDown() {
+        onState = nil; onPartial = nil; onCommit = nil; onLevel = nil; onStopped = nil; onLanguage = nil
+        startWhenReady = nil
+        wakeWhenReady = false
+        pageLoaded = false
+        webView.navigationDelegate = nil  // no reload when its process ends
+        webView.uiDelegate = nil
+        webView.stopLoading()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "hovir")
+        webView.removeFromSuperview()
     }
 
     /// The keyboard is gone: let the audio sleep.
@@ -119,6 +146,7 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         switch type {
         case "page":
             pageLoaded = true
+            debugLog(String(format: "page loaded %.0f ms after the engine was made", (CACurrentMediaTime() - madeAt) * 1000))
             // a fresh page (first load, or reloaded after WebKit's process ended): usable again
             if case .failed = state { state = .loading }
             // the model of the language dictated last, ready before the first press
@@ -129,12 +157,9 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             if let langs = startWhenReady { startWhenReady = nil; start(langs: langs) }
         case "ready":
             if state != .listening { state = .ready }
+            debugLog(String(format: "model ready %.0f ms after the engine was made", (CACurrentMediaTime() - madeAt) * 1000))
             #if DEBUG
-            // drop "webtest" into the App Group to run test.wav through the in-page recognizer once
-            if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup),
-               (try? FileManager.default.removeItem(at: dir.appendingPathComponent("webtest"))) != nil {
-                test(langs: "en")
-            }
+            testIfAsked()
             #endif
         case "timing":
             #if DEBUG

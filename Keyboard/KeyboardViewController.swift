@@ -28,6 +28,20 @@ final class KeyboardViewController: UIInputViewController {
     /// we're on screen, our content is laid out outside any animation: drawn in place at once.
     private var appearing = false
 
+    deinit {
+        // iOS frees this controller but keeps its input view (measured: every keyboard shown stayed in memory, its
+        // SwiftUI keys, model and, before the engine was shared, its WebKit page and 40 MB model). Emptied, what
+        // it keeps is an empty view.
+        // only one that was shown: `model` and `view` load on first use, and building a model (it holds us weakly)
+        // in a controller being freed crashes
+        MainActor.assumeIsolated {
+            guard isViewLoaded else { return }
+            model.dropWeb()
+            model.touch.disconnect()
+            view.subviews.forEach { $0.removeFromSuperview() }
+        }
+    }
+
     override func viewDidLoad() {
         AppLanguage.apply()  // Russian phone: Ukrainian (before the keyboard's first string)
         super.viewDidLoad()
@@ -50,7 +64,6 @@ final class KeyboardViewController: UIInputViewController {
         addChild(host)
         view.addSubview(host.view)
         host.didMove(toParent: self)
-        view.addSubview(model.web.webView)  // must be in the window for WebKit to run audio
         // the full layout's keys: one UIKit multi-touch surface above SwiftUI (see KeyTouchSurface)
         model.touch.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(model.touch)
@@ -80,7 +93,12 @@ final class KeyboardViewController: UIInputViewController {
         keyboardFixedLanguage = slotLanguage()
         model.fixedLanguage = keyboardFixedLanguage
         super.viewWillAppear(animated)
-        // WebKit's audio running while the keyboard is up: a press then opens the mic in ~70 ms, not ~0.8 s
+        // the dictation engine (its page, model and WebKit's audio, suspended) made now, so a press soon after
+        // finds it ready (~0.8 s: WebKit's page ~0.5 s, the model ~0.3 s) and only opens the mic. A page of its
+        // own each appearance: WebKit keeps one that lived through a hide "hidden", and a hidden page gets no mic
+        // (tried: a page kept, moved into the new window, notified; it stays hidden). It goes when we hide, so
+        // fast globe taps never pile them up
+        dropEngineLater?.cancel(); dropEngineLater = nil
         if model.hasFullAccess { model.web.wake() }
         #if DEBUG
         currentDocument = Self.documentID(of: textDocumentProxy)
@@ -265,7 +283,39 @@ final class KeyboardViewController: UIInputViewController {
             container = v.superview
         }
         KeyTouchSurface.debug("recognizers: " + log.joined(separator: ", "))
+        #if DEBUG
+        Self.flipIfAsked(self)
+        Self.pressMicIfAsked(self)
+        #endif
     }
+
+    #if DEBUG
+    /// "kbmic" in the App Group ("0.2": seconds after appearing): the mic pressed then, and pressed again 3 s later
+    /// (kb-timing.log: "mic: N buffers"; 0 is a deaf start). Once.
+    private static func pressMicIfAsked(_ controller: KeyboardViewController) {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) else { return }
+        let url = dir.appendingPathComponent("kbmic")
+        guard let text = try? String(contentsOf: url, encoding: .utf8), (try? FileManager.default.removeItem(at: url)) != nil else { return }
+        let delay = Double(text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0.2
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak controller] in controller?.model.micTapped() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay + 3) { [weak controller] in controller?.model.micTapped() }
+    }
+
+    /// A stress test of fast globe taps: a number in the App Group's "kbflip" file, and each keyboard that appears
+    /// switches to the next one shortly after, that many times in all (Hovir Primary and Secondary added and nothing
+    /// else: they take turns).
+    private static func flipIfAsked(_ controller: KeyboardViewController) {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) else { return }
+        let url = dir.appendingPathComponent("kbflip")
+        // "40" or "40 0.5": how many switches, and the seconds between them (0.15 unless given)
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let parts = text.split(whereSeparator: \.isWhitespace)
+        guard let left = parts.first.flatMap({ Int($0) }), left > 0 else { return }
+        let gap = parts.dropFirst().first.flatMap { Double($0) } ?? 0.15
+        try? "\(left - 1) \(gap)".write(to: url, atomically: true, encoding: .utf8)
+        DispatchQueue.main.asyncAfter(deadline: .now() + gap) { [weak controller] in controller?.advanceToNextInputMode() }
+    }
+    #endif
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
@@ -274,7 +324,6 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if !model.listening { model.web.sleep() }
         #if DEBUG
         let doc = String(currentDocument?.uuidString.prefix(8) ?? "nil")
         UserDefaults.standard.set(doc, forKey: "lastDoc")
@@ -283,12 +332,28 @@ final class KeyboardViewController: UIInputViewController {
         model.saveMemory()
         model.touch.disconnect()  // the key callbacks hold the keyboard view (and through it the model): let go
         Self.lastDocument = currentDocument  // read on appear: on the way out the proxy can have none
-        model.web.stop()  // never leave the mic open behind a hidden keyboard
+        // never leave the mic open behind a hidden keyboard; the engine's page goes too (a page kept while hidden
+        // came back deaf), once a dictation being stopped has handed over its words and recording
+        if model.listening || model.webFinishing {
+            model.engine?.stop()
+            let drop = DispatchWorkItem { [weak self] in self?.model.dropWeb() }
+            dropEngineLater = drop
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: drop)
+        } else {
+            model.dropWeb()
+        }
     }
 
     /// Extensions can't call UIApplication.open, and keyboards have no extensionContext.open. The usual
     /// workaround (Wispr Flow & co.): walk the responder chain to the UIApplication and call
     /// open(_:options:completionHandler:) through the runtime. Unsupported API; may break in a future iOS.
+    private var dropEngineLater: DispatchWorkItem?
+
+    /// The engine's web view, in our view: WebKit runs audio only in the window (KeyboardModel.web).
+    func hostEngine(_ webView: UIView) {
+        view.insertSubview(webView, belowSubview: model.touch)
+    }
+
     func openHostApp(listen: Bool) {
         guard let url = URL(string: "\(Bridge.urlScheme)://start?listen=\(listen ? 1 : 0)") else { return }
         // Same selector on UIScene (reached first on iOS 26+) and UIApplication, but different option types:

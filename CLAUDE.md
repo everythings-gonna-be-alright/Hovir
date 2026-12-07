@@ -105,6 +105,15 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 
 ## Gotchas
 
+- iOS makes a new keyboard controller on every appearance (each globe tap) and keeps the old input view: the
+  controller's deinit empties it. The dictation engine (its WebKit page and model, ~0.8 s to ready) is made as the
+  keyboard shows and goes when it hides. Never one page kept across a hide: WebKit keeps it "hidden" (no mic:
+  getUserMedia waits forever, or the context gets no sound), and moving it into the new window or posting
+  foreground notifications doesn't wake it. A press opens the mic while the model loads. Before, fast globe taps between Hovir Primary and Secondary piled up a WebKit process each (~7 GB
+  after 40) and froze the phone. Stress test (Debug, simulator with both keyboards added): `echo "40 0.15" >` the App
+  Group's `kbflip`, then show the keyboard; it switches itself that many times (`model init/deinit, alive N` in
+  `keyboard-touch.log`). `kbmic` ("0.5"): the mic pressed that long after the keyboard shows, again 3 s later
+  (`kb-timing.log`: "mic: N buffers", 0 = a deaf start: the warm-up's suspend must never land under a start).
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the

@@ -165,6 +165,11 @@ onmessage = ev => {
 const native = msg => { try { webkit.messageHandlers.hovir.postMessage(msg); } catch (_) {} };
 const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); });
 let worker = null, loading = null, mic = null, audio = null, timing = null, opening = null, held = null;
+// a press on its way to listening (start): the keyboard's warm-up (wake) leaves the context alone meanwhile. Its
+// rest() once suspended the context under a press made while the model loaded: listening, 0 buffers, no words
+let starting = 0;
+let makingAudio = null;  // the context being built (ensureAudio)
+document.addEventListener("visibilitychange", () => native({ type: "log", text: "page " + document.visibilityState }));
 // Keep Recordings: this dictation's audio (16 kHz chunks), handed to the keyboard at stop; null: not kept
 let rec = null, recLength = 0;
 const REC_MAX = 16000 * 60 * 20;  // 20 minutes  // audio: the kept AudioContext + worklet
@@ -229,10 +234,16 @@ const engine = {
     if (audio) { try { audio.node.disconnect(); audio.ctx.close(); } catch (_) {} }
     audio = null;
   },
-  async ensureAudio() {
+  // One maker at a time: the keyboard's warm-up (wake) and a press each made their own context while the other's
+  // was being built, the last one replacing the other under a dictation (the mic open, no sound).
+  ensureAudio() {
     // closed (or left interrupted) by iOS: a new one
-    if (audio && (audio.ctx.state === "closed" || audio.ctx.state === "interrupted")) engine.resetAudio();
-    if (audio) return;
+    if (!makingAudio && audio && (audio.ctx.state === "closed" || audio.ctx.state === "interrupted")) engine.resetAudio();
+    if (audio) return Promise.resolve();
+    if (!makingAudio) makingAudio = engine.makeAudio().finally(() => { makingAudio = null; });
+    return makingAudio;
+  },
+  async makeAudio() {
     const ctx = new AudioContext();
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PROC], { type: "text/javascript" })));
     const node = new AudioWorkletNode(ctx, "p");
@@ -288,14 +299,14 @@ const engine = {
       await engine.load();
       // a context left asleep since the last dictation may never wake again once other audio has played meanwhile
       // (a video: resume() hung, and the first press waited 3 s for it). A fresh one now, while nothing waits on it
-      if (audio && audio.ctx.state === "suspended" && !mic && !held && !opening) engine.resetAudio();
+      if (audio && audio.ctx.state === "suspended" && !mic && !held && !opening && !starting) engine.resetAudio();
       await engine.ensureAudio();
       engine.rest();
     } catch (e) {}
   },
   // nothing is dictating or about to: suspend the context, so iOS shows no audio activity
   rest() {
-    if (!mic && !held && audio && audio.ctx.state === "running") audio.ctx.suspend();
+    if (!mic && !held && !opening && !starting && audio && audio.ctx.state === "running") audio.ctx.suspend();
   },
   // the keyboard went away: let the context sleep
   sleep() { engine.rest(); },
@@ -308,6 +319,11 @@ const engine = {
     engine.openMic().then(stream => { if (!mic && opening) { opening = null; engine.hold(stream); } }).catch(() => {});
   },
   async start(langs, file, keep) {
+    native({ type: "log", text: "start: page " + document.visibilityState + (document.hasFocus() ? " focused" : "") });
+    starting++;
+    try { await engine.startTries(langs, file, keep); } finally { starting--; }
+  },
+  async startTries(langs, file, keep) {
     rec = keep ? [] : null; recLength = 0;
     // twice at most: a stuck context or mic request is dropped and everything opened afresh once
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -331,18 +347,22 @@ const engine = {
   async startOnce(langs, file) {
     const t0 = performance.now();
     engine.setModel(file);
-    await engine.load();
-    if (mic) return;
-    const tLoad = performance.now();
+    // the mic opens while the model still loads (a press right after the keyboard showed waited for both in turn)
+    const loaded = engine.load();
+    loaded.catch(() => {});
     await engine.ensureAudio();
     const tCtx = performance.now();
     const resumed = audio.ctx.state !== "running" ? audio.ctx.resume() : Promise.resolve();
     const reused = !!held || !!opening;
     const stream = await within(engine.openMic(), 4000, "getUserMedia");
     opening = null;
+    const tMic = performance.now();
+    try { await loaded; } catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
+    const tLoad = performance.now();
     // the touch-down prewarm may have parked this very stream as held: it's dictating now, never closed by that timer
     if (held && held.stream === stream) { clearTimeout(held.timer); held = null; }
-    const tMic = performance.now();
+    // another start got there meanwhile: this stream isn't needed
+    if (mic) { if (mic.stream !== stream) stream.getTracks().forEach(t => t.stop()); return; }
     try {
       // a healthy wake is done by the time the mic is open (0-18 ms more in the log); one that isn't is stuck (iOS
       // after other audio): a fresh context at once (~20 ms) with the mic already open, not 3 s of waiting
@@ -358,13 +378,20 @@ const engine = {
     source.connect(audio.node);
     const tResume = performance.now();
     mic = { stream, source, stats: { n: 0, peak: -120 } };
+    engine.watchSound(mic);
+    // listening needs a running context: one suspended meanwhile all the same is woken (a suspended one gets no buffers)
+    if (audio.ctx.state !== "running") {
+      native({ type: "log", text: "context " + audio.ctx.state + " at listening: resuming" });
+      try { await within(audio.ctx.resume(), 1000, "audio resume"); } catch (_) {}
+    }
     // the diagnosis of a silent dictation: the track as it starts, and whatever iOS does to it meanwhile
     native({ type: "log", text: `mic: ${reused ? "opened early" : "fresh"} track ${engine.trackState(stream)}, context ${audio.ctx.state} ${audio.ctx.sampleRate} Hz` });
     for (const t of stream.getAudioTracks()) {
       t.onmute = () => native({ type: "log", text: "mic: track muted by iOS" });
       t.onended = () => native({ type: "log", text: "mic: track ended by iOS" });
     }
-    timing = { t0, load: tLoad - t0, context: tCtx - tLoad, getUserMedia: tMic - tCtx, resume: tResume - tMic,
+    // load: how long the model kept a mic already open waiting (0 once loaded)
+    timing = { t0, context: tCtx - t0, getUserMedia: tMic - tCtx, load: tLoad - tMic, resume: tResume - tLoad,
                sinceLast: lastStop ? (t0 - lastStop) : -1 };
     worker.postMessage({ type: "start", langs });
     native({ type: "listening" });
@@ -387,6 +414,23 @@ const engine = {
     worker.postMessage({ type: "start", langs });
     for (let i = 0; i < data.length; i += 640) worker.postMessage({ type: "audio", x: data.slice(i, i + 640) });
     worker.postMessage({ type: "stop" });
+  },
+  // No sound 0.8 s into listening, the track live: the context is deaf (iOS after the keyboard was hidden, or one
+  // replaced under it). A fresh context and worklet on the same open mic, once; the words go on as if nothing happened.
+  watchSound(m) {
+    setTimeout(async () => {
+      if (mic !== m || m.stats.n > 0 || !engine.live(m.stream)) return;
+      native({ type: "log", text: "no sound 0.8 s into listening (context " + (audio ? audio.ctx.state : "none") + "): a fresh context, same mic" });
+      try {
+        m.source.disconnect();
+        engine.resetAudio();
+        await engine.ensureAudio();
+        if (mic !== m) return;
+        await within(audio.ctx.resume(), 1000, "audio resume");
+        m.source = audio.ctx.createMediaStreamSource(m.stream);
+        m.source.connect(audio.node);
+      } catch (e) { native({ type: "log", text: "repair failed: " + (e && e.message || e) }); }
+    }, 800);
   },
   stop() {
     if (!mic) return;

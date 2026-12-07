@@ -172,6 +172,10 @@ final class KeyTouchSurface: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        #if DEBUG
+        // a display link holds its target: left running, it kept this surface (and the keyboard) alive for good
+        if window == nil { hitchLink?.invalidate(); hitchLink = nil }
+        #endif
         guard let window else { return }
         Self.debug("joined window, unlocked \(unlockContainers())")
         #if DEBUG
@@ -255,6 +259,7 @@ final class KeyTouchSurface: UIView {
     func disconnect() {
         down = { _ in }
         up = { _ in }
+        moved = { _, _ in }  // it holds the keyboard view too: kept, every keyboard shown stayed in memory
         prior = { _ in 1 }
         isLetter = { _ in false }
         active.removeAll()

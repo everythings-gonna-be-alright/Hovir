@@ -15,8 +15,26 @@ final class KeyboardModel: ObservableObject {
     @Published private(set) var webState: WebEngine.State = .loading
     @Published private(set) var webPartial = ""
 
-    /// in-keyboard dictation (WebKit mic + wasm); the app session is the fallback when it fails
-    let web = WebEngine()
+    /// in-keyboard dictation (WebKit mic + wasm); the app session is the fallback when it fails. Made as the
+    /// keyboard shows, let go when it hides (`dropWeb`): a fresh page each appearance, as WebKit keeps a page that
+    /// lived through a hide "hidden" (no mic: Messages, the mic open and no sound); and never kept after, which
+    /// piled them up under fast globe taps and froze the phone.
+    var web: WebEngine {
+        if let engine { return engine }
+        let e = WebEngine()
+        engine = e
+        attachWeb()
+        controller?.hostEngine(e.webView)
+        return e
+    }
+    /// the engine, if this appearance has made one (to stop or put away without making one)
+    private(set) var engine: WebEngine?
+    /// The engine's page goes (its WebKit process ends with it).
+    func dropWeb() {
+        engine?.tearDown()
+        engine = nil
+        webState = .loading
+    }
     /// touch surface for the full layout's keys
     let touch = KeyTouchSurface()
     private var webFirstChunk = true
@@ -63,7 +81,11 @@ final class KeyboardModel: ObservableObject {
         darwin.observe(.update) { [weak self] in self?.refresh() }
         // the heartbeat only shows up by polling (a killed app posts nothing)
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+    }
 
+    /// The engine reports to this model.
+    private func attachWeb() {
+        guard let web = engine else { return }
         web.onState = { [weak self] s in
             self?.webState = s
             if s != .listening { self?.webFinishing = false }
@@ -105,6 +127,7 @@ final class KeyboardModel: ObservableObject {
                 date: webStarted, duration: duration, audio: audio, field: webField?.rawValue)) }
             webOriginal = ""
         }
+        webState = web.state
     }
 
     var webListening: Bool { webState == .listening }
@@ -234,7 +257,7 @@ final class KeyboardModel: ObservableObject {
         // pressed again before the engine started: cancel
         if micPending && !listening {
             micPending = false
-            web.stop()
+            engine?.stop()
             return
         }
         if listening {
@@ -255,7 +278,7 @@ final class KeyboardModel: ObservableObject {
             let timeout = DispatchWorkItem { [weak self] in self?.webFinishing = false }
             webFinishTimeout = timeout
             DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
-            return web.stop()
+            engine?.stop(); return
         }
         // the full layout dictates in the language on its UA/EN key; the voice layout in the app's choice
         let typing = UserDefaults.standard.string(forKey: "typingLang") ?? typingLang
@@ -846,7 +869,7 @@ final class KeyboardModel: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.stopPending = false }
         }
         micPending = false
-        if startedInApp { Bridge.post(.stop) } else { web.stop() }
+        if startedInApp { Bridge.post(.stop) } else { engine?.stop() }
     }
 
     /// Again: the message (from the cursor) goes, and a new recording types in its place, once the one the hold
