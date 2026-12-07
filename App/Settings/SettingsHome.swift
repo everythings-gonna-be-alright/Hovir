@@ -373,8 +373,8 @@ extension View {
         modifier(SettingsBackground(area: area))
     }
 
-    /// Settings' surface: Liquid Glass, blurring the page's coloured light behind it (a material before iOS 26);
-    /// Liquid Glass lite (`LiteGlass`) under `liteSurfaces` (History).
+    /// Settings' and History's surface: Liquid Glass, blurring the page's coloured light behind it (a material before
+    /// iOS 26).
     func settingsSurface(cornerRadius: CGFloat = Radius.surface, tint: Color? = nil) -> some View {
         modifier(SettingsSurface(cornerRadius: cornerRadius, tint: tint))
     }
@@ -383,17 +383,10 @@ extension View {
 private struct SettingsSurface: ViewModifier {
     let cornerRadius: CGFloat
     var tint: Color? = nil
-    @Environment(\.liteSurfaces) private var lite
 
     func body(content: Content) -> some View {
-        // Settings: real Liquid Glass (the owner's choice); History: Liquid Glass lite (a see-through fill and a lit
-        // rim): its long list scrolls, and real glass re-blurs what's behind every card on each frame of it
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if lite {
-            content.background { LiteGlass(shape: shape, tint: tint) }
-        } else {
-            content.glass(in: shape, tint: tint)
-        }
+        // real Liquid Glass, Settings' and History's alike (the owner's choice)
+        content.glass(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), tint: tint)
     }
 }
 
@@ -424,8 +417,6 @@ struct LiteGlass<S: InsettableShape>: View {
 extension EnvironmentValues {
     /// Cards solid rather than Liquid Glass (History: its content isn't glass; Settings' is)
     @Entry var solidSurfaces = false
-    /// Settings' cards drawn as Liquid Glass lite rather than real glass (History: a long list under a scroll)
-    @Entry var liteSurfaces = false
 }
 
 /// A heading (optional), a card of rows, a line under it (optional): one group on a page.

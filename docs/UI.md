@@ -22,12 +22,10 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings and History cards and page heads
   `Radius.surface`, 28).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
-- **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
-  before iOS 26), blurring the page's coloured light behind them (the owner's choice, December 2026). History's
-  content is "Liquid Glass lite" instead (`liteSurfaces` on the History tab: `settingsSurface()` draws `LiteGlass`, a
-  see-through fill letting the page's light through and a hairline rim lit from the top, no shadow): its long list
-  scrolls, and real glass re-blurs what's behind every card on every frame of a scroll. Each page's head (the intro
-  blocks, the main page's status block) is real Liquid Glass, tinted with their colour, in History too. Real Liquid Glass is
+- **Surfaces.** Settings' and History's cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`;
+  a material before iOS 26), blurring the page's coloured light behind them (the owner's choice, December 2026, after
+  trying "Liquid Glass lite", `LiteGlass`, a see-through fill, for scrolling's sake). Each page's head (the intro
+  blocks, the main page's status block) is the same glass, tinted with their colour. Real Liquid Glass is
   for controls floating above content: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass, and neutral:
   grey with a label in the text colour (`.buttonStyle(.bordered)`, `.buttonBorderShape(.capsule)`, `.tint(.primary)`),
@@ -141,14 +139,15 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 ## History
 
-History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **Liquid Glass lite**
-(`LiteGlass`) over the page's light, as Settings': the entry cards and the stack's edges under a day's top card, an
-entry's text and info cards, its header card, a conversation's bubbles (real glass for a while in December 2026; back
-to lite for scrolling's sake). Its controls are real Liquid Glass: chips, search, toolbar and action buttons, the Undo bar. Day
+History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **real Liquid Glass**
+over the page's light, as Settings' (the owner's choice, December 2026, after trying "Liquid Glass lite"): the entry
+cards and the stack's edges under a day's top card, an entry's text and info cards, its header card, a conversation's
+bubbles, as well as its controls (chips, search, toolbar and action buttons, the Undo bar). An entry's and a
+conversation's page are plain (the grouped grey), no light glowing behind. Day
 headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
 - **An open stack** turns the page black behind the list (its light going out over a second, back in 0.3 s as it folds; `StackFocus`; in light mode the list takes its dark look from halfway, so its headings stay readable) and dims the other days to half (`dimmed(_:)`), all back as it folds.
-- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 10 pt between: a little more than the system's 8, for the rim). A day of
+- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, real Liquid Glass, 10 pt between: a little more than the system's 8, for the glass's rim and shadow). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step
   lower and narrower, hanging into the gap before the next day), "4 more"; a tap opens it into a card each, Show
