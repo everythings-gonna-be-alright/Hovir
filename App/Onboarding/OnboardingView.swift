@@ -344,19 +344,19 @@ struct OnboardingView: View {
 
     @ViewBuilder private func voiceRow(_ v: String) -> some View {
         switch v {
-        // named by language, short (three rows and the hero fit without scrolling)
+        // the kind of voice, then its languages, short (three rows and the hero fit without scrolling)
         case "uk":
-            VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Ukrainian",
-                     text: "Enhanced voice · Beta", mb: HolosVoice.downloadMB,
-                     state: Self.rowState(holosStatus), selected: $wantHolos)
+            VoiceRow(symbol: "waveform.badge.mic", color: .brand, title: "Enhanced Voice",
+                     text: "Ukrainian · Beta", mb: HolosVoice.downloadMB,
+                     state: Self.rowState(holosStatus), selected: $wantHolos, sizeBelow: true)
         case "en":
-            VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "English",
-                     text: "Enhanced voice", mb: KokoroVoice.downloadMB,
-                     state: Self.rowState(kokoroStatus), selected: $wantKokoro)
+            VoiceRow(symbol: "waveform.and.person.filled", color: .orange, title: "Enhanced Voice",
+                     text: "English", mb: KokoroVoice.downloadMB,
+                     state: Self.rowState(kokoroStatus), selected: $wantKokoro, sizeBelow: true)
         default:
-            VoiceRow(symbol: "person.wave.2.fill", color: .purple, title: "Other Languages",
+            VoiceRow(symbol: "person.wave.2.fill", color: .purple, title: "Basic Natural Voices",
                      text: Self.naturalLanguages, mb: NaturalVoice.downloadMB,
-                     state: Self.rowState(naturalStatus), selected: $wantNatural)
+                     state: Self.rowState(naturalStatus), selected: $wantNatural, sizeBelow: true)
         }
     }
 
@@ -819,6 +819,13 @@ private struct VoiceRow: View {
     let state: State
     /// offered: ticked to be downloaded (tap the row to change)
     @Binding var selected: Bool
+    /// the size after the line under the name, not at the right (the voices page: room for its names)
+    var sizeBelow = false
+
+    private var line: String {
+        guard sizeBelow, state == .offered else { return text.localized }
+        return text.localized + " · " + String(format: "%lld MB".localized, mb)
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -828,8 +835,8 @@ private struct VoiceRow: View {
                 .frame(width: 32, height: 32)
                 .background(color.gradient, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title.localized).font(.headline)
-                Text(text.localized)
+                Text(title.localized).font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(line)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -843,7 +850,7 @@ private struct VoiceRow: View {
                 switch state {
                 case .offered:
                     HStack(spacing: 8) {
-                        Text(String(format: "%lld MB".localized, mb))
+                        if !sizeBelow { Text(String(format: "%lld MB".localized, mb)) }
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
                             .foregroundStyle(selected ? Color.brand : Color.secondary)
