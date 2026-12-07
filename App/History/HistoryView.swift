@@ -16,6 +16,8 @@ struct HistoryView: View {
     @State private var veiled: Date?
     /// each open card's height, so a tucked card slides all the way up under its day's top card
     @State private var cardHeights: [UUID: CGFloat] = [:]
+    /// the card swiped open on its buttons (one at a time)
+    @State private var swipeOpen: UUID?
     @State private var confirmClear = false
     @State private var copied = false
     /// which kind of entry to show (nil: all)
@@ -101,33 +103,49 @@ struct HistoryView: View {
     /// An entry in the list: its card, swipe actions and touch-and-hold (kept out of body for the type checker).
     @ViewBuilder private func listRow(_ entry: Entry, slice: CardSlice, stack: DayStack? = nil) -> some View {
         entryRow(entry, slice: slice, stack: stack)
+            // swiped aside: buttons as tall as the card (Hovir's own swipe: the system's are small circles)
+            .modifier(CardSwipe(id: entry.id, openID: $swipeOpen, enabled: !selecting && stack == nil,
+                                leading: leadingActions(entry, stack: stack), trailing: trailingActions(entry, stack: stack),
+                                debugTarget: debugSwipeTarget == entry.id))
             // its height, for tucking the cards under it: measured inside the row (on the row itself it hid the
             // row's settings from the List, which drew solid white rows)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeights[entry.id] = $0 }
             .historyCardRow()
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                // a stack stands for its whole day: no swiping its top entry away
-                if stack == nil {
-                Button(role: .destructive) { remove([entry]) } label: { SwipeIcon("trash.fill", "Delete") }.tint(.red)
-                // in a group: out of it (the entry stays in History)
-                if let g = groupFilter {
-                    Button { withAnimation(.smooth) { groups.remove([entry.id], from: g) } } label: {
-                        SwipeIcon("folder.badge.minus", "Remove from Group")
-                    }
-                    .tint(SettingsTint.grey)
-                }
-                }
-            }
-            .swipeActions(edge: .leading) {
-                if !entry.isConversation && stack == nil {
-                    // read it aloud from the saved text (speed, translation, keeps going with the screen locked)
-                    Button { NowPlaying.shared.open(.saved(entry.items[0])) } label: { SwipeIcon("play.fill", "Listen") }.tint(.green)
-                    Button { queue.enqueue(.saved(entry.items[0])) } label: { SwipeIcon("text.badge.plus", "Up Next") }
-                        .tint(HistoryView.color(.article))
-                    Button { copy(entry.items[0]) } label: { SwipeIcon("doc.on.doc.fill", "Copy") }.tint(.brand)
-                }
-            }
             .gesture(HoldGesture { holdToSelect(entry.id) })
+    }
+
+    /// Debug builds: the card HOVIR_HISTORY_SWIPE swipes open (the first that isn't a stack, not a conversation)
+    private var debugSwipeTarget: UUID? {
+        #if DEBUG
+        guard ProcessInfo.processInfo.environment["HOVIR_HISTORY_SWIPE"] != nil else { return nil }
+        return days.first(where: { !stacked($0) })?.entries.first(where: { !$0.isConversation })?.id
+        #else
+        return nil
+        #endif
+    }
+
+    /// Swiped left: Delete (a full swipe deletes), and in a group, out of it (the entry stays in History). A stack
+    /// stands for its whole day: none.
+    private func trailingActions(_ entry: Entry, stack: DayStack?) -> [CardAction] {
+        guard stack == nil else { return [] }
+        var actions = [CardAction(symbol: "trash.fill", title: "Delete", tint: .red) { remove([entry]) }]
+        if let g = groupFilter {
+            actions.append(CardAction(symbol: "folder.badge.minus", title: "Remove from Group", tint: SettingsTint.grey) {
+                withAnimation(.smooth) { groups.remove([entry.id], from: g) }
+            })
+        }
+        return actions
+    }
+
+    /// Swiped right: read it aloud from the saved text (a full swipe), put it up next, copy it. Not a conversation.
+    private func leadingActions(_ entry: Entry, stack: DayStack?) -> [CardAction] {
+        guard stack == nil, !entry.isConversation else { return [] }
+        let item = entry.items[0]
+        return [
+            CardAction(symbol: "play.fill", title: "Listen", tint: .green) { NowPlaying.shared.open(.saved(item)) },
+            CardAction(symbol: "text.badge.plus", title: "Up Next", tint: HistoryView.color(.article)) { queue.enqueue(.saved(item)) },
+            CardAction(symbol: "doc.on.doc.fill", title: "Copy", tint: .brand) { copy(item) },
+        ]
     }
 
     /// One entry. Selecting: the card toggles its own selection (its type icon becomes a check circle in the
@@ -422,6 +440,8 @@ struct HistoryView: View {
             // a day's stack open: the page goes black behind the cards (its light out), the eye on that day's cards;
             // in light mode the list takes its dark look meanwhile, so the headings stay readable on the black
             .modifier(StackFocus(on: focused, page: pageScheme))
+            // scrolling closes a card swiped open
+            .onScrollPhaseChange { _, phase in if phase == .interacting, swipeOpen != nil { swipeOpen = nil } }
             .settingsBackground(.grey)
             .listSectionSpacing(4)
             .onAppear { if cache == nil { rebuild() } }

@@ -75,6 +75,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_HISTORY_DELETE=5` (with `HOVIR_DEMO_HISTORY`) | deletes the second entry after 5 s, as a swipe would (its animation, the Undo bar) |
 | `HOVIR_HISTORY_LOOK=glass` / `grouped` / `plain` | History's list drawn another way, for comparing designs (`HistoryLook`) |
 | `HOVIR_HISTORY_STACK=4` (with `HOVIR_DEMO_HISTORY`) | opens the first day's stack after 4 s, as a tap would (`HOVIR_HISTORY_STACK_CLOSE=2`: folds it back 2 s later) |
+| `HOVIR_HISTORY_SWIPE=left` / `=right` (with `HOVIR_DEMO_HISTORY`) | swipes the first card that can open on its buttons after 5 s (Delete / Listen, Up Next, Copy) |
 | `HOVIR_HISTORY_SEARCH=2` | taps History's search field after 2 s (the keyboard, Cancel in Select's place) |
 | `HOVIR_HISTORY_GROUPS=1` (with `HOVIR_DEMO_HISTORY`) | two sample groups, Work and Ideas, holding the first entries (never saved) |
 | `HOVIR_KB_PREVIEW=1 HOVIR_KB_STATE=recording` / `=finishing` | the keyboard drawn recording (a voice-like level) / finishing a message, in the preview field (a file in the App Group; launch the preview once without it to clear) |
