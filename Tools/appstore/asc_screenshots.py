@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Uploads the framed screenshots (frame-shots.py) to a version's store pages, one set of five per language:
-es -> es-ES, it -> it, pt -> pt-BR and pt-PT, fr -> fr-FR, de -> de-DE. A page that already has screenshots of
-its own is left alone (English and Ukrainian keep theirs).
+"""Uploads the framed screenshots (frame-shots.py) to a version's store pages, per language: the iPhone set
+(APP_IPHONE_61, 1206 × 2622, from shots/final/<lang>/) and the 13" iPad set (APP_IPAD_PRO_3GEN_129, 2064 × 2752,
+from shots/final/ipad-13/<lang>/). en -> en-US, uk -> uk, es -> es-ES, it -> it, pt -> pt-BR and pt-PT,
+fr -> fr-FR, de -> de-DE. A set that already has screenshots is left alone, unless --replace (they're deleted
+first: a new version starts with the last one's).
 
-  python3 -I Tools/appstore/asc_screenshots.py 1.4.0            # dry run
-  python3 -I Tools/appstore/asc_screenshots.py 1.4.0 --apply
+  python3 -I Tools/appstore/asc_screenshots.py 1.5.0                      # dry run
+  python3 -I Tools/appstore/asc_screenshots.py 1.5.0 --apply --replace
 """
 import hashlib, importlib.util, os, sys
 
@@ -14,10 +16,12 @@ asc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asc)
 call = asc.call
 APPLY = "--apply" in sys.argv
-VERSION = next((a for a in sys.argv[1:] if not a.startswith("--")), "1.4.0")
+REPLACE = "--replace" in sys.argv
+VERSION = next((a for a in sys.argv[1:] if not a.startswith("--")), "1.5.0")
 APP = "6840847847"
-DISPLAY = "APP_IPHONE_61"  # the type English and Ukrainian use (1206 × 2622)
-LOCALES = {"es-ES": "es", "it": "it", "pt-BR": "pt", "pt-PT": "pt", "fr-FR": "fr", "de-DE": "de"}
+# display type -> the folder under shots/final its images are in
+SETS = {"APP_IPHONE_61": "", "APP_IPAD_PRO_3GEN_129": "ipad-13"}
+LOCALES = {"en-US": "en", "uk": "uk", "es-ES": "es", "it": "it", "pt-BR": "pt", "pt-PT": "pt", "fr-FR": "fr", "de-DE": "de"}
 SCREENS = ["01-privacy", "02-listen", "05-translation", "06-keyboard", "07-history"]
 
 
@@ -44,25 +48,31 @@ def main():
             print(f"{locale}: no store page for {VERSION}, skipped")
             continue
         sets = call("GET", f"/v1/appStoreVersionLocalizations/{locs[locale]}/appScreenshotSets?limit=50")["data"]
-        mine = next((s for s in sets if s["attributes"]["screenshotDisplayType"] == DISPLAY), None)
-        if mine and call("GET", f"/v1/appScreenshotSets/{mine['id']}/appScreenshots?limit=10")["data"]:
-            print(f"{locale}: has its own screenshots, left alone")
-            continue
-        files = [os.path.join(here, "shots", "final", lang, s + ".png") for s in SCREENS]
-        missing = [f for f in files if not os.path.exists(f)]
-        if missing:
-            sys.exit(f"{locale}: missing {missing[0]} (frame-shots.py {lang})")
-        print(f"{locale}: " + ("uploading" if APPLY else "would upload") + f" {len(files)} ({lang})")
-        if not APPLY:
-            continue
-        if not mine:
-            mine = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
-                "attributes": {"screenshotDisplayType": DISPLAY},
-                "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations",
-                                                                            "id": locs[locale]}}}}})["data"]
-        for f in files:
-            upload(mine["id"], f)
-            print(f"  + {os.path.basename(f)}")
+        for display, folder in SETS.items():
+            # what was framed for it (the iPad has no keyboard shot)
+            files = [f for f in (os.path.join(here, "shots", "final", folder, lang, s + ".png") for s in SCREENS)
+                     if os.path.exists(f)]
+            if not files:
+                sys.exit(f"{locale} {display}: nothing framed in shots/final/{folder}/{lang} (make-shots.sh)")
+            mine = next((s for s in sets if s["attributes"]["screenshotDisplayType"] == display), None)
+            old = call("GET", f"/v1/appScreenshotSets/{mine['id']}/appScreenshots?limit=20")["data"] if mine else []
+            if old and not REPLACE:
+                print(f"{locale} {display}: has {len(old)} of its own, left alone (--replace to swap them)")
+                continue
+            print(f"{locale} {display}: " + ("" if not old else f"{len(old)} deleted, ")
+                  + ("uploading" if APPLY else "would upload") + f" {len(files)} ({lang})")
+            if not APPLY:
+                continue
+            for o in old:
+                call("DELETE", f"/v1/appScreenshots/{o['id']}")
+            if not mine:
+                mine = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
+                    "attributes": {"screenshotDisplayType": display},
+                    "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations",
+                                                                                "id": locs[locale]}}}}})["data"]
+            for f in files:
+                upload(mine["id"], f)
+                print(f"  + {os.path.basename(f)}")
 
 
 if __name__ == "__main__":

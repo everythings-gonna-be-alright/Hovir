@@ -31,28 +31,30 @@ xcrun xccov view --report build/cov.xcresult | grep -E 'Hovir.app|\.swift'
 ## App Store screenshots (all languages, one simulator at a time)
 
 ```sh
-Tools/appstore/make-shots.sh                         # en uk es it pt fr de on iPhone, iPhone Duo, iPad mini
+Tools/appstore/make-shots.sh                         # en uk es it pt fr de on iPhone, Duo, iPad mini, 13" iPad
 Tools/appstore/make-shots.sh es fr                   # some languages
-DEVICES="duo ipad-mini" NO_BUILD=1 Tools/appstore/make-shots.sh en
-python3 -I Tools/appstore/asc_screenshots.py 1.4.0            # dry run of the upload
-python3 -I Tools/appstore/asc_screenshots.py 1.4.0 --apply    # upload (pages that have their own are kept)
+DEVICES="iphone ipad-13" NO_BUILD=1 Tools/appstore/make-shots.sh en
+python3 -I Tools/appstore/asc_screenshots.py 1.5.0                    # dry run of the upload
+python3 -I Tools/appstore/asc_screenshots.py 1.5.0 --apply --replace  # upload, swapping the version's own
 ```
 
 What it does, in one thread (no clones, one simulator running at a time):
 1. Builds the Debug app for the simulator (`build/dd`).
-2. **Each simulator in turn** (`DEVICES`, default `iphone duo ipad-mini`: `HOVIR_SIM` the iPhone 17 Pro,
-   `HOVIR_DUO_SIM` Hovir Duo, `HOVIR_IPAD_SIM` iPad mini (A20 Pro)): booted if it wasn't (and shut down after),
-   the app installed, then `capture-shots.sh` for each language: the main screen, the player, a two-person
-   conversation, the keyboard in a chat (only where the Hovir keyboard is added) and History.
-3. **The framed images**, from the iPhone's (`frame-shots.py`, Chrome headless, several at once): the hovir
-   logo, a label, a two-line headline (the second line blue), a subtitle (badges on the first), the screen in an
-   iPhone frame; 1206 × 2622, the size the store's `APP_IPHONE_61` set takes.
+2. **Each simulator in turn** (`DEVICES`, default `iphone duo ipad-mini ipad-13`: `HOVIR_SIM` the iPhone 17
+   Pro, `HOVIR_DUO_SIM` Hovir Duo, `HOVIR_IPAD_SIM` iPad mini (A20 Pro), `HOVIR_IPAD13_SIM` iPad Pro 13-inch
+   (M5)): booted if it wasn't (and shut down after), the app installed, the base's speech models copied in if it
+   hasn't them, then `capture-shots.sh` for each language (the tour skipped): the main screen, the player, a
+   two-person conversation, the keyboard in a chat (only where the Hovir keyboard is added) and History.
+3. **The framed images** (`frame-shots.py`, Chrome headless, several at once): the hovir logo, a label, a
+   two-line headline (the second line blue), a subtitle (badges on the first), the screen in a device frame.
+   The iPhone's: 1206 × 2622 (the store's `APP_IPHONE_61` set); the 13" iPad's (`--ipad`): 2064 × 2752
+   (`APP_IPAD_PRO_3GEN_129`, the set the store asks of an iPad app), "iPhone" in the texts reading "iPad".
 
-Out: `Tools/appstore/shots/raw/<lang>/` (the iPhone), `shots/raw/duo/<lang>/` and `shots/raw/ipad-mini/<lang>/`
-(the app is iPhone-only: on the iPad, in its iPhone window), `shots/final/<lang>/` (for the store); logs in
-`shots/logs/<device>-<lang>.log`. The folder is git-ignored: it's made again each time.
+Out: `Tools/appstore/shots/raw/<lang>/` (the iPhone), `shots/raw/{duo,ipad-mini,ipad-13}/<lang>/`,
+`shots/final/<lang>/` and `shots/final/ipad-13/<lang>/` (for the store); logs in `shots/logs/<device>-<lang>.log`.
+The folder is git-ignored: it's made again each time.
 
-Each simulator is prepared once, by hand:
+The base simulator is prepared once, by hand (the others get its speech models copied):
 - the app opened once; the language groups downloaded: launch with `HOVIR_DOWNLOAD_MODEL=en-es-it-pt`, then
   `fr-de` (`SIMCTL_CHILD_HOVIR_DOWNLOAD_MODEL=… xcrun simctl launch <sim> com.mju5bgnrys.hovir`);
 - for the keyboard shot: the Hovir keyboard added in Settings › General › Keyboard, **Allow Full Access** on
@@ -82,7 +84,7 @@ AuthKey_<KEY_ID>.p8` (never in the repo); the key and issuer IDs are in `Tools/a
 |---|---|
 | `asc_tips.py [--apply]` | the three tips (consumables): names and descriptions in 7 languages, prices, all countries, review note and screenshot |
 | `asc_listing.py 1.4.0 [--apply]` | a version's store pages in 7 languages: name, subtitle, description, keywords, What's New, promotional text |
-| `asc_screenshots.py 1.4.0 [--apply]` | the framed screenshots to the pages that have none of their own |
+| `asc_screenshots.py 1.5.0 [--apply] [--replace]` | the framed screenshots, iPhone and 13" iPad, to every store page (`--replace`: swapping the ones there) |
 | `swift tip-images.swift Tools/appstore` | the tips' 1024 × 1024 images (the icon with one, two, three hearts) |
 
 The API can't: the Paid Apps agreement (bank, tax); a first in-app purchase's submission (it goes with an app

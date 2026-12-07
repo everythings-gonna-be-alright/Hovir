@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The App Store screenshots (1206 × 2622): the hovir logo, a label, a two-line headline (the second line blue), a
-subtitle, and the app's screen in an iPhone, like the English and Ukrainian ones made for 1.3. The raw screens come
-from capture-shots.sh; this lays them out with Chrome (headless) from an HTML template.
+"""The App Store screenshots: the hovir logo, a label, a two-line headline (the second line blue), a subtitle, and
+the app's screen in a device, like the English and Ukrainian ones made for 1.3. The raw screens come from
+capture-shots.sh (make-shots.sh); this lays them out with Chrome (headless) from an HTML template.
 
-  python3 -I Tools/appstore/frame-shots.py es it pt fr de      # -> Tools/appstore/shots/final/<lang>/*.png
+  python3 -I Tools/appstore/frame-shots.py es it pt fr de          # iPhone, 1206 × 2622 -> shots/final/<lang>/
+  python3 -I Tools/appstore/frame-shots.py --ipad es it            # 13" iPad, 2064 × 2752 -> shots/final/ipad-13/<lang>/
   (no languages: all of them: en uk es it pt fr de; JOBS=6 Chrome processes at once)
+On the iPad, "iPhone" in the texts reads "iPad"; a screen not captured there (the keyboard) is left out.
 """
 import html, os, subprocess, sys, tempfile
 
@@ -78,26 +80,35 @@ LOGO = """<svg width="78" height="78" viewBox="0 0 1024 1024"><g fill="#0b0b0d">
 <rect x="229.7" y="372.5" width="99.2" height="279.0" rx="49.6"/><rect x="397.1" y="233.0" width="99.2" height="558.0" rx="49.6"/>
 <rect x="564.5" y="319.8" width="99.2" height="384.4" rx="49.6"/><rect x="731.9" y="412.8" width="99.2" height="198.4" rx="49.6"/></g></svg>"""
 
+# the two canvases: the store's sizes (iPhone 6.1" set: 1206 × 2622; iPad 13" set: 2064 × 2752), a scale for the
+# texts, and the device the screen sits in (width, corner, bezel; the iPhone's side buttons)
+DEVICES = {
+    "iphone": dict(w=1206, h=2622, k=1.0, dev=800, dev_privacy=720, radius=128, bezel=22, buttons=True, raw="", out=""),
+    "ipad": dict(w=2064, h=2752, k=1.45, dev=1640, dev_privacy=1520, radius=96, bezel=34, buttons=False,
+                 raw="ipad-13", out="ipad-13"),
+}
+
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: "HovirRounded"; src: url("file:///System/Library/Fonts/SFNSRounded.ttf"); font-weight: 100 900; }}
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-html, body {{ width: 1206px; height: 2622px; overflow: hidden; }}
+html, body {{ width: {w}px; height: {h}px; overflow: hidden; }}
 body {{ font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; text-align: center; color: #0b0b0d;
   background: linear-gradient(180deg, #f7f9fd 0%, #f2f5fb 38%, #dfe8f8 72%, #b9cdf2 100%); position: relative; }}
-.logo {{ position: absolute; top: 128px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; }}
-.logo span {{ font-family: "HovirRounded", -apple-system; font-weight: 800; font-size: 72px; letter-spacing: -1px; }}
-.label {{ position: absolute; top: 228px; left: 0; right: 0; color: #0057B7; font-weight: 700; font-size: 30px; letter-spacing: 0.22em; text-transform: uppercase; }}
-.head {{ position: absolute; top: 290px; left: 40px; right: 40px; font-weight: 800; font-size: {size}px; line-height: 1.05; letter-spacing: -0.035em; }}
+.logo {{ position: absolute; top: {logotop}px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; }}
+.logo svg {{ width: {logosize}px; height: {logosize}px; }}
+.logo span {{ font-family: "HovirRounded", -apple-system; font-weight: 800; font-size: {logofont}px; letter-spacing: -1px; }}
+.label {{ position: absolute; top: {labeltop}px; left: 0; right: 0; color: #0057B7; font-weight: 700; font-size: {labelfont}px; letter-spacing: 0.22em; text-transform: uppercase; }}
+.head {{ position: absolute; top: {headtop}px; left: 40px; right: 40px; font-weight: 800; font-size: {size}px; line-height: 1.05; letter-spacing: -0.035em; }}
 .head .blue {{ color: #0057B7; display: block; }}
-.sub {{ position: absolute; top: {subtop}px; left: 60px; right: 60px; color: #4a4f5a; font-size: 40px; line-height: 1.32; white-space: pre-line; }}
-.badges {{ position: absolute; top: {badgetop}px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }}
-.badges span {{ background: #fff; border-radius: 40px; padding: 14px 24px; font-size: 28px; font-weight: 600; color: #2a2e36;
+.sub {{ position: absolute; top: {subtop}px; left: 60px; right: 60px; color: #4a4f5a; font-size: {subfont}px; line-height: 1.32; white-space: pre-line; }}
+.badges {{ position: absolute; top: {badgetop}px; left: 0; right: 0; display: flex; justify-content: center; gap: {badgegap}px; }}
+.badges span {{ background: #fff; border-radius: 40px; padding: {badgepadv}px {badgepadh}px; font-size: {badgefont}px; font-weight: 600; color: #2a2e36;
   box-shadow: 0 2px 10px rgba(20,40,90,.08); }}
 .badges span:before {{ content: "✓ "; color: #0057B7; font-weight: 800; }}
 .phone {{ position: absolute; left: 50%; transform: translateX(-50%); top: {phonetop}px; width: {phonew}px; height: {phoneh}px;
-  border-radius: 128px; padding: 22px; background: linear-gradient(145deg, #5b5d63 0%, #2b2c30 30%, #121214 60%, #3e4045 100%);
+  border-radius: {radius}px; padding: {bezel}px; background: linear-gradient(145deg, #5b5d63 0%, #2b2c30 30%, #121214 60%, #3e4045 100%);
   box-shadow: 0 40px 90px rgba(30,60,140,.28), inset 0 0 0 3px #6e7076; }}
-.phone img {{ width: 100%; height: 100%; border-radius: 106px; display: block; object-fit: cover; object-position: top; }}
+.phone img {{ width: 100%; height: 100%; border-radius: {inner}px; display: block; object-fit: cover; object-position: top; }}
 .btn {{ position: absolute; width: 8px; background: #3a3b3f; border-radius: 4px; }}
 </style></head><body>
 <div class="logo">{logo}<span>hovir</span></div>
@@ -105,43 +116,58 @@ body {{ font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-ser
 <div class="head">{h1}<span class="blue">{h2}</span></div>
 <div class="sub">{sub}</div>
 {badges}
-<div class="phone"><img src="{img}">
+<div class="phone"><img src="{img}">{buttons}</div>
+</body></html>"""
+
+BUTTONS = """
   <div class="btn" style="left:-9px;top:250px;height:90px"></div>
   <div class="btn" style="left:-9px;top:390px;height:160px"></div>
   <div class="btn" style="left:-9px;top:580px;height:160px"></div>
-  <div class="btn" style="right:-9px;top:440px;height:230px"></div>
-</div>
-</body></html>"""
+  <div class="btn" style="right:-9px;top:440px;height:230px"></div>"""
 
 
-def render(lang, screen):
+def render(lang, screen, device="iphone"):
+    d = DEVICES[device]
+    k = d["k"]
     label, h1, h2, sub = TEXT[lang][screen]
-    raw = os.path.join(HERE, "shots", "raw", lang, screen + ".png")
+    badge_texts = TEXT[lang]["badges"]
+    if device == "ipad":
+        label, h1, h2, sub = (t.replace("iPhone", "iPad") for t in (label, h1, h2, sub))
+    raw = os.path.join(HERE, "shots", "raw", d["raw"], lang, screen + ".png")
     if not os.path.exists(raw):
-        print(f"missing {raw} (capture-shots.sh {lang})", file=sys.stderr)
+        if screen != "06-keyboard" or device == "iphone":
+            print(f"missing {raw} (capture-shots.sh {lang})", file=sys.stderr)
         return
-    out_dir = os.path.join(HERE, "shots", "final", lang)
+    out_dir = os.path.join(HERE, "shots", "final", d["out"], lang)
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, screen + ".png")
     privacy = screen == "01-privacy"
     longest = max(len(h1), len(h2))
-    size = 108 if longest <= 18 else 96 if longest <= 22 else 86
-    subtop = 290 + int(size * 1.05 * 2) + 34
-    badgetop = subtop + 2 * 53 + 40
-    phonetop = badgetop + 110 if privacy else subtop + 2 * 53 + 90
-    phonew = 800 if not privacy else 720
-    # the screen's own proportions (1206 × 2622) plus the bezel; the bottom runs off the image
-    phoneh = int((phonew - 44) * 2622 / 1206) + 44
-    badges = ('<div class="badges">' + "".join(f"<span>{html.escape(b)}</span>" for b in TEXT[lang]["badges"]) + "</div>") if privacy else ""
-    page = PAGE.format(size=size, subtop=subtop, badgetop=badgetop, phonetop=phonetop, phonew=phonew, phoneh=phoneh,
+    size = int((108 if longest <= 18 else 96 if longest <= 22 else 86) * k)
+    headtop = int(290 * k)
+    subtop = headtop + int(size * 1.05 * 2) + int(34 * k)
+    line = int(53 * k)
+    badgetop = subtop + 2 * line + int(40 * k)
+    phonetop = badgetop + int(110 * k) if privacy else subtop + 2 * line + int(90 * k)
+    phonew = d["dev_privacy"] if privacy else d["dev"]
+    bezel = d["bezel"]
+    # the screen's own proportions plus the bezel; the bottom runs off the image
+    phoneh = int((phonew - 2 * bezel) * d["h"] / d["w"]) + 2 * bezel
+    badges = ('<div class="badges">' + "".join(f"<span>{html.escape(b)}</span>" for b in badge_texts) + "</div>") if privacy else ""
+    page = PAGE.format(w=d["w"], h=d["h"], size=size, headtop=headtop, subtop=subtop, badgetop=badgetop,
+                       phonetop=phonetop, phonew=phonew, phoneh=phoneh, radius=d["radius"], bezel=bezel,
+                       inner=d["radius"] - bezel, logotop=int(128 * k), logosize=int(78 * k), logofont=int(72 * k),
+                       labeltop=int(228 * k), labelfont=int(30 * k), subfont=int(40 * k), badgegap=int(14 * k),
+                       badgepadv=int(14 * k), badgepadh=int(24 * k), badgefont=int(28 * k),
+                       buttons=BUTTONS if d["buttons"] else "",
                        logo=LOGO, label=html.escape(label), h1=html.escape(h1), h2=html.escape(h2), sub=html.escape(sub),
                        badges=badges, img="file://" + raw)
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
         f.write(page)
         path = f.name
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                    "--allow-file-access-from-files", f"--screenshot={out}", "--window-size=1206,2622", "file://" + path],
-                   check=True, capture_output=True)
+                    "--allow-file-access-from-files", f"--screenshot={out}", f"--window-size={d['w']},{d['h']}",
+                    "file://" + path], check=True, capture_output=True)
     os.unlink(path)
     print(out)
 
@@ -149,6 +175,8 @@ def render(lang, screen):
 if __name__ == "__main__":
     # every (language, screen) at once, a few Chrome processes at a time
     from concurrent.futures import ThreadPoolExecutor
-    jobs = [(lang, screen) for lang in (sys.argv[1:] or TEXT.keys()) for screen in SCREENS]
+    device = "ipad" if "--ipad" in sys.argv else "iphone"
+    langs = [a for a in sys.argv[1:] if not a.startswith("--")] or list(TEXT.keys())
+    jobs = [(lang, screen, device) for lang in langs for screen in SCREENS]
     with ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", "6"))) as pool:
         list(pool.map(lambda j: render(*j), jobs))

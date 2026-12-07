@@ -27,7 +27,7 @@ shot() {  # name, wait, then env pairs
   # (several booting at once: up to a minute)
   local err=""
   for try in $(seq 1 15); do
-    if err=$(env ${env_args[@]+"${env_args[@]}"} SIMCTL_CHILD_HOVIR_SHOTS="${SHOTS:-1}" SIMCTL_CHILD_HOVIR_DEMO_LANG="$lang" \
+    if err=$(env ${env_args[@]+"${env_args[@]}"} SIMCTL_CHILD_HOVIR_SHOTS="${SHOTS:-1}" SIMCTL_CHILD_HOVIR_DEMO_LANG="$lang" SIMCTL_CHILD_HOVIR_SKIP_TOUR=1 \
        xcrun simctl launch "$sim" $app -AppleLanguages "($apple)" -AppleLocale "$locale" 2>&1 >/dev/null); then break; fi
     [[ $try == 15 ]] && { echo "couldn't launch the app for $name: $err" >&2; exit 1; }
     # a clone sometimes won't start the app at all ("No such process"): restarted once, halfway
