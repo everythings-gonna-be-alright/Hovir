@@ -24,17 +24,47 @@ Needs the tinyasr checkout next to Hovir (`../tinyasr`, built with `cargo build 
 The first run speaks the phrases with macOS voices (`make-corpus.sh`): Ukrainian with Lesya at two speeds, English
 with Samantha, Daniel and Karen. The phrases (`phrases-uk.txt`, `phrases-en.txt`) are written for this benchmark.
 
-## Real recordings (recommended)
+## Real speech (`real-set.py`, `real.sh`)
 
-Synthetic voices are cleaner and more regular than people. Add your own: put 16 kHz mono float WAVs in
-`WORK_DIR/real/` and list them in `WORK_DIR/real/manifest.tsv`, one per line, tab-separated:
+Synthetic voices are cleaner and more regular than people. The real set is people:
 
+```sh
+python3 -I Tools/asr-bench/real-set.py WORK_DIR [--per=75]   # ~1 min: streams just enough of each archive
+Tools/asr-bench/real.sh WORK_DIR [uk|en]                     # ~8 min: WER by source and tag, then punctuation
 ```
-real-1	uk	/full/path/real/1.wav	що ми сказали в цьому записі
-```
 
-Convert any recording with `afconvert -f WAVE -d LEF32@16000 -c 1 in.m4a out.wav`.
-They're picked up by the next `run.sh` (with the same noise added to them too).
+- **FLEURS** (CC BY 4.0): read Wikipedia sentences, uk_ua / en_us dev;
+- **Common Voice 19** (CC0): volunteers on their own phones and laptops, uk / en test, ≤ 2 clips a speaker;
+- **our own**: line n of `real-prompts-<lang>.txt` read aloud on an iPhone (Voice Memos is fine) and saved as
+  `WORK_DIR/own/<lang>/<n>.m4a`. The prompts cover what the app is for and the public sets lack: names, places,
+  code-switching, numbers, questions, a pause mid-sentence, apostrophes, fast, long, quiet, noisy. Their tags come
+  through to the report (`tag names`, `tag pause`…).
+
+Pinned revisions, the same clips every run; the audio stays in WORK_DIR (never in the repo). `real-set.py` also
+writes `real/manifest.tsv`, which `run.sh` picks up (noise added to it too).
+
+Baseline (Dec 2026, live, beam 4, 300 clips): **uk 9.3%** WER (FLEURS 8.1, CV 12.0), **en 10.9%** (FLEURS 9.0,
+CV 15.7). Automatic (`uk,en`) here is tinyasr's own pick between languages, not the app's tinylid one: uk 19.1%,
+en 11.9%, whole Ukrainian sentences typed as English nonsense. Its "Problems, ranked" lists what goes wrong most
+(extra words, commas, apostrophes, numbers) with examples.
+
+Punctuation on real speech (`punct.py`'s rows; "fix": with `SentenceRejoin`): Ukrainian commas typed as "." 5.1% ->
+3.4%, no sentence end joined; English unchanged (the rule is Ukrainian-only). Real "?" are too few in these sets
+(1-2) to say anything: the own prompts tagged `questions` are for that.
+
+## The keyboard's resampler (`resample.sh`, `resample.mjs`)
+
+The keyboard gets the mic at 48 or 24 kHz in WebKit and takes it to 16 kHz itself (`PROC` in `Keyboard/Web/engine.html`).
+`resample.mjs` runs that worklet in node (`--tones`: how much of a tone above 8 kHz folds back into the speech band);
+`resample.sh WORK_DIR old=<(git show REV:Keyboard/Web/engine.html) new=Keyboard/Web/engine.html` decodes the real
+set's 48 kHz originals through each against `afconvert` straight to 16 kHz.
+
+The old way (a 3-sample average, then linear interpolation) let tones above 8 kHz fold down into speech at -3 to
+-12 dB (at 24 kHz, -2 to -3 dB) and dulled 6 kHz by 2 dB; the polyphase windowed sinc (cutoff 0.46 of the output
+rate, 12 zero crossings, Blackman) keeps up to 6 kHz flat and folds 9.5 kHz and up at -79 dB or less. On Common Voice (75 clips a language) WER barely moves, since 64 kbps MP3s hold little above
+8 kHz: ref uk 11.58 / en 15.73; old@48k 11.58 / 15.25; new@48k 11.05 / 15.89. Clip by clip, though, the new one
+types what `afconvert` does on 73-74 of 75 clips, the old one differs on 6-9. Full-band iPhone recordings (own set)
+are the fair test.
 
 ## Punctuation (`punct.sh`)
 

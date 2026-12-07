@@ -913,8 +913,9 @@ final class DictationService: ObservableObject {
         if Thread.isMainThread { MainActor.assumeIsolated(f) } else { DispatchQueue.main.async { MainActor.assumeIsolated(f) } }
     }
 
+    /// The text so far and a new commit, with the sentences a pause broke put back together (SentenceRejoin).
     private static func join(_ a: String, _ b: String) -> String {
-        a.isEmpty ? b : b.isEmpty ? a : a + " " + b
+        SentenceRejoin.text(a.isEmpty ? b : b.isEmpty ? a : a + " " + b)
     }
 
     /// Audio thread. RMS -> 0...1 over -55...-10 dBFS, ~12 updates a second, only while listening.

@@ -98,11 +98,13 @@ final class KeyboardModel: ObservableObject {
         web.onCommit = { [weak self] w in
             guard let self else { return }
             // Settings › Dictation › Word Replacements, as in the app
-            let text = Bridge.applyReplacements(Self.clean(w))
+            var text = SentenceRejoin.text(Bridge.applyReplacements(Self.clean(w)))
             guard !text.isEmpty else { return }
+            // a sentence the last commit closed at a pause, which this one continues: its mark typed as a comma
+            if let joined = SentenceRejoin.boundary(before: sessionText, next: text), undoLastMark() { text = joined }
             webFirstChunk = false
             webPartial = ""
-            webOriginal += (webOriginal.isEmpty ? "" : " ") + text
+            webOriginal = webOriginal.isEmpty ? text : SentenceRejoin.text(webOriginal + " " + text)  // History's copy alike
             insert(text)
         }
         web.onLanguage = { [weak self] l in self?.webLang = l }
@@ -803,6 +805,16 @@ final class KeyboardModel: ObservableObject {
         proxy.insertText(out)
         sessionText += out
         sessionHeld = true
+    }
+
+    /// The mark this dictation typed last, right before the cursor, made a comma (SentenceRejoin.boundary).
+    private func undoLastMark() -> Bool {
+        guard !discarding, let proxy, !sessionText.isEmpty,
+              proxy.documentContextBeforeInput?.hasSuffix(String(sessionText.suffix(12))) == true else { return false }
+        proxy.deleteBackward()
+        proxy.insertText(",")
+        sessionText = String(sessionText.dropLast()) + ","
+        return true
     }
 
     // MARK: redoing a held message

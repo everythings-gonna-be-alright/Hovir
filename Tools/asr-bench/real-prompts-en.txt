@@ -1,0 +1,16 @@
+# Own recordings: line n (not counting # lines) is WORK_DIR/own/en/<n>.m4a. tags<TAB>text. Read as you'd dictate.
+names	Tomorrow at ten I'm meeting Oleksandr Shevchuk and Anna Melnyk in Kyiv.
+names	Tell Siobhan that Joaquin will pick her up from Heathrow.
+code-switch	Send the borscht recipe to Oksana before the dinner.
+numbers	My number is oh nine seven, two three four, five six, seven eight.
+numbers	The ticket costs twelve hundred and fifty hryvnias.
+numbers	Let's meet at half past nine on the twenty fourth of August.
+questions	Did you already buy the train tickets?
+questions	Could you pick the kids up from school today?
+pause	If I have time, I'll call you in the evening.
+pause	Although it was cold, we still went for a walk.
+pause	He said that he'd be a little late.
+two	I'm home. What should I get from the store?
+fast	Listen I'll be quick because I'm in a hurry we need bread milk eggs and something for dinner.
+long	Last week we worked on the new version of the app, fixed a few keyboard bugs and prepared the screenshots for the App Store.
+noise	I'm on the street right now and it's really loud, sorry about that.

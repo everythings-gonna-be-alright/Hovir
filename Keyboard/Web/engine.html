@@ -176,12 +176,23 @@ const REC_MAX = 16000 * 60 * 20;  // 20 minutes  // audio: the kept AudioContext
 let modelFile = "en-ru-uk.tzf";
 let lastStop = 0;  // when the last dictation ended (the timing log: is a slow start the first after a pause?)  // the speech model in the worker (another language group: another file)
 
-// raw mic at the device rate, resampled to 16 kHz in a worklet, 40 ms pieces (from tinyasr/web/index.html)
-const PROC = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
-process(i){const c=i[0][0];if(!c)return true;const r=this.r,n=c.length,x=new Float32Array(n);
-for(let j=0;j<n;j++){const a=j>0?c[j-1]:this.p,b=c[j],d=j+1<n?c[j+1]:c[j];x[j]=r>=2?(a+b+d)/3:b}
-let t=this.t;while(t<n-1){const k=Math.floor(t),f=t-k,a=k<0?this.q:x[k];this.o.push(a+(x[k+1]-a)*f);t+=r}
-this.t=t-n;this.p=c[n-1];this.q=x[n-1];
+// raw mic at the device rate (48, 44.1 or 24 kHz), to 16 kHz in a worklet, 40 ms pieces. A windowed-sinc low-pass
+// (Blackman, 12 zero crossings, cut just below 8 kHz) applied in polyphase form at the exact rate ratio: what
+// was here before (a 3-sample average, then straight lines between samples; at 24 kHz no average at all) let
+// 8-16 kHz fold back into speech, blurring consonants (Tools/asr-bench/resample.sh compares the two on real speech)
+const PROC = `class P extends AudioWorkletProcessor{constructor(){super();
+const g=(a,b)=>b?g(b,a%b):a,R=Math.round(sampleRate),d=g(R,16000),L=16000/d,M=R/d,r=Math.max(M/L,1),fc=0.46/r,
+H=Math.ceil(12*r),N=2*H,h=new Float32Array(L*N);
+for(let p=0;p<L;p++){let s=0;for(let j=0;j<N;j++){const t=j-(H-1)-p/L,x=2*fc*t,
+w=Math.abs(t)>=H?0:0.42+0.5*Math.cos(Math.PI*t/H)+0.08*Math.cos(2*Math.PI*t/H),
+v=(t===0?2*fc:Math.sin(Math.PI*x)/(Math.PI*t))*w;h[p*N+j]=v;s+=v}
+for(let j=0;j<N;j++)h[p*N+j]/=s}
+this.L=L;this.M=M;this.N=N;this.h=h;this.buf=new Float32Array(N+8192);this.len=H-1;this.b=0;this.p=0;this.o=[]}
+process(i){const c=i[0][0];if(!c)return true;const n=c.length,N=this.N,L=this.L,M=this.M,h=this.h;
+if(this.len+n>this.buf.length){this.buf.copyWithin(0,this.b,this.len);this.len-=this.b;this.b=0}
+let x=this.buf;x.set(c,this.len);this.len+=n;let b=this.b,p=this.p;
+while(b+N<=this.len){let y=0;const o=p*N;for(let j=0;j<N;j++)y+=x[b+j]*h[o+j];this.o.push(y);p+=M;b+=Math.floor(p/L);p%=L}
+this.b=b;this.p=p;
 if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.postMessage(o,[o.buffer])}return true}}
 registerProcessor("p",P)`;
 
