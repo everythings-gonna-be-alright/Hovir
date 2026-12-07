@@ -65,7 +65,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_SHOTS=1` (`=empty`), `HOVIR_DEMO_LANG=es` | App Store screenshots: no setup card or keyboard check (`empty`: a fresh main screen), the language button in that language |
 | `HOVIR_DEMO_FEED`, `HOVIR_DEMO_HISTORY`, `HOVIR_LISTEN_ARTICLE` = `en`/`uk`/`es`/`it`/`pt`/`fr`/`de` | the sample conversation, History and article in that language (`App/Debug/DemoContent.swift`) |
 | `HOVIR_TRANSCRIBE=/path` | transcribes that audio file |
-| `HOVIR_FAKE_FOLD=1` (`=across`) | a pretend fold down the middle (across the screen), drawn in orange: what keeps off it on iPhone Duo's inner screen, which the simulator can't unfold; try it on an iPad simulator with `TARGETED_DEVICE_FAMILY=1,2` passed to xcodebuild (not committed) |
+| `HOVIR_FAKE_FOLD=1` (`=across`) | a pretend fold down the middle (across the screen), drawn in orange: what keeps off it on iPhone Duo's inner screen, which the simulator can't unfold; try it on an iPad simulator |
 | `HOVIR_MEMORY_WARNING=5`, `HOVIR_MEMORY_TEST=1` | a real UIKit memory warning after 5 s / reads a line, warns, reads again, logs the footprint ("Hovir memtest") |
 | `HOVIR_AUDIO_RESET=5` | after 5 s, iOS's "audio service restarted" notification, then dictation / the player started again (logs "Hovir audioreset") |
 | `HOVIR_DAYPART=morning` / `day` / `evening` / `night` | the main screen as at that time of day (its light and greeting; `DayPart`) |
@@ -165,5 +165,6 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   where the screen's shorter side is ≥ 600 pt (`AppDelegate`). Where the screen splits (a fold, or the large screen on
   its side: `ReadableLayout.split`), `Panes` uses both halves: History's list | the open entry, Dictate's text | the mic
   and its light, the player's text | its controls (a fold across: text above, controls below). Phones are unchanged.
-  New screens get `.readableColumn()`.
+  New screens get `.readableColumn()`. iPad (the app is iPhone + iPad): the same layout, every orientation
+  (`ReadableLayout.orientations(pad:)`); screenshots on the iPad mini (A20 Pro) simulator.
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

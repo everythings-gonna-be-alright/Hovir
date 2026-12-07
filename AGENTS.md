@@ -28,38 +28,39 @@ xcodebuild test -project Hovir.xcodeproj -scheme Hovir -destination "id=$sim" -d
 xcrun xccov view --report build/cov.xcresult | grep -E 'Hovir.app|\.swift'
 ```
 
-## App Store screenshots (all languages, in parallel)
+## App Store screenshots (all languages, one simulator at a time)
 
 ```sh
-Tools/appstore/make-shots.sh                 # en uk es it pt fr de: build, capture, frame (~10 min)
-Tools/appstore/make-shots.sh es fr           # some languages
-JOBS=4 KEEP=1 NO_BUILD=1 Tools/appstore/make-shots.sh
+Tools/appstore/make-shots.sh                         # en uk es it pt fr de on iPhone, iPhone Duo, iPad mini
+Tools/appstore/make-shots.sh es fr                   # some languages
+DEVICES="duo ipad-mini" NO_BUILD=1 Tools/appstore/make-shots.sh en
 python3 -I Tools/appstore/asc_screenshots.py 1.4.0            # dry run of the upload
 python3 -I Tools/appstore/asc_screenshots.py 1.4.0 --apply    # upload (pages that have their own are kept)
 ```
 
-What it does:
-1. Builds the Debug app for the simulator and installs it on the base simulator (`HOVIR_SIM`).
-2. **Four screens per language, in parallel** (`JOBS`, default 3; each simulator takes ~1.5 GB): a clone of
-   the base simulator per language (`Hovir shots <lang>`), each running `capture-shots.sh` for the main screen,
-   the player, a two-person conversation and History. The clones are deleted afterwards unless `KEEP=1`.
-3. **The keyboard shot, on the base simulator itself**, one language after another: a clone loses the keyboard's
-   Full Access (as a reinstall does on a phone), and without it the keyboard can't read which language to type in.
-4. **The framed images** (`frame-shots.py`, Chrome headless, several at once): the hovir logo, a label, a
-   two-line headline (the second line blue), a subtitle (badges on the first), the screen in an iPhone frame;
-   1206 × 2622, the size the store's `APP_IPHONE_61` set takes.
+What it does, in one thread (no clones, one simulator running at a time):
+1. Builds the Debug app for the simulator (`build/dd`).
+2. **Each simulator in turn** (`DEVICES`, default `iphone duo ipad-mini`: `HOVIR_SIM` the iPhone 17 Pro,
+   `HOVIR_DUO_SIM` Hovir Duo, `HOVIR_IPAD_SIM` iPad mini (A20 Pro)): booted if it wasn't (and shut down after),
+   the app installed, then `capture-shots.sh` for each language: the main screen, the player, a two-person
+   conversation, the keyboard in a chat (only where the Hovir keyboard is added) and History.
+3. **The framed images**, from the iPhone's (`frame-shots.py`, Chrome headless, several at once): the hovir
+   logo, a label, a two-line headline (the second line blue), a subtitle (badges on the first), the screen in an
+   iPhone frame; 1206 × 2622, the size the store's `APP_IPHONE_61` set takes.
 
-Out: `Tools/appstore/shots/raw/<lang>/` (the app) and `shots/final/<lang>/` (for the store); logs in
-`shots/logs/`. The folder is git-ignored: it's made again each time.
+Out: `Tools/appstore/shots/raw/<lang>/` (the iPhone), `shots/raw/duo/<lang>/` and `shots/raw/ipad-mini/<lang>/`
+(the app is iPhone-only: on the iPad, in its iPhone window), `shots/final/<lang>/` (for the store); logs in
+`shots/logs/<device>-<lang>.log`. The folder is git-ignored: it's made again each time.
 
-The base simulator is prepared once, by hand (clones copy it all):
-- the Hovir keyboard added in Settings › General › Keyboard, **Allow Full Access** on;
+Each simulator is prepared once, by hand:
 - the app opened once; the language groups downloaded: launch with `HOVIR_DOWNLOAD_MODEL=en-es-it-pt`, then
-  `fr-de` (`SIMCTL_CHILD_HOVIR_DOWNLOAD_MODEL=… xcrun simctl launch <sim> com.mju5bgnrys.hovir`).
+  `fr-de` (`SIMCTL_CHILD_HOVIR_DOWNLOAD_MODEL=… xcrun simctl launch <sim> com.mju5bgnrys.hovir`);
+- for the keyboard shot: the Hovir keyboard added in Settings › General › Keyboard, **Allow Full Access** on
+  (without it, that simulator has no keyboard shot).
 
-Robustness built in (each came from a real failure): a warm-up launch first (fresh clones are slow, the
-keyboard slow to load the first time); launches retried for up to a minute, the simulator restarted once if a
-clone won't start the app; a blank screenshot (< 150 KB) taken again; waits scaled with the simulators running.
+Robustness built in (each came from a real failure): a warm-up launch first (the keyboard is slow to load the
+first time); launches retried for up to a minute, the simulator restarted once if it won't start the app; a
+blank screenshot (< 150 KB) taken again.
 
 Where things are:
 - the screens' sample content in each language: `App/Debug/DemoContent.swift` (article, conversation, chat,

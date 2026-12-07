@@ -105,8 +105,10 @@ enum ReadableLayout {
 
     /// Phones (and iPhone Duo's cover screen) stay in portrait, as the app was designed; a screen whose shorter
     /// side is a small tablet's turns with the device.
-    static func orientations(screen: CGSize) -> UIInterfaceOrientationMask {
-        min(screen.width, screen.height) >= 600 ? .allButUpsideDown : .portrait
+    static func orientations(screen: CGSize, pad: Bool = false) -> UIInterfaceOrientationMask {
+        // an iPad: every way (iPadOS asks it of apps that share the screen: Split View, Stage Manager)
+        if pad { return .all }
+        return min(screen.width, screen.height) >= 600 ? .allButUpsideDown : .portrait
     }
 }
 

@@ -56,6 +56,12 @@ struct ReadableLayoutTests {
         #expect(ReadableLayout.orientations(screen: CGSize(width: 951, height: 669)) == .allButUpsideDown)
     }
 
+    /// An iPad turns every way, upside down too (iPadOS asks it of apps that share the screen)
+    @Test func iPadsTurnEveryWay() {
+        #expect(ReadableLayout.orientations(screen: CGSize(width: 744, height: 1133), pad: true) == .all)    // iPad mini
+        #expect(ReadableLayout.orientations(screen: CGSize(width: 1032, height: 1376), pad: true) == .all)   // iPad Pro 13"
+    }
+
     // MARK: two panes
 
     /// A phone, the cover screen, the inner screen upright with no fold: one pane, as on the phone.

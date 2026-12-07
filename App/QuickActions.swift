@@ -42,9 +42,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return config
     }
 
-    /// Portrait on phones; iPhone Duo's large inner screen also turns to landscape (`ReadableLayout`).
+    /// Portrait on phones; iPhone Duo's large inner screen also turns to landscape, an iPad every way (`ReadableLayout`).
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        ReadableLayout.orientations(screen: (window?.windowScene?.screen ?? UIScreen.main).bounds.size)
+        ReadableLayout.orientations(screen: (window?.windowScene?.screen ?? UIScreen.main).bounds.size,
+                                    pad: UIDevice.current.userInterfaceIdiom == .pad)
     }
 }
 

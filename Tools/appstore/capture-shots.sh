@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Raw App Store screenshots of the five screens, in one language, from the simulator (Debug build installed).
-# ONLY="01-privacy 07-history": just those (make-shots.sh takes the keyboard separately, on the base simulator).
+# ONLY="01-privacy 07-history": just those (make-shots.sh leaves out the keyboard where it isn't added).
 #   Tools/appstore/capture-shots.sh es [out-dir]      (en, uk, es, it, pt, fr, de)
 # 01 main screen, 02 the player, 05 a conversation, 06 the keyboard in a chat, 07 History. Light mode, 9:41.
 # The keyboard shot needs the Hovir keyboard added in the simulator's Settings and Full Access on.
@@ -39,7 +39,7 @@ shot() {  # name, wait, then env pairs
     fi
     sleep 4
   done
-  # WAIT_SCALE: longer waits on a busy Mac (several simulators at once: make-shots.sh)
+  # WAIT_SCALE: longer waits on a busy Mac
   sleep "$(awk "BEGIN { print $wait * ${WAIT_SCALE:-1} }")"
   [[ $name == warmup ]] && return
   # a blank screen (the app still drawing, on a busy Mac) is a small file (~70 KB, a real screen 270 KB and
