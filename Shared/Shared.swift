@@ -486,15 +486,16 @@ extension Bridge {
 extension Bridge {
     private static var hapticsOnURL: URL { dir.appendingPathComponent("haptics-on") }
 
-    private static var keyboardHistoryOffURL: URL { dir.appendingPathComponent("keyboard-history-off") }
+    private static var keyboardHistoryOnURL: URL { dir.appendingPathComponent("keyboard-history-on") }
 
-    /// Whether what's dictated through the keyboard goes into History (Settings › Input History; on by
-    /// default). Off: the keyboard doesn't even queue it, and the app doesn't file it.
+    /// Whether what's dictated through the keyboard goes into History (Settings › History › Input History; off by
+    /// default: what's typed in other apps stays there unless asked). Off: the keyboard doesn't even queue it, and the
+    /// app doesn't file it. (Was on by default, kept as "keyboard-history-off"; that file is no longer read.)
     static var keyboardHistory: Bool {
-        get { !FileManager.default.fileExists(atPath: keyboardHistoryOffURL.path) }
+        get { FileManager.default.fileExists(atPath: keyboardHistoryOnURL.path) }
         set {
-            if newValue { try? FileManager.default.removeItem(at: keyboardHistoryOffURL) }
-            else { FileManager.default.createFile(atPath: keyboardHistoryOffURL.path, contents: Data()) }
+            if newValue { FileManager.default.createFile(atPath: keyboardHistoryOnURL.path, contents: Data()) }
+            else { try? FileManager.default.removeItem(at: keyboardHistoryOnURL) }
         }
     }
 
