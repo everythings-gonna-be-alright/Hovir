@@ -55,7 +55,7 @@ struct KeyboardLanguagesTests {
     }
 
     /// The tour's enhanced voices: Ukrainian (HolosTTS) as above, English (Kokoro, American voices) in the US; both
-    /// for a Ukrainian speaker there; none elsewhere (the page is skipped, Settings › Voice has them all).
+    /// for a Ukrainian speaker there; none elsewhere (ticked on the tour's page, which offers them all).
     @Test func whichEnhancedVoicesTheTourOffers() {
         #expect(Bridge.enhancedVoicesOffered(region: "UA", preferred: ["uk-UA"]) == ["uk"])
         #expect(Bridge.enhancedVoicesOffered(region: "US", preferred: ["en-US"]) == ["en"])

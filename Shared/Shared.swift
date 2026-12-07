@@ -146,7 +146,17 @@ enum Bridge {
     }
 
     /// The enhanced voices the tour offers, by where the iPhone is: Ukrainian (HolosTTS) as above, English (Kokoro,
-    /// whose voices are American) in the US. None elsewhere: the tour skips its voices page.
+    /// whose voices are American) in the US: ticked on the tour's voices page (tourVoicesTicked).
+    /// The tour's voices page offers every voice: the Ukrainian one, the English one and the Natural Voice ("natural",
+    /// the other languages, `natural`: the languages it reads). Ticked to begin with: the enhanced ones for this
+    /// iPhone (as above), and the Natural Voice when the iPhone's own language is one only it reads.
+    static func tourVoicesTicked(region: String?, preferred: [String], natural: Set<String>) -> Set<String> {
+        var out = Set(enhancedVoicesOffered(region: region, preferred: preferred))
+        if let first = preferred.first.flatMap({ Locale(identifier: $0).language.languageCode?.identifier }),
+           first != "en", first != "uk", natural.contains(first) { out.insert("natural") }
+        return out
+    }
+
     static func enhancedVoicesOffered(region: String?, preferred: [String]) -> [String] {
         var out: [String] = []
         if offersUkrainianVoice(region: region, preferred: preferred) { out.append("uk") }
@@ -354,6 +364,19 @@ enum RecordingScope: String, CaseIterable {
     case app
     /// the main screen and the keyboard
     case everywhere
+}
+
+extension Bridge {
+    /// The keyboard's recordings are kept as History entries: recording from the keyboard with History or Input
+    /// History off would keep nothing (Settings asks, then turns them on).
+    static func recordingNeedsHistory(_ scope: RecordingScope, history: Bool, inputHistory: Bool) -> Bool {
+        scope == .everywhere && !(history && inputHistory)
+    }
+
+    /// Input History turned off: the keyboard's recordings stop with it, the main screen's go on.
+    static func recordingsWithoutInputHistory(_ scope: RecordingScope) -> RecordingScope {
+        scope == .everywhere ? .app : scope
+    }
 }
 
 extension Bridge {

@@ -287,11 +287,36 @@ private struct VoiceMemoSettings: View {
     @State private var recordings = Bridge.recordings
     /// where recordings came from last time they were on (turned on again: the same)
     @AppStorage("lastRecordingScope") private var lastScope = RecordingScope.app.rawValue
+    @AppStorage("saveHistory") private var saveHistory = true
+    /// the keyboard's recordings chosen with History or Input History off: asked first, from the row (or switch) tapped
+    @State private var askFromToggle = false
+    @State private var askFromChoice = false
 
     private func set(_ scope: RecordingScope) {
         withAnimation(.smooth) { recordings = scope }
         Bridge.recordings = scope
         if scope != .off { lastScope = scope.rawValue }
+    }
+
+    /// set, unless it's the keyboard's recordings and they'd be kept nowhere: then asked first
+    private func choose(_ scope: RecordingScope, fromToggle: Bool) {
+        guard Bridge.recordingNeedsHistory(scope, history: saveHistory, inputHistory: Bridge.keyboardHistory) else {
+            set(scope); return
+        }
+        if fromToggle { askFromToggle = true } else { askFromChoice = true }
+    }
+
+    /// Input History (and History) on, then the keyboard's recordings
+    private func turnOnHistoryAndRecord() {
+        saveHistory = true
+        Bridge.keyboardHistory = true
+        set(.everywhere)
+    }
+
+    private var askTitle: LocalizedStringKey { saveHistory ? "Turn On Input History?" : "Turn On History?" }
+    private var askMessage: LocalizedStringKey {
+        saveHistory ? "Keyboard recordings are kept in History, so Input History will be turned on."
+                    : "Keyboard recordings are kept in History, so History and Input History will be turned on."
     }
 
     var body: some View {
@@ -303,7 +328,11 @@ private struct VoiceMemoSettings: View {
                 SettingsToggle("Keep Recordings", detail: "Your voice, saved with the text in History", symbol: "recordingtape",
                                color: SettingsTint.red,
                                isOn: Binding(get: { recordings != .off },
-                                             set: { set($0 ? RecordingScope(rawValue: lastScope) ?? .app : .off) }))
+                                             set: { $0 ? choose(RecordingScope(rawValue: lastScope) ?? .app, fromToggle: true) : set(.off) }))
+                    .confirmationDialog(askTitle, isPresented: $askFromToggle, titleVisibility: .visible) {
+                        Button("Turn On", action: turnOnHistoryAndRecord)
+                        Button("Main Screen Only") { set(.app) }
+                    } message: { Text(askMessage) }
             } footer: {
                 Text("To record a memo, hold the record button on the main screen.")
             }
@@ -313,9 +342,14 @@ private struct VoiceMemoSettings: View {
                 SettingsSection("Record From") {
                     SettingsChoice(title: "Main Screen", selected: recordings == .app) { set(.app) }
                     SettingsDivider(inset: 16)
-                    SettingsChoice(title: "Main Screen and Keyboard", detail: "Also when typing in other apps", selected: recordings == .everywhere) { set(.everywhere) }
+                    SettingsChoice(title: "Main Screen and Keyboard", detail: "Also when typing in other apps", selected: recordings == .everywhere) {
+                        choose(.everywhere, fromToggle: false)
+                    }
+                    .confirmationDialog(askTitle, isPresented: $askFromChoice, titleVisibility: .visible) {
+                        Button("Turn On", action: turnOnHistoryAndRecord)
+                    } message: { Text(askMessage) }
                 } footer: {
-                    if recordings == .everywhere && !Bridge.keyboardHistory {
+                    if Bridge.recordingNeedsHistory(recordings, history: saveHistory, inputHistory: Bridge.keyboardHistory) {
                         Text("Turn on Input History in Settings › History to keep the keyboard's recordings.")
                     }
                 }
@@ -378,17 +412,25 @@ struct VoiceSettings: View {
     @ObservedObject private var custom = CustomVoices.shared
 
     /// A downloaded voice in Storage: its name, its size, its bin.
+    /// Asked first (a large download to get back): the question comes from the bin itself (on iOS 26 a dialog is a
+    /// popover from the view it hangs on: on the page, it came from the page's top).
     private func storageRow(_ title: String, symbol: String, color: Color, size: Int64?,
+                            confirm: Binding<Bool>, question: LocalizedStringKey,
                             delete: @escaping () -> Void) -> some View {
         HStack(spacing: 14) {
             SettingsRowLabel(title: title, symbol: symbol, color: color)
             Spacer(minLength: Space.s)
             Text(bytes(size)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            Button("Delete", systemImage: "trash", role: .destructive) { confirm.wrappedValue = true }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(SettingsTint.red)
                 .buttonStyle(.borderless)
                 .padding(.leading, 4)
+                .confirmationDialog(question, isPresented: confirm, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive, action: delete)
+                } message: {
+                    Text("You can download it again at any time.")
+                }
         }
         .settingsRow()
     }
@@ -460,39 +502,26 @@ struct VoiceSettings: View {
                 SettingsSection("Storage") {
                     if natural.status == .installed {
                         storageRow("Natural Voice", symbol: "person.wave.2.fill", color: SettingsTint.grey,
-                                   size: usage) { confirmDelete = true }
+                                   size: usage,
+                                   confirm: $confirmDelete, question: "Delete Natural Voice?") { natural.delete() }
                             .task { usage = await Task.detached { NaturalVoice.diskUsage() }.value }
                     }
                     if natural.status == .installed && holos.status == .installed { SettingsDivider() }
                     if holos.status == .installed {
                         storageRow("Enhanced Ukrainian Voice", symbol: "waveform.badge.mic", color: SettingsTint.grey,
-                                   size: holosUsage) { confirmHolosDelete = true }
+                                   size: holosUsage,
+                                   confirm: $confirmHolosDelete, question: "Delete Enhanced Ukrainian Voice?") { holos.delete() }
                             .task { holosUsage = await Task.detached { HolosVoice.diskUsage() }.value }
                     }
                     if kokoro.status == .installed {
                         if natural.status == .installed || holos.status == .installed { SettingsDivider() }
                         storageRow("Enhanced English Voice", symbol: "waveform.badge.mic", color: SettingsTint.grey,
-                                   size: kokoroUsage) { confirmKokoroDelete = true }
+                                   size: kokoroUsage,
+                                   confirm: $confirmKokoroDelete, question: "Delete Enhanced English Voice?") { kokoro.delete() }
                             .task { kokoroUsage = await Task.detached { KokoroVoice.diskUsage() }.value }
                     }
                 }
             }
-        }
-        // asked first (a large download to get back)
-        .confirmationDialog("Delete Natural Voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { natural.delete() }
-        } message: {
-            Text("You can download it again at any time.")
-        }
-        .confirmationDialog("Delete Enhanced Ukrainian Voice?", isPresented: $confirmHolosDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { holos.delete() }
-        } message: {
-            Text("You can download it again at any time.")
-        }
-        .confirmationDialog("Delete Enhanced English Voice?", isPresented: $confirmKokoroDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { kokoro.delete() }
-        } message: {
-            Text("You can download it again at any time.")
         }
         .onAppear { natural.preload() }
     }
@@ -532,6 +561,14 @@ private struct CustomVoicesSection: View {
                         .labelStyle(.iconOnly)
                         .foregroundStyle(SettingsTint.red)
                         .buttonStyle(.borderless)
+                        // from the bin (on iOS 26 the dialog is a popover from the view it hangs on)
+                        .confirmationDialog("Delete this voice?",
+                                            isPresented: Binding(get: { pendingDelete?.id == v.id }, set: { if !$0 { pendingDelete = nil } }),
+                                            titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) { withAnimation { custom.remove(v) } }
+                        } message: {
+                            Text("You can add it again from Files.")
+                        }
                 }
                 .settingsRow()
                 SettingsDivider()
@@ -540,12 +577,6 @@ private struct CustomVoicesSection: View {
                            color: SettingsTint.grey) { importing = true }
         } footer: {
             Text("Pick one from Files, and the Natural Voice reads in it.")
-        }
-        .confirmationDialog("Delete this voice?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                            titleVisibility: .visible, presenting: pendingDelete) { v in
-            Button("Delete", role: .destructive) { withAnimation { custom.remove(v) } }
-        } message: { _ in
-            Text("You can add it again from Files.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             if case .success(let url) = result {
@@ -824,6 +855,8 @@ private struct HistorySettings: View {
     @EnvironmentObject private var history: HistoryStore
     @AppStorage("saveHistory") private var saveHistory = true
     @State private var keyboardHistory = Bridge.keyboardHistory
+    /// Input History turned off while the keyboard keeps recordings: asked first (they stop too)
+    @State private var confirmInputOff = false
     @State private var confirmClear = false
     @State private var confirmFirst = false
 
@@ -838,7 +871,21 @@ private struct HistorySettings: View {
                     SettingsDivider()
                     SettingsToggle("Input History", detail: "What you dictate in other apps", symbol: "keyboard.fill",
                                    color: SettingsTint.grey,
-                                   isOn: Binding(get: { keyboardHistory }, set: { keyboardHistory = $0; Bridge.keyboardHistory = $0 }))
+                                   isOn: Binding(get: { keyboardHistory }, set: { on in
+                                       if !on && Bridge.recordings == .everywhere { confirmInputOff = true; return }
+                                       keyboardHistory = on; Bridge.keyboardHistory = on
+                                   }))
+                    .confirmationDialog("Turn Off Input History?", isPresented: $confirmInputOff, titleVisibility: .visible) {
+                        Button("Turn Off", role: .destructive) {
+                            keyboardHistory = false
+                            Bridge.keyboardHistory = false
+                            // the keyboard's recordings stop with it; the main screen's go on
+                            Bridge.recordings = Bridge.recordingsWithoutInputHistory(Bridge.recordings)
+                            UserDefaults.standard.set(RecordingScope.app.rawValue, forKey: "lastRecordingScope")
+                        }
+                    } message: {
+                        Text("Recording from the keyboard stops too. The main screen keeps its recordings.")
+                    }
                 }
             } footer: {
                 if !saveHistory { Text("Nothing you dictate is saved.") }

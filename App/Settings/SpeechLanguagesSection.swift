@@ -20,13 +20,6 @@ struct SpeechLanguagesSection: View {
         } footer: {
             Text("Downloaded once, then works offline.")
         }
-        .confirmationDialog(confirmDelete.map { String(format: "Delete %@?".localized, Self.title($0)) } ?? "",
-                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
-                            titleVisibility: .visible, presenting: confirmDelete) { m in
-            Button("Delete", role: .destructive) { store.delete(m) }
-        } message: { _ in
-            Text("You can download it again at any time.")
-        }
         .onAppear { store.refresh() }
     }
 
@@ -50,6 +43,14 @@ struct SpeechLanguagesSection: View {
                     .foregroundStyle(SettingsTint.red)
                     .buttonStyle(.borderless)
                     .padding(.leading, 4)
+                    // from the bin (on iOS 26 the dialog is a popover from the view it hangs on)
+                    .confirmationDialog(String(format: "Delete %@?".localized, Self.title(m)),
+                                        isPresented: Binding(get: { confirmDelete == m }, set: { if !$0 { confirmDelete = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { store.delete(m) }
+                    } message: {
+                        Text("You can download it again at any time.")
+                    }
             }
             .settingsRow()
         case .downloading(let p):

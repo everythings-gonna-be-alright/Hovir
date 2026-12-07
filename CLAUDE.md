@@ -50,7 +50,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_TOUR=1` | shows the welcome tour from its first page (and resets it) |
 | `HOVIR_SKIP_TOUR=1` | as if the tour was done (a fresh install: to measure or screenshot the app itself) |
 | `HOVIR_ONBOARD_STEP=n`, `HOVIR_ONBOARD_KB=1`, `HOVIR_ONBOARD_NOKB=1`, `HOVIR_VOICE_OFFER=1` | a tour page, keyboard added or not (`NOKB` also turns Settings' setup card amber), voice not yet downloaded |
-| `HOVIR_REGION=US` | the tour as in that country: its voices page offers the enhanced voice for it (US: English; UA, or Ukrainian on the iPhone: Ukrainian; none: the page is skipped) |
+| `HOVIR_REGION=US` | the tour as in that country: its voices page (every voice: Ukrainian, English, the Natural Voice for other languages) ticks the ones for it (US: English; UA, or Ukrainian on the iPhone: Ukrainian; another language the Natural Voice reads: that one) |
 | `HOVIR_DOWNLOAD_MODEL=en-es-it-pt` / `fr-de` | downloads that language group's speech model |
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
 | `HOVIR_TAB_LATER=settings` / `=history` | switches to that tab 4 s after launch, as a tap would (a first opening, to record) |
