@@ -39,7 +39,8 @@ struct DictationDetail: View {
                         // what this card is: the saved text (as the translation below has its own heading)
                         Label("Text", systemImage: "text.alignleft")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(HistoryView.tint(item.kind))
+                            // the kind's deeper colour on white (the icons' bright one washed out), as Translation's
+                            .foregroundStyle(HistoryView.color(item.kind))
                         SavedText(text: item.text, headline: item.kind == .article)
                     }
                     if let t = item.translation {
@@ -49,7 +50,9 @@ struct DictationDetail: View {
                 .padding(16)
                 // the text's card takes all the room left on the screen, even for one word
                 .frame(maxHeight: .infinity, alignment: .top)
-                .settingsSurface()
+                // one solid colour, not glass, for reading: white on the page's grouped grey, dark grey in the dark
+                .background(Color(.secondarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
             }
             .padding(.horizontal, Space.l)
             .padding(.top, 8)
