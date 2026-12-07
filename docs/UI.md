@@ -147,7 +147,7 @@ entry's text and info cards, its header card, a conversation's bubbles (real gla
 to lite for scrolling's sake). Its controls are real Liquid Glass: chips, search, toolbar and action buttons, the Undo bar. Day
 headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
-- **An open stack** dims the other days to half (`dimmed(_:)`), back as it folds.
+- **An open stack** turns the page black behind the list (its light out, `StackFocus`; in light mode the list takes its dark look meanwhile, so its headings stay readable) and dims the other days to half (`dimmed(_:)`), all back as it folds.
 - **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 10 pt between: a little more than the system's 8, for the rim). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step

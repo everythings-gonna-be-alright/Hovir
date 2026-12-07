@@ -2,6 +2,8 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject private var history: HistoryStore
+    /// the page's own light or dark (the list turns dark while a stack is open)
+    @Environment(\.colorScheme) private var pageScheme
     @State private var query = ""
     /// the search field is being typed in: Cancel stands where Select is
     @FocusState private var searching: Bool
@@ -54,6 +56,8 @@ struct HistoryView: View {
     /// A day's stack opened: the other days a little dimmed, so the eye stays on its cards (back as it folds).
     private func dimmed(_ day: Date) -> Bool { !stacksAllOpen && !openDays.isEmpty && !openDays.contains(day) }
     private static let dimming = 0.5
+    /// a day's stack is open (not searching or selecting): the page black behind it
+    private var focused: Bool { !stacksAllOpen && !openDays.isEmpty }
 
     /// a day shown as a stack: several entries, not opened, and not searching or selecting (nothing hidden then)
     private func stacked(_ group: (day: Date, entries: [Entry])) -> Bool {
@@ -412,6 +416,9 @@ struct HistoryView: View {
             .listStyle(.plain)
             // Settings' look: glass cards over the page's still light (grey, as Settings' main page), no separators
             .scrollContentBackground(.hidden)
+            // a day's stack open: the page goes black behind the cards (its light out), the eye on that day's cards;
+            // in light mode the list takes its dark look meanwhile, so the headings stay readable on the black
+            .modifier(StackFocus(on: focused, page: pageScheme))
             .settingsBackground(.grey)
             .listSectionSpacing(4)
             .onAppear { if cache == nil { rebuild() } }
@@ -1339,6 +1346,20 @@ private extension View {
 
 /// How History's list is drawn: `cards` (shipping: a card per entry, Liquid Glass, a day stacked until tapped).
 /// The others are design previews in Debug builds only (HOVIR_HISTORY_LOOK=glass / grouped / plain).
+/// A day's stack open: the page black behind the list (its light out), faded in and out; the list in its dark look
+/// meanwhile (light mode's dark headings would vanish on the black).
+private struct StackFocus: ViewModifier {
+    let on: Bool
+    let page: ColorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background { Color.black.opacity(on ? 1 : 0).ignoresSafeArea().animation(.easeInOut(duration: 0.3), value: on) }
+            .environment(\.colorScheme, on ? .dark : page)
+            .toolbarColorScheme(on ? .dark : nil, for: .navigationBar)
+    }
+}
+
 enum HistoryLook: String {
     case glass, grouped, plain, cards
     static let current: HistoryLook = {
