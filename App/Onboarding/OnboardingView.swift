@@ -860,7 +860,7 @@ private struct LayoutCard: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 KeyboardPicture(layout: layout)
                 VStack(alignment: .leading, spacing: 3) {
                     if recommended {
@@ -896,18 +896,120 @@ private struct LayoutCard: View {
     }
 }
 
-/// Each keyboard's picture, as Settings' icons draw them (larger): a white symbol on a bright circle, the keyboard
-/// in its amber (Settings › Keyboard), the mic in blue.
+/// Each keyboard as it looks, in miniature: the iPhone keyboard's grey panel and flat keys (light or dark, as the
+/// iPhone is). Full Keyboard: its rows of letters, the blue record key beside the space bar. Voice Only: the white mic
+/// button with the voice drawn either side, the language tag and delete below.
 private struct KeyboardPicture: View {
     let layout: KeyboardLayout
+    @Environment(\.colorScheme) private var scheme
+
+    static let size = CGSize(width: 124, height: 82)
+
+    // the system keyboard's own colours: its panel, letter keys, and the grey of shift, delete, 123, return
+    private var dark: Bool { scheme == .dark }
+    private var panel: Color { dark ? Color(white: 0.17) : Color(red: 0.82, green: 0.83, blue: 0.86) }
+    private var key: Color { dark ? Color(white: 0.42) : .white }
+    private var special: Color { dark ? Color(white: 0.27) : Color(red: 0.67, green: 0.69, blue: 0.73) }
+    private var ink: Color { dark ? .white : .black }
 
     var body: some View {
-        Image(systemName: layout == .full ? "keyboard.fill" : "mic.fill")
-            .font(.system(size: 22, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 52, height: 52)
-            .background((layout == .full ? SettingsTint.amber : SettingsTint.blue).gradient, in: .circle)
-            .accessibilityHidden(true)
+        Group {
+            if layout == .full { full } else { voice }
+        }
+        .padding(5)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Full Keyboard
+
+    private var full: some View {
+        VStack(spacing: 3) {
+            keys(10)
+            keys(9).padding(.horizontal, 5)
+            HStack(spacing: 2) {
+                symbolKey("shift.fill", width: 13)
+                Spacer(minLength: 1)
+                keys(7)
+                Spacer(minLength: 1)
+                symbolKey("delete.left", width: 13)
+            }
+            HStack(spacing: 2) {
+                cap(special, width: 13)
+                // the record key: Hovir's blue, a white dot
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .fill(Color(uiColor: .systemBlue))
+                    .frame(width: 13)
+                    .overlay(Circle().fill(.white).frame(width: 5, height: 5))
+                cap(key)
+                symbolKey("return.left", width: 22)
+            }
+        }
+    }
+
+    private func keys(_ n: Int) -> some View {
+        HStack(spacing: 2) { ForEach(0..<n, id: \.self) { _ in cap(key) } }
+    }
+
+    private func cap(_ fill: Color, width: CGFloat? = nil) -> some View {
+        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            .fill(fill)
+            .frame(width: width)
+            .frame(maxWidth: width == nil ? .infinity : nil, maxHeight: .infinity)
+    }
+
+    private func symbolKey(_ symbol: String, width: CGFloat) -> some View {
+        cap(special, width: width)
+            .overlay(Image(systemName: symbol).font(.system(size: 6, weight: .semibold)).foregroundStyle(ink))
+    }
+
+    // MARK: Voice Only
+
+    /// the voice either side of the mic, tallest by it
+    private static let wave: [CGFloat] = [11, 15, 9, 13, 7, 10, 5, 7, 3, 4]
+
+    private var voice: some View {
+        ZStack {
+            HStack(spacing: 6) {
+                bars.scaleEffect(x: -1)
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color(uiColor: .systemBlue))
+                    .frame(width: 38, height: 38)
+                    .background(.white, in: .circle)
+                    .shadow(color: .black.opacity(dark ? 0 : 0.08), radius: 2, y: 1)
+                bars
+            }
+            .offset(y: -8)
+            HStack {
+                Text(verbatim: "MULTI")
+                    .font(.system(size: 5.5, weight: .bold))
+                    .foregroundStyle(ink.opacity(0.55))
+                    .padding(.horizontal, 4)
+                    .frame(height: 12)
+                    .overlay(Capsule().strokeBorder(ink.opacity(0.3), lineWidth: 0.5))
+                Spacer()
+                Image(systemName: "delete.left")
+                    .font(.system(size: 6, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .frame(width: 18, height: 12)
+                    .background(key, in: .capsule)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.horizontal, 2)
+            .padding(.bottom, 1)
+        }
+    }
+
+    private var bars: some View {
+        HStack(spacing: 1.5) {
+            ForEach(Array(Self.wave.enumerated()), id: \.offset) { i, h in
+                Capsule()
+                    .fill(Color(uiColor: .systemBlue).opacity(1 - Double(i) * 0.06))
+                    .frame(width: 1.5, height: h)
+            }
+        }
     }
 }
 
