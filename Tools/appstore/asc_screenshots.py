@@ -59,7 +59,7 @@ def main():
             if old and not REPLACE:
                 print(f"{locale} {display}: has {len(old)} of its own, left alone (--replace to swap them)")
                 continue
-            print(f"{locale} {display}: " + ("" if not old else f"{len(old)} deleted, ")
+            print(f"{locale} {display}: " + ("" if not old else f"{len(old)} " + ("deleted, " if APPLY else "would go, "))
                   + ("uploading" if APPLY else "would upload") + f" {len(files)} ({lang})")
             if not APPLY:
                 continue

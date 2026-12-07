@@ -17,6 +17,12 @@ group=$(xcrun simctl get_app_container "$sim" $app groups | awk '/group.com.mju5
 
 want() { [[ -z ${ONLY:-} || " $ONLY " == *" $1 "* ]]; }
 
+# a simulator with two screens (iPhone Duo: the large inner one and the outer one) has simctl ask which: each is
+# taken, and the one the app is on (not blank) is the shot (folded: the outer; open: the inner); if both show it,
+# the smaller is kept as <name>-outer
+displays=$(xcrun simctl io "$sim" screenshot /dev/null 2>&1 | awk '/--display=/ { split($1, a, "="); split($NF, s, "x"); print s[1] * s[2], a[2] }' | sort -rn | awk '{ print $2 }' | tr '\n' ' ' || true)
+[[ -n $displays ]] || displays=main   # one screen: no --display
+
 shot() {  # name, wait, then env pairs
   local name=$1 wait=$2; shift 2
   [[ $name == warmup ]] || want "$name" || return 0
@@ -44,13 +50,23 @@ shot() {  # name, wait, then env pairs
   [[ $name == warmup ]] && return
   # a blank screen (the app still drawing, on a busy Mac) is a small file (~70 KB, a real screen 270 KB and
   # up): taken again a little later
+  local shown=() d f
   for try in 1 2 3 4; do
-    xcrun simctl io "$sim" screenshot "$out/$name.png" >/dev/null 2>&1
-    (( $(stat -f%z "$out/$name.png") > 150000 )) && break
+    shown=()
+    for d in $displays; do   # largest first
+      f="$out/$name.screen-$d.png"
+      if [[ $d == main ]]; then arg=(); else arg=(--display="$d"); fi
+      xcrun simctl io "$sim" screenshot ${arg[@]+"${arg[@]}"} "$f" >/dev/null 2>&1 || true
+      if [[ -f $f ]] && (( $(stat -f%z "$f") > 150000 )); then shown+=("$f"); else rm -f "$f"; fi
+    done
+    (( ${#shown[@]} > 0 )) && break
     echo "  $name: blank, again" >&2
     sleep 4
   done
-  echo "$out/$name.png"
+  (( ${#shown[@]} > 0 )) || { echo "  $name: blank on every screen" >&2; return 0; }
+  mv "${shown[0]}" "$out/$name.png"; echo "$out/$name.png"
+  if (( ${#shown[@]} > 1 )); then mv "${shown[1]}" "$out/$name-outer.png"; echo "$out/$name-outer.png"; fi
+  rm -f "$out/$name".screen-*.png
 }
 
 # the keyboard types in the page's language (both Hovir keyboards set to it, whichever the simulator shows):
