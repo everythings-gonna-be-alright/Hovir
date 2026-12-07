@@ -373,8 +373,8 @@ extension View {
         modifier(SettingsBackground(area: area))
     }
 
-    /// Settings' surface: Liquid Glass lite (`LiteGlass`), the page's coloured light showing through (not real glass:
-    /// content, under a scroll).
+    /// Settings' surface: Liquid Glass, blurring the page's coloured light behind it (a material before iOS 26);
+    /// Liquid Glass lite (`LiteGlass`) under `liteSurfaces` (History).
     func settingsSurface(cornerRadius: CGFloat = Radius.surface, tint: Color? = nil) -> some View {
         modifier(SettingsSurface(cornerRadius: cornerRadius, tint: tint))
     }
@@ -383,13 +383,17 @@ extension View {
 private struct SettingsSurface: ViewModifier {
     let cornerRadius: CGFloat
     var tint: Color? = nil
+    @Environment(\.liteSurfaces) private var lite
 
     func body(content: Content) -> some View {
-        // content, not a control: Liquid Glass lite (a see-through fill and a lit rim), never real glass: real glass
-        // blurs what's behind each card again every frame of a scroll, for a look over the page's soft light that a
-        // fill gives too. Real glass is for what floats over the content (the tab bar, toolbars, buttons).
+        // Settings: real Liquid Glass (the owner's choice); History: Liquid Glass lite (a see-through fill and a lit
+        // rim): its long list scrolls, and real glass re-blurs what's behind every card on each frame of it
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content.background { LiteGlass(shape: shape, tint: tint) }
+        if lite {
+            content.background { LiteGlass(shape: shape, tint: tint) }
+        } else {
+            content.glass(in: shape, tint: tint)
+        }
     }
 }
 
@@ -420,6 +424,8 @@ struct LiteGlass<S: InsettableShape>: View {
 extension EnvironmentValues {
     /// Cards solid rather than Liquid Glass (History: its content isn't glass; Settings' is)
     @Entry var solidSurfaces = false
+    /// Settings' cards drawn as Liquid Glass lite rather than real glass (History: a long list under a scroll)
+    @Entry var liteSurfaces = false
 }
 
 /// A heading (optional), a card of rows, a line under it (optional): one group on a page.

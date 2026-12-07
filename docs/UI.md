@@ -22,12 +22,12 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings and History cards and page heads
   `Radius.surface`, 28).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
-- **Surfaces.** Content is never real Liquid Glass: Settings' cards are "Liquid Glass lite" (`settingsSurface()`,
-  drawing `LiteGlass`: a see-through fill letting the page's coloured light through, a hairline rim lit from the top,
-  no shadow). Real glass re-blurs what's behind every card on every frame of a scroll, for a look the page's soft
-  light hardly changes (the owner's choice, December 2026, for smoothness and battery). The one exception is each page's
-  head: the intro blocks (and the main page's status block) are real Liquid Glass, tinted with their colour (one a
-  page, at its top). History likewise (below). Real Liquid Glass is
+- **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
+  before iOS 26), blurring the page's coloured light behind them (the owner's choice, December 2026). History's
+  content is "Liquid Glass lite" instead (`liteSurfaces` on the History tab: `settingsSurface()` draws `LiteGlass`, a
+  see-through fill letting the page's light through and a hairline rim lit from the top, no shadow): its long list
+  scrolls, and real glass re-blurs what's behind every card on every frame of a scroll. Each page's head (the intro
+  blocks, the main page's status block) is real Liquid Glass, tinted with their colour, in History too. Real Liquid Glass is
   for controls floating above content: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass, and neutral:
   grey with a label in the text colour (`.buttonStyle(.bordered)`, `.buttonBorderShape(.capsule)`, `.tint(.primary)`),
