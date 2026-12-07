@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Sets up Hovir's three tips (consumable In-App Purchases) in App Store Connect through its API: the products,
 their names and descriptions in the app's 7 languages, US prices (other countries derived by Apple), availability
-everywhere, review notes and the review screenshot.
+everywhere, review notes, the review screenshot, and each tip's image (tip-small/medium/large.jpg, drawn by
+tip-images.swift; one that differs from the store's replaces it).
 
   python3 -I Tools/appstore/asc_tips.py            # dry run: reads the account, prints what it would do
   python3 -I Tools/appstore/asc_tips.py --apply    # does it (skips what's already there)
+  python3 -I Tools/appstore/asc_tips.py --images [--apply]   # only the tips' images
 
 Needs an App Store Connect API key (App Manager): ASC_KEY_ID, ASC_ISSUER_ID and the .p8 in
 ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8 (never committed). Standard library + openssl only.
@@ -19,6 +21,7 @@ KEY = os.path.expanduser(f"~/.appstoreconnect/private_keys/AuthKey_{KEY_ID}.p8")
 SCREENSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tips-review.png")
 API = "https://api.appstoreconnect.apple.com"
 APPLY = "--apply" in sys.argv
+ONLY_IMAGES = "--images" in sys.argv
 
 REVIEW_NOTE = ("Optional tip to support the developer. A consumable that unlocks no content or features "
                "(App Review Guideline 3.1.1). Find it in Settings > Support Hovir.")
@@ -144,7 +147,9 @@ def main():
                   f"{loc}: {name} | {desc}")
 
         # price: the US price point, other countries equalized by Apple
-        if iap_id:
+        if ONLY_IMAGES:
+            pass
+        elif iap_id:
             points = call("GET", f"/v2/inAppPurchases/{iap_id}/pricePoints?filter[territory]=USA&limit=8000")["data"]
             point = next((p for p in points if p["attributes"]["customerPrice"] == price), None)
             if not point:
@@ -168,9 +173,11 @@ def main():
 
         # review screenshot
         data = open(SCREENSHOT, "rb").read()
-        shot_there = bool(iap_id) and bool(
+        shot_there = ONLY_IMAGES or bool(iap_id) and bool(
             call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot").get("data"))
-        if shot_there:
+        if ONLY_IMAGES:
+            pass
+        elif shot_there:
             print("  review screenshot already there")
         elif not APPLY:
             print(f"  would upload review screenshot {os.path.basename(SCREENSHOT)} ({len(data)} bytes)")
@@ -188,6 +195,28 @@ def main():
                 "type": "inAppPurchaseAppStoreReviewScreenshots", "id": shot["id"],
                 "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
             print("  + review screenshot uploaded")
+
+        # the tip's image (1024 × 1024): the store's replaced when ours differs
+        image = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"tip-{pid.rsplit('.', 1)[1]}.jpg")
+        data = open(image, "rb").read()
+        md5 = hashlib.md5(data).hexdigest()
+        old = call("GET", f"/v2/inAppPurchases/{iap_id}/images").get("data", []) if iap_id else []
+        if any(o["attributes"].get("sourceFileChecksum") == md5 for o in old):
+            print("  image up to date")
+        elif not APPLY:
+            print(f"  would {'replace the image with' if old else 'upload image'} {os.path.basename(image)}")
+        elif iap_id:
+            for o in old:
+                call("DELETE", f"/v1/inAppPurchaseImages/{o['id']}")
+            img = call("POST", "/v1/inAppPurchaseImages", {"data": {"type": "inAppPurchaseImages",
+                "attributes": {"fileName": os.path.basename(image), "fileSize": len(data)},
+                "relationships": {"inAppPurchase": {"data": {"type": "inAppPurchases", "id": iap_id}}}}})["data"]
+            for op in img["attributes"]["uploadOperations"]:
+                call(op["method"], "", raw=data[op["offset"]:op["offset"] + op["length"]], url=op["url"],
+                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+            call("PATCH", f"/v1/inAppPurchaseImages/{img['id']}", {"data": {"type": "inAppPurchaseImages",
+                 "id": img["id"], "attributes": {"uploaded": True, "sourceFileChecksum": md5}}})
+            print(f"  + image {os.path.basename(image)} uploaded" + (" (the old one replaced)" if old else ""))
         print()
 
     print("Left to do by hand: the Paid Apps agreement (Business: bank, tax) and, on the next version's page, "
