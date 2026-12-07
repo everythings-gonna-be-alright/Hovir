@@ -125,9 +125,9 @@ struct SettingsIntro<Detail: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        // content, not a control: Liquid Glass lite, tinted (real glass re-rendered under every scroll for a look the
-        // page's soft light hardly changes)
-        .background { LiteGlass(shape: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18)) }
+        // the page's head: real Liquid Glass, tinted (one block a page, at its top: worth its cost, where the cards
+        // under it are Liquid Glass lite)
+        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
     }
 }
 
