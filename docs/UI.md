@@ -22,10 +22,12 @@ How Hovir looks, and the rules new screens follow. Code: `Shared/Theme.swift` (c
 - **Spacing** from `Space` (4, 8, 12, 16, 24, 32), **corners** from `Radius` (chip 10, card 20; settings cards
   `Radius.card + 4`).
 - **Type.** System face; rounded only for the user's own words (`Font.transcript`) and the wordmark.
-- **Surfaces.** Settings' cards are Liquid Glass (`settingsSurface()`, which uses `.glass(in:tint:)`; a material
-  before iOS 26). They blur the page's coloured light behind them, with no extra shadow or gradient. The intro blocks
-  (and the main page's status block) are the same glass, tinted with their colour. History is glass too (below). Controls floating above
-  content are glass too: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
+- **Surfaces.** Content is never real Liquid Glass: Settings' cards are "Liquid Glass lite" (`settingsSurface()`,
+  drawing `LiteGlass`: a see-through fill letting the page's coloured light through, a hairline rim lit from the top,
+  no shadow). Real glass re-blurs what's behind every card on every frame of a scroll, for a look the page's soft
+  light hardly changes (the owner's choice, December 2026, for smoothness and battery). The intro blocks (and the
+  main page's status block) are the same, tinted with their colour; History likewise (below). Real Liquid Glass is
+  for controls floating above content: the tab bar, the player's and Dictate's controls. Floating controls go in a `bottomBar`,
   with `softScrollEdge` under them. Buttons inside content are plain bordered capsules, not glass, and neutral:
   grey with a label in the text colour (`.buttonStyle(.bordered)`, `.buttonBorderShape(.capsule)`, `.tint(.primary)`),
   never filled with Hovir's blue (`Color.brand`): the blue belongs to the mic and the screen's light, and a blue
@@ -138,14 +140,14 @@ A settings page is read at a glance, not studied. Every page follows these rules
 
 ## History
 
-History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **real Liquid Glass**
-over the page's light, as Settings' (the owner's choice, December 2026; it was "Liquid Glass lite", `LiteGlass`, before):
-the entry cards and the stack's edges under a day's top card, an entry's text and info cards, a conversation's
-bubbles, as well as its controls (chips, search, toolbar and action buttons, the Undo bar) and header cards. Day
+History uses Settings' look and parts; the player (`ListenView`) keeps its own. Its content is **Liquid Glass lite**
+(`LiteGlass`) over the page's light, as Settings': the entry cards and the stack's edges under a day's top card, an
+entry's text and info cards, its header card, a conversation's bubbles (real glass for a while in December 2026; back
+to lite for scrolling's sake). Its controls are real Liquid Glass: chips, search, toolbar and action buttons, the Undo bar. Day
 headings in the system's secondary grey (`.secondaryLabel`: `.secondary` came out too faint in a list's header).
 
 - **An open stack** dims the other days to half (`dimmed(_:)`), back as it folds.
-- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, real Liquid Glass, 10 pt between: a little more than the system's 8, for the glass's rim and shadow). A day of
+- **Stacks.** Each entry is a card of its own (`HistoryLook.cards`, Liquid Glass lite, 10 pt between: a little more than the system's 8, for the rim). A day of
   several entries is a stack until tapped, as notifications': its newest entry on top, the rounded lower lips of two
   more whole cards under it (`StackedCardBehind`: a soft fill, no outline, which drew sharp thin lines; each a step
   lower and narrower, hanging into the gap before the next day), "4 more"; a tap opens it into a card each, Show

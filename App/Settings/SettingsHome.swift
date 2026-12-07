@@ -125,8 +125,9 @@ struct SettingsIntro<Detail: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        // always tinted Liquid Glass, also where the cards under it are solid (History)
-        .glass(in: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18))
+        // content, not a control: Liquid Glass lite, tinted (real glass re-rendered under every scroll for a look the
+        // page's soft light hardly changes)
+        .background { LiteGlass(shape: .rect(cornerRadius: Radius.card + 4, style: .continuous), tint: color.opacity(scheme == .dark ? 0.30 : 0.18)) }
     }
 }
 
@@ -372,7 +373,8 @@ extension View {
         modifier(SettingsBackground(area: area))
     }
 
-    /// Settings' surface: Liquid Glass, blurring the page's coloured light behind it (a material before iOS 26).
+    /// Settings' surface: Liquid Glass lite (`LiteGlass`), the page's coloured light showing through (not real glass:
+    /// content, under a scroll).
     func settingsSurface(cornerRadius: CGFloat = Radius.card + 4, tint: Color? = nil) -> some View {
         modifier(SettingsSurface(cornerRadius: cornerRadius, tint: tint))
     }
@@ -381,15 +383,13 @@ extension View {
 private struct SettingsSurface: ViewModifier {
     let cornerRadius: CGFloat
     var tint: Color? = nil
-    @Environment(\.solidSurfaces) private var solid
 
     func body(content: Content) -> some View {
+        // content, not a control: Liquid Glass lite (a see-through fill and a lit rim), never real glass: real glass
+        // blurs what's behind each card again every frame of a scroll, for a look over the page's soft light that a
+        // fill gives too. Real glass is for what floats over the content (the tab bar, toolbars, buttons).
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if solid {
-            content.background { LiteGlass(shape: shape, tint: tint) }
-        } else {
-            content.glass(in: shape, tint: tint)
-        }
+        content.background { LiteGlass(shape: shape, tint: tint) }
     }
 }
 
@@ -404,12 +404,15 @@ struct LiteGlass<S: InsettableShape>: View {
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            shape.fill(dark ? Color.white.opacity(0.10) : Color.white.opacity(0.66))
+            // light: nearly white, so a card stands off the pale page as a grouped list's do (at 0.66 it all but
+            // vanished once real glass's edge and shadow were gone)
+            shape.fill(dark ? Color.white.opacity(0.10) : Color.white.opacity(0.88))
             if let tint { shape.fill(tint) }
+            // the rim: lit along the top; in light mode a faint shade along the bottom gives the card its edge
             shape.strokeBorder(
-                LinearGradient(colors: dark ? [.white.opacity(0.18), .white.opacity(0.05)] : [.white.opacity(0.95), .white.opacity(0.45)],
+                LinearGradient(colors: dark ? [.white.opacity(0.18), .white.opacity(0.05)] : [.white, .black.opacity(0.07)],
                                startPoint: .top, endPoint: .bottom),
-                lineWidth: 1)
+                lineWidth: dark ? 1 : 0.75)
         }
     }
 }

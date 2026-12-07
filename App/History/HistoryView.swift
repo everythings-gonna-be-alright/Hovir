@@ -1365,8 +1365,8 @@ private struct DayCardSurface: View {
             LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .plain: Color.clear
         case .cards:
-            // real Liquid Glass over the page's light, as Settings' cards
-            Color.clear.glass(in: shape, tint: open ? Color.brand.opacity(0.22) : nil)
+            // Liquid Glass lite over the page's light, as Settings' cards (content: no real glass under a scroll)
+            LiteGlass(shape: shape, tint: open ? Color.brand.opacity(0.22) : nil)
         case .glass: glassLike
         }
     }
@@ -1575,7 +1575,7 @@ private struct StackedCardBehind: View {
         let shape = CardSlice.only.shape, dark = scheme == .dark
         // glass too, as the card on top (in light mode a white fill was lost on the page under the glass); each
         // further one fainter
-        Color.clear.glass(in: shape)
+        LiteGlass(shape: shape)
             .opacity(dark ? 0.9 - 0.25 * Double(depth) : 1 - 0.2 * Double(depth))
     }
 }
