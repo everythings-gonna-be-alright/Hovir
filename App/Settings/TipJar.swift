@@ -145,7 +145,7 @@ struct TipJarSection: View {
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.trailing, sparkles ? 40 : 0)   // the sparkles' corner
+                .padding(.trailing, sparkles ? 64 : 0)   // the stars' corner
                 Text(jar.tipped ? "Your tip keeps it free, private and growing."
                                 : "Hovir is free, with no ads and no account. If it helps you, a tip keeps it going. Tips are optional and don't unlock anything.")
                     .font(.footnote)
@@ -181,7 +181,14 @@ struct TipJarSection: View {
             }
             .padding(TipCard.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(alignment: .topTrailing) { if sparkles { Sparkles() } }
+            .background(alignment: .topTrailing) {
+                if sparkles {
+                    // the stars and their light kept inside the card
+                    Sparkles()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .clipShape(.rect(cornerRadius: TipCard.corner, style: .continuous))
+                }
+            }
         return Group {
             if card {
                 content.settingsSurface(cornerRadius: TipCard.corner)  // glass, as every Settings card
@@ -207,31 +214,111 @@ private extension View {
     }
 }
 
-/// The card's sparkle: one SF Symbol ("sparkles", three stars) in the app's yellow in the top corner, level with the
-/// heart, its stars breathing one after another and now and then hopping (the symbol's own animations, as iOS
-/// animates its symbols; still with Reduce Motion), a gradient and a soft glow giving the yellow some depth. Was four separate stars twinkling across the corner.
+/// The card's stars: a small cluster drawn by hand in its free top corner, beside the title. Four-pointed stars with
+/// drawn-in sides, a white-hot middle going to the app's gold, each with a soft glow of its own; a few specks of
+/// dust; under them a faint warm light on the glass. Each star twinkles slowly on a rhythm of its own (size,
+/// brightness, a slight turn), and every few seconds one of them, in turn, catches the light: it swells and two
+/// thin rays cross it, then it settles. Still with Reduce Motion; paused off screen. Was one SF Symbol ("sparkles")
+/// breathing, which read as a placeholder; before that, separate SF stars twinkling.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var onScreen = true
+
+    /// a star: where (in the cluster's 130 × 84 pt), its radius, its twinkle's period and phase
+    private struct Star { let x, y, r, period, phase: Double }
+    private static let stars: [Star] = [
+        Star(x: 82, y: 38, r: 11, period: 4.2, phase: 0.0),
+        Star(x: 108, y: 17, r: 6.5, period: 3.1, phase: 1.7),
+        Star(x: 56, y: 17, r: 5, period: 3.7, phase: 3.9),
+        Star(x: 112, y: 58, r: 4, period: 2.9, phase: 2.4),
+        Star(x: 38, y: 46, r: 3.2, period: 3.4, phase: 5.1),
+    ]
+    /// specks of dust: (x, y, radius)
+    private static let dust: [(Double, Double, Double)] = [
+        (68, 64, 1.3), (96, 74, 1.0), (24, 22, 1.1), (122, 36, 1.2), (44, 72, 0.9), (88, 6, 1.0),
+    ]
+    static let size = CGSize(width: 130, height: 84)
+    /// one star catches the light every `glintEvery` seconds, for `glintFor`
+    private static let glintEvery = 3.2, glintFor = 0.9
 
     var body: some View {
-        Image(systemName: "sparkles")
-            .font(.system(size: 24, weight: .semibold))
-            // the yellow with a little depth: lighter at the top, warmer at the bottom
-            .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.50), Color.accent,
-                                                     Color(red: 1, green: 0.70, blue: 0.10)],
-                                            startPoint: .top, endPoint: .bottom))
-            // a soft glow of its own light on the glass
-            .shadow(color: Color.accent.opacity(0.45), radius: 6)
-            // the stars breathing one after another, all the time…
-            .symbolEffect(.breathe.pulse.byLayer, options: .repeat(.continuous), isActive: !reduceMotion)
-            // …and now and then a small hop, star by star
-            .symbolEffect(.bounce.up.byLayer, options: .repeat(.periodic(delay: 3.5)), isActive: !reduceMotion)
-            // level with the heart's circle (42 pt), in from the card's corner as the text is
-            .frame(width: 42, height: 42)
-            .padding(.top, TipCard.padding)
-            .padding(.trailing, TipCard.padding - 4)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || !onScreen)) { timeline in
+            let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in draw(&context, t: t) }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(alignment: .topTrailing) {
+            // a faint warm light on the glass, from the stars' corner
+            RadialGradient(colors: [Color.accent.opacity(0.22), Color.accent.opacity(0.07), .clear],
+                           center: .center, startRadius: 0, endRadius: 120)
+                .frame(width: 240, height: 240)
+                .offset(x: 120 - 82 - 2, y: -(120 - 38))   // centred on the largest star
+        }
+        .padding(.top, TipCard.padding - 14)
+        .padding(.trailing, 2)
+        .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(_ context: inout GraphicsContext, t: Double) {
+        let gold = Color.accent, warm = Color(red: 1, green: 0.74, blue: 0.16)
+        for (x, y, r) in Self.dust {
+            let a = reduceMotion ? 0.5 : 0.35 + 0.3 * sin(t * 1.3 + x * 0.21)
+            context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)),
+                         with: .color(gold.opacity(a)))
+        }
+        // which star glints now, and how far into it (0…1), from the clock: each in turn
+        let cycle = t / Self.glintEvery, which = Int(cycle) % Self.stars.count
+        let into = (cycle - floor(cycle)) * Self.glintEvery / Self.glintFor
+        for (i, s) in Self.stars.enumerated() {
+            let w = sin(2 * .pi * t / s.period + s.phase)            // -1…1
+            let glint = !reduceMotion && i == which && into < 1 ? sin(.pi * into) : 0   // 0…1…0
+            let r = s.r * (0.84 + 0.16 * w + 0.45 * glint)
+            let bright = 0.72 + 0.28 * w * (reduceMotion ? 0 : 1) + 0.28 * glint
+            let turn = Angle.degrees(7 * sin(2 * .pi * t / (s.period * 2.3) + s.phase))
+            let star = Self.star(r: r).applying(CGAffineTransform(rotationAngle: turn.radians))
+                .offsetBy(dx: s.x, dy: s.y)
+            // its glow
+            context.drawLayer { glow in
+                glow.addFilter(.blur(radius: r * 0.55))
+                glow.fill(star, with: .color(gold.opacity(0.75 * min(bright, 1))))
+            }
+            // the star: white-hot in the middle, gold at its points
+            context.fill(star, with: .radialGradient(
+                Gradient(stops: [.init(color: .white, location: 0), .init(color: Color(red: 1, green: 0.96, blue: 0.78), location: 0.22),
+                                 .init(color: gold, location: 0.6), .init(color: warm, location: 1)]),
+                center: CGPoint(x: s.x, y: s.y), startRadius: 0, endRadius: r))
+            // catching the light: two thin rays across it, longer than the star, fading out at their ends
+            if glint > 0 {
+                let len = min(r * (1.3 + 1.3 * glint), 20)
+                for horizontal in [true, false] {
+                    let a = CGPoint(x: s.x - (horizontal ? len : 0), y: s.y - (horizontal ? 0 : len))
+                    let b = CGPoint(x: s.x + (horizontal ? len : 0), y: s.y + (horizontal ? 0 : len))
+                    var ray = Path(); ray.move(to: a); ray.addLine(to: b)
+                    context.stroke(ray, with: .linearGradient(
+                        Gradient(stops: [.init(color: warm.opacity(0), location: 0), .init(color: warm.opacity(0.55 * glint), location: 0.22),
+                                         .init(color: warm.opacity(glint), location: 0.5), .init(color: warm.opacity(0.55 * glint), location: 0.78),
+                                         .init(color: warm.opacity(0), location: 1)]),
+                        startPoint: a, endPoint: b), lineWidth: 1.2)
+                }
+            }
+        }
+    }
+
+    /// a four-pointed star of radius r around (0, 0), its sides drawn in toward the middle
+    private static func star(r: Double) -> Path {
+        var p = Path()
+        let c = r * 0.13   // how close to the middle the sides bend: smaller, slimmer points
+        p.move(to: CGPoint(x: 0, y: -r))
+        p.addQuadCurve(to: CGPoint(x: r, y: 0), control: CGPoint(x: c, y: -c))
+        p.addQuadCurve(to: CGPoint(x: 0, y: r), control: CGPoint(x: c, y: c))
+        p.addQuadCurve(to: CGPoint(x: -r, y: 0), control: CGPoint(x: -c, y: c))
+        p.addQuadCurve(to: CGPoint(x: 0, y: -r), control: CGPoint(x: -c, y: -c))
+        p.closeSubpath()
+        return p
     }
 }
 

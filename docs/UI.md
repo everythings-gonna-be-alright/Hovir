@@ -71,7 +71,9 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
 - **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
   row's text says what it is.
-- The tip card's heart uses the same style, larger (42 pt, pink).
+- The tip card's heart uses the same style, larger (42 pt, pink). Its corner has a small cluster of hand-drawn
+  stars in gold over a faint warm light (`Sparkles` in `TipJar.swift`): a slow twinkle each, one catching the light in
+  turn; still with Reduce Motion, only while the card has never been tipped.
 - **The welcome tour** uses circles too: each page's large icon (96 pt), the feature and voice rows (32 pt), the start tiles.
 
 ## Settings pages
