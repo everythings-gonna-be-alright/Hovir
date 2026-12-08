@@ -217,7 +217,8 @@ private extension View {
 /// The card's corner, beside the title. Light: sakura petals in the heart's pink drifting down through it; dark: a
 /// small cluster of stars (below). Petals: each drawn by hand with the notch at its tip, deeper pink at its base,
 /// paler at its edge; falling on a period of its own (7-11 s), swaying, turning and tumbling (it narrows and widens as
-/// it flips), fading in at the top and out lower down, over a faint pink light on the glass.
+/// it flips), fading in at the top and out before the explanation: nothing moves behind the words, over a faint
+/// pink light on the glass.
 /// Stars: drawn by hand, four-pointed with
 /// drawn-in sides, a white-hot middle going to the app's gold, each with a soft glow of its own; a few specks of
 /// dust; under them a faint warm light on the glass. Each star twinkles slowly on a rhythm of its own (size,
@@ -241,7 +242,8 @@ private struct Sparkles: View {
         Petal(x: 138, size: 11.5, period: 7.4, phase: 0.16, sway: 11, spin: -46, tumble: 2.4),
         Petal(x: 160, size: 9, period: 10.0, phase: 0.92, sway: 7, spin: 34, tumble: 3.6),
     ]
-    static let petalArea = CGSize(width: 176, height: 132)
+    /// the title row's height and the card's padding above it: the petals are gone before the explanation (74 pt down)
+    static let petalArea = CGSize(width: 176, height: TipCard.padding + 60)
 
     /// a star: where (in the cluster's 130 × 84 pt), its radius, its twinkle's period and phase
     private struct Star { let x, y, r, period, phase: Double }
@@ -268,7 +270,7 @@ private struct Sparkles: View {
         .frame(width: area.width, height: area.height)
         .background(alignment: .topTrailing) {
             // a faint light on the glass from the corner: pink under the petals, warm under the stars
-            let (tint, at, strength) = petals ? (SettingsTint.pink, CGPoint(x: 128, y: 26), 0.13)
+            let (tint, at, strength) = petals ? (SettingsTint.pink, CGPoint(x: 128, y: 14), 0.13)
                                               : (Color.accent, CGPoint(x: 82, y: 38), 0.22)
             RadialGradient(colors: [tint.opacity(strength), tint.opacity(strength / 3), .clear],
                            center: .center, startRadius: 0, endRadius: 120)
@@ -292,9 +294,9 @@ private struct Sparkles: View {
             // how far down its fall (0…1); still with Reduce Motion: spread along their falls
             let u = reduceMotion ? (0.15 + 0.1 * Double(i)).truncatingRemainder(dividingBy: 0.8)
                                  : (t / p.period + p.phase).truncatingRemainder(dividingBy: 1)
-            let fade = min(u / 0.12, 1, (1 - u) / 0.3)
+            let fade = min(u / 0.12, 1, (1 - u) / 0.4)
             guard fade > 0 else { continue }
-            let y = -14 + u * (size.height + 10)
+            let y = -14 + u * (size.height + 2)   // faded out by the time it's level with the text
             let x = p.x - 26 * u + p.sway * sin(2 * .pi * t / (p.period * 0.42) + p.phase * 9)   // a breeze to the left
             let turn = Angle.degrees(p.phase * 360 + p.spin * t)
             let flip = 0.3 + 0.7 * abs(cos(2 * .pi * t / p.tumble + p.phase * 5))   // tumbling: seen edge on, then flat
