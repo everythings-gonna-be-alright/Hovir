@@ -4,7 +4,8 @@ import SwiftUI
 /// instead of the natural voice. English keeps the natural voice (or Apple's).
 ///
 /// - Model: patriotyk/HolosTTS, full-precision (FP32) ONNX bundle, MIT (pinned revision).
-/// - Stress dictionary: shared with the natural voice (StressDictionary), downloaded with either.
+/// - Stress: the dictionary (StressDictionary, shared with the natural voice, downloaded with either), then
+///   tinyAccent (in the app): UkrainianStress.
 /// - Voices: blends of three preset speakers each (Resources/holos_voices.json), as the model's author advises
 ///   for use beyond research: the presets were recorded without their owners' consent, a blend is nobody's.
 @MainActor
@@ -122,7 +123,7 @@ final class HolosEngine {
 
     init(dir: URL) throws {
         tts = try HolosTTS(bundle: dir)
-        stress = try UkrainianStress(dictionary: StressDictionary.url, accentor: try? UkrainianAccentor.bundled())
+        stress = try UkrainianStress(dictionary: StressDictionary.isInstalled ? StressDictionary.url : nil)
     }
 
     /// The user's own readings, numbers spelled out, English words in Ukrainian letters, stress marked,

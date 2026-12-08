@@ -1,87 +1,71 @@
 import Foundation
 
-/// Puts stress marks (U+0301 after the stressed vowel) into Ukrainian text, as ukrainian-word-stress does
-/// (MIT; https://github.com/patriotyk/ukrainian-word-stress), on the phone:
-/// - the dictionary (2.9 million word forms) when it has one answer;
-/// - a word of one vowel is stressed on it;
-/// - otherwise (names, new words, and words whose stress depends on grammar, which the Python version settles
-///   with a grammar parser) the neural accent model (UkrainianAccentor).
-/// On 220 real sentences this agrees with the full Python pipeline on 97% of words.
-final class UkrainianStress {
-    private let dict: HVStressDict
-    private let accentor: UkrainianAccentor?
-    /// For words whose stress depends on context: the reading real text uses most (learned offline by running
-    /// the full Python pipeline, grammar parser included, over 17,000 news sentences). Lowercased word -> positions.
-    private let preferred: [String: [Int]]
-    static let acute: Character = "\u{301}"
-    private static let vowels: Set<Character> = Set("аеєиіїоуюяАЕЄИІЇОУЮЯ")
+/// Puts stress marks (U+0301 after the stressed vowel) into Ukrainian text, for both Ukrainian voices:
+/// - the stress dictionary (ukrainian-word-stress, MIT: 2.9 million word forms; downloaded with either voice) where
+///   every reading it lists for a word stresses the same vowel;
+/// - everything else from tinyAccent (Apache-2.0; https://github.com/314rock/TinyAccentor), its open-data model
+///   (Wiktionary and Wikipedia, CC BY-SA 4.0; in the app; scripts/build-tinyaccent.sh), which reads each word in its
+///   sentence: words whose stress depends on it (го́ри / гори́), names, loanwords (аутсо́рсерів), and every word
+///   while the dictionary isn't here.
+/// Stress the author marked is kept; a word of one vowel is stressed on it, as in the text HolosTTS learned from.
+/// On 31,647 words of stressed audiobook text (Tools/tts-bench/stress_bench.py): 96.6% right; tinyAccent alone
+/// 96.0%; what this replaced (the dictionary, then a character model and a table of preferred readings) 93.0%,
+/// 79.5% on words the dictionary lacks.
+final class UkrainianStress: @unchecked Sendable {
+    private let model: TinyAccentModel
+    private let dict: HVStressDict?
+    private static let vowels: Set<Unicode.Scalar> = Set("аеєиіїоуюяАЕЄИІЇОУЮЯ".unicodeScalars)
     /// letters, joined by an apostrophe inside a word (Мар'яна, п’ять)
     private static let word = try! NSRegularExpression(pattern: "[^\\W\\d_]+(?:['’ʼ][^\\W\\d_]+)*")
 
-    init(dictionary: URL, accentor: UkrainianAccentor? = nil, preferred: [String: [Int]] = UkrainianStress.bundledPreferences) throws {
-        dict = try HVStressDict(path: dictionary.path)
-        self.accentor = accentor
-        self.preferred = preferred
+    /// `dictionary`: stress.trie, or nil while it isn't downloaded (tinyAccent alone).
+    init(dictionary: URL?) throws {
+        guard let model = TinyAccentModel.shared() else { throw HolosTTS.Failure(message: "stress model missing from the app") }
+        self.model = model
+        dict = try dictionary.map { try HVStressDict(path: $0.path) }
     }
 
-    /// Resources/uk-stress-preferred.json: {"уряду": [3], …}
-    static let bundledPreferences: [String: [Int]] = {
-        guard let url = Bundle.main.url(forResource: "uk-stress-preferred", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let table = try? JSONDecoder().decode([String: [Int]].self, from: data) else { return [:] }
-        return table
-    }()
+    var hasDictionary: Bool { dict != nil }
 
     func apply(_ text: String) -> String {
+        model.apply(dict == nil ? text : fromDictionary(text))
+    }
+
+    /// The words the dictionary gives one stress, marked (tinyAccent keeps marks and fills in the rest).
+    private func fromDictionary(_ text: String) -> String {
         let ns = text as NSString
         var out = ""
         var last = 0
         for m in Self.word.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
-            out += stress(ns.substring(with: m.range))
+            let w = ns.substring(with: m.range)
+            out += stressed(w) ?? w
             last = m.range.location + m.range.length
         }
         return out + ns.substring(from: last)
     }
 
-    private func stress(_ word: String) -> String {
+    /// The word with the dictionary's stress, if one position is stressed in every reading it lists (Ярослав: one
+    /// reading allows Яро́слав and Яросла́в, the others only Яросла́в); nil otherwise: tinyAccent decides.
+    private func stressed(_ word: String) -> String? {
+        guard let dict else { return nil }
         var scalars = Array(word.unicodeScalars)
-        // the author already marked the stress (Wikipedia: Со́няшник): keep it
-        if scalars.contains("\u{301}") { return word }
+        if scalars.contains("\u{301}") { return nil }  // the author's (Wikipedia: Со́няшник)
         // the dictionary spells the apostrophe as '
         let key = word.replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "ʼ", with: "'")
-        var value: Data?
-        for candidate in [key, key.lowercased(), Self.pythonTitle(key)] {
-            if let v = dict.value(for: candidate) { value = v; break }
-        }
-        let options = value.map(Self.options) ?? []
-        // one answer in the dictionary
-        if options.count == 1 {
-            for p in oneStress(word, options[0]).sorted(by: >) where p <= scalars.count { scalars.insert("\u{301}", at: p) }
-            return Self.string(scalars)
-        }
-        // one vowel: that's the stressed one
-        let vowelIndices = scalars.indices.filter { Self.vowels.contains(Character(scalars[$0])) }
-        if vowelIndices.count == 1 && options.isEmpty {
-            scalars.insert("\u{301}", at: vowelIndices[0] + 1)
-            return Self.string(scalars)
-        }
-        // several answers: the one real text uses most, when it's known
-        if options.count > 1, let p = preferred[word.lowercased()], options.contains(p) {
-            for i in oneStress(word, p).sorted(by: >) where i <= scalars.count { scalars.insert("\u{301}", at: i) }
-            return Self.string(scalars)
-        }
-        // unknown, or several answers: the neural model
-        if !vowelIndices.isEmpty, let accentor, let i = accentor.stressedIndex(word) {
-            scalars.insert("\u{301}", at: min(i + 1, scalars.count))
-            return Self.string(scalars)
-        }
-        return word
+        guard let value = [key, key.lowercased(), Self.pythonTitle(key)].lazy.compactMap({ dict.value(for: $0) }).first else { return nil }
+        let options = Self.options(value)
+        guard let first = options.first else { return nil }
+        let common = options.dropFirst().reduce(Set(first)) { $0.intersection($1) }
+        guard common.count == 1, let p = common.first,
+              p > 0, p <= scalars.count, Self.vowels.contains(scalars[p - 1]) else { return nil }
+        scalars.insert("\u{301}", at: p)
+        var s = ""; s.unicodeScalars.append(contentsOf: scalars); return s
     }
 
     /// The distinct stress options of a dictionary value: one set of positions, or, when the stress depends on
     /// the grammar (records split by 0xFF, positions before 0xFE, tags after), each different set, in order.
-    /// Records without positions don't count. Positions are code-point offsets into the word.
+    /// Records without positions don't count. Positions are code-point offsets into the word (the mark goes there).
     static func options(_ value: Data) -> [[Int]] {
         let bytes = [UInt8](value)
         guard bytes.contains(0xFF) else { return bytes.isEmpty ? [] : [bytes.map(Int.init)] }
@@ -91,17 +75,6 @@ final class UkrainianStress {
             if !accents.isEmpty && !out.contains(accents) { out.append(accents) }
         }
         return out
-    }
-
-    /// A single word the dictionary gives two accepted stresses (військо́вої / військово́ї): one of them, the
-    /// one the accent model finds likelier; a voice can't stress a word twice. Hyphenated compounds keep one per part.
-    private func oneStress(_ word: String, _ positions: [Int]) -> [Int] {
-        guard positions.count > 1, !word.contains("-"), let accentor else { return positions }
-        return accentor.likeliest(word, among: positions).map { [$0] } ?? [positions[0]]
-    }
-
-    private static func string(_ scalars: [Unicode.Scalar]) -> String {
-        var s = ""; s.unicodeScalars.append(contentsOf: scalars); return s
     }
 
     /// Python's str.title(): a letter after a non-letter is uppercased (so "мар'яна" -> "Мар'Яна"), the rest lowercased.
@@ -114,5 +87,40 @@ final class UkrainianStress {
             previousCased = isLetter
         }
         return out
+    }
+}
+
+/// tinyAccent's model (8.8 MB in the app, ~45 MB in memory), loaded once while anyone holds it: both voices share it.
+/// Its accentuator is thread-safe (Rust Send + Sync).
+final class TinyAccentModel: @unchecked Sendable {
+    private let handle: OpaquePointer
+
+    init(model: URL) throws {
+        let bytes = try Data(contentsOf: model)
+        guard let h = bytes.withUnsafeBytes({ tinyaccent_new($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }) else {
+            throw HolosTTS.Failure(message: "stress model unreadable")
+        }
+        handle = h
+    }
+
+    deinit { tinyaccent_free(handle) }
+
+    nonisolated(unsafe) private static weak var loaded: TinyAccentModel?
+    private static let lock = NSLock()
+
+    static func shared() -> TinyAccentModel? {
+        lock.lock(); defer { lock.unlock() }
+        if let loaded { return loaded }
+        guard let url = Bundle.main.url(forResource: "tinyaccent-standard-v2", withExtension: "tacc"),
+              let made = try? TinyAccentModel(model: url) else { return nil }
+        loaded = made
+        return made
+    }
+
+    /// The text with stress marks; nothing else changes (letters, case, apostrophes, punctuation, marks already there).
+    func apply(_ text: String) -> String {
+        guard !text.isEmpty, let out = text.withCString({ tinyaccent_accentuate(handle, $0) }) else { return text }
+        defer { tinyaccent_string_free(out) }
+        return String(cString: out)
     }
 }

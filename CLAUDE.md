@@ -156,8 +156,9 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   each file's SHA-256, checked before use (`DownloadIntegrity`). Changing a revision means updating its hashes
   (Hugging Face's API gives LFS SHA-256s; hash small files yourself after checking their git blob IDs).
   Build: ONNX Runtime by SHA-256 (`scripts/fetch-onnxruntime.sh`), tinyasr by commit + model and WebAssembly hashes
-  (`scripts/build-tinyasr.sh`; tinyasr has no crate dependencies, so `--locked` has nothing else to pin); marisa,
-  Readability and the models in `Resources/` are committed.
+  (`scripts/build-tinyasr.sh`; tinyasr has no crate dependencies, so `--locked` has nothing else to pin), tinyAccent
+  by commit + model hash (`scripts/build-tinyaccent.sh`, checkout in `../tinyaccent`); marisa, Readability, the two
+  xcframeworks and the models in `Resources/` are committed.
 - Automatic (and a translation pair inside one model) decodes in one language at a time; tinylid picks it per
   sentence (`LanguageWatch`, wired in `DictationService`: the speech since the last commit, checked at 1/2/5/10 s,
   decoded again on a switch), in dictation, file transcription (`transcribeOnQueue`) and the keyboard's WebKit engine
@@ -196,7 +197,11 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Pronunciation, `Pronunciations`: whole words, also in the natural voice's Ukrainian), numbers, English words in
   Ukrainian letters (`EnglishInUkrainian`: misaki's pronunciation, bundled, loaded on the first Latin word; Intellias →
   Інте́ліас; abbreviations letter by letter, IT → айті́), stress, IPA. Holos knows only Ukrainian sounds: Latin reached it
-  raw and was mumbled. A word missing from the stress dictionary gets the accent model's stress; taking it from related
-  dictionary words (аутсо́рсинг for аутсорсерів) was measured and passed over: 84% right vs the model's 90%, and 7% where
-  the two disagree (`Tools/tts-bench/stress_analogy.py`). Such words are the user's to fix in Pronunciation.
+  raw and was mumbled. Stress (`UkrainianStress`, both Ukrainian voices): the downloaded dictionary where every reading
+  it lists stresses the same vowel (Ярослав), the rest tinyAccent, which reads each word in its sentence (го́ри /
+  гори́, names, loanwords; its open-data standard-v2 model in the app, one copy shared by the voices; not extended-v3:
+  its ULIF lexicon's redistribution terms are unclear). On stressed audiobook text (`Tools/tts-bench/stress_bench.py`
+  through `Tests/StressBench.swift`): 96.6% of words right; tinyAccent alone 96.0% (Яро́слав, опі́кується); the
+  dictionary + character model + preferred-readings table this replaced 93.0%, 79.5% on words the dictionary lacks
+  (аутсорсе́рів, йо́му). Words it still misses are the user's to fix in Pronunciation.
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

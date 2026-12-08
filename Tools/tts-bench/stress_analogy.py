@@ -7,7 +7,8 @@ three letters), so only related words are left (аутсо́рсинг for ау�
   python3 -m venv /tmp/tts-venv && /tmp/tts-venv/bin/pip install onnxruntime numpy marisa-trie
   /tmp/tts-venv/bin/python stress_analogy.py path/to/stress.trie [--n 4000]
 
-stress.trie: ukrainian-word-stress's (StressDictionary.remote); the accent model: Resources/uk-accentor.*.
+stress.trie: ukrainian-word-stress's (StressDictionary.remote); the accent model: Resources/uk-accentor.* as of Hovir
+commit fca0d9e (tinyAccent has taken its place since: stress_bench.py).
 
 Result (2,000 words, 2026-12-08): the model alone 90.2%, related words first 84.4%; where related words decide they
 are right 78% of the time (the model 95%), and 7% where the model stresses past the shared stem (the model 90%).

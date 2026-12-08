@@ -82,7 +82,7 @@ final class NaturalVoice: NSObject, ObservableObject {
     nonisolated(unsafe) private var holos: HolosEngine?
     /// the English voice (Kokoro), built on first use; queue only
     nonisolated(unsafe) private var kokoro: KokoroTTS?
-    /// stress marks for Ukrainian read by this voice (dictionary + accent model), once the dictionary is here
+    /// stress marks for Ukrainian read by this voice (dictionary + tinyAccent; tinyAccent alone until the dictionary is here)
     nonisolated(unsafe) private var stressor: UkrainianStress?
     private var loading = false
     /// bumps on every speak/stop: a stale result is dropped (read from the synthesis queue too, without the main thread)
@@ -333,11 +333,10 @@ final class NaturalVoice: NSObject, ObservableObject {
         return 500
     }
 
-    /// Ukrainian text with stress marks (plain while the dictionary isn't here). On `queue`.
-    /// The user's own readings (Settings › Voice › Pronunciation) are in it either way.
+    /// Ukrainian text with stress marks, the user's own readings (Settings › Voice › Pronunciation) in it. On `queue`.
     private func stressed(_ text: String) -> String? {
-        if stressor == nil, StressDictionary.isInstalled {
-            stressor = try? UkrainianStress(dictionary: StressDictionary.url, accentor: try? UkrainianAccentor.bundled())
+        if stressor == nil || (stressor?.hasDictionary == false && StressDictionary.isInstalled) {
+            stressor = try? UkrainianStress(dictionary: StressDictionary.isInstalled ? StressDictionary.url : nil)
         }
         let own = Pronunciations.apply(text)
         return stressor?.apply(own) ?? own

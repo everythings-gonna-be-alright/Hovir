@@ -1,0 +1,20 @@
+# A C interface to tinyAccent (Apache-2.0, https://github.com/314rock/TinyAccentor) for the app: tinyAccent forbids
+# unsafe code, so the few lines that cross into C live here. Built by scripts/build-tinyaccent.sh.
+[package]
+name = "tinyaccent-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+tinyaccent = { path = "../../../tinyaccent" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

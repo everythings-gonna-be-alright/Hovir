@@ -13,7 +13,7 @@ settings:
     TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "1.5.1"    # the App Store version (all targets must match)
     CURRENT_PROJECT_VERSION: "19" # build number: bump for every upload
-    HEADER_SEARCH_PATHS: $(SRCROOT)/../tinyasr/include $(SRCROOT)/Vendor/marisa/include $(SRCROOT)/Vendor/marisa/lib
+    HEADER_SEARCH_PATHS: $(SRCROOT)/../tinyasr/include $(SRCROOT)/scripts/tinyaccent-ffi/include $(SRCROOT)/Vendor/marisa/include $(SRCROOT)/Vendor/marisa/lib
 targets:
   Hovir:
     type: application
@@ -38,19 +38,15 @@ targets:
         buildPhase: resources
       - path: Resources/tinylid.bin
         buildPhase: resources
-      # marisa-trie 0.3.1 (BSD-2-Clause): reads the Ukrainian stress dictionary for the HolosTTS voice
+      # marisa-trie 0.3.1 (BSD-2-Clause): reads the Ukrainian stress dictionary for the Ukrainian voices
       - path: Vendor/marisa/lib
         compilerFlags: ["-Wno-everything"]
       # the Ukrainian voice's two blended voices (HolosTTS voice vectors)
       - path: Resources/holos_voices.json
         buildPhase: resources
-      # ukrainian-accentor (MIT, egorsmkv), exported to ONNX: stress for words the dictionary lacks (names…)
-      - path: Resources/uk-accentor.onnx
-        buildPhase: resources
-      - path: Resources/uk-accentor.json
-        buildPhase: resources
-      # the preferred reading of 2,184 ambiguous words, learned from 17,000 news sentences
-      - path: Resources/uk-stress-preferred.json
+      # tinyAccent's open-data model (CC BY-SA 4.0: Wiktionary, Wikipedia): Ukrainian word stress, read in context,
+      # for both Ukrainian voices (scripts/build-tinyaccent.sh)
+      - path: Resources/tinyaccent-standard-v2.tacc
         buildPhase: resources
       # misaki's English dictionaries and fallback network (Apache-2.0): pronunciation for the Kokoro voice
       - path: Resources/Misaki
@@ -61,6 +57,9 @@ targets:
         buildPhase: resources
     dependencies:
       - framework: TinyASR.xcframework
+        embed: false
+      # tinyAccent (Apache-2.0), behind scripts/tinyaccent-ffi's C interface (static)
+      - framework: TinyAccent.xcframework
         embed: false
       # onnxruntime 1.31.1, Microsoft's iOS build from the Microsoft.ML.OnnxRuntime NuGet package (static, MIT)
       - framework: Vendor/onnxruntime.xcframework

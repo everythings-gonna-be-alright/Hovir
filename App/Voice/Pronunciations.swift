@@ -11,7 +11,7 @@ enum Pronunciations {
     /// newest first; `from` the word as written, `to` how to say it (its stress marked with U+0301)
     static var list: [WordReplacement] {
         get {
-            guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+            guard let data = UserDefaults.standard.object(forKey: key) as? Data else { return [] }
             return (try? JSONDecoder().decode([WordReplacement].self, from: data)) ?? []
         }
         set {

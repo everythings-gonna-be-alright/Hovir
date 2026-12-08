@@ -35500,6 +35500,53 @@
           }
         }
       }
+    },
+    "Ukrainian word stress, read in context, for both Ukrainian voices, by 314rock. Its model learned from Ukrainian Wiktionary and Wikipedia.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наголоси в українському тексті з урахуванням контексту, для обох українських голосів; автор 314rock. Модель навчена на українських Вікісловнику й Вікіпедії."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acentuación del ucraniano según el contexto, para las dos voces ucranianas, de 314rock. Su modelo aprendió de Wikcionario y Wikipedia en ucraniano."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accento delle parole ucraine letto nel contesto, per entrambe le voci ucraine, di 314rock. Il suo modello ha imparato da Wikizionario e Wikipedia in ucraino."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acentuação das palavras em ucraniano conforme o contexto, para as duas vozes ucranianas, de 314rock. O modelo aprendeu com o Wikcionário e a Wikipédia em ucraniano."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acentuação das palavras em ucraniano conforme o contexto, para as duas vozes ucranianas, por 314rock. O modelo aprendeu com o Wikcionário e a Wikipédia em ucraniano."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accent tonique de l'ukrainien lu en contexte, pour les deux voix ukrainiennes, par 314rock. Son modèle a appris du Wiktionnaire et de Wikipédia en ukrainien."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wortbetonung im Ukrainischen, im Zusammenhang gelesen, für beide ukrainischen Stimmen, von 314rock. Sein Modell lernte aus dem ukrainischen Wiktionary und der ukrainischen Wikipedia."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
