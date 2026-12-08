@@ -122,11 +122,9 @@ final class KeyboardViewController: UIInputViewController {
         model.micGrey = Bridge.keyboardMicGrey
         FullKeyboard.glassKeys = !Bridge.keyboardClassicKeys
         model.glassKeys = FullKeyboard.glassKeys
-        // back in the same text field after a keyboard switch: iOS adds space above us (see switchBackPadding);
-        // a switch from another keyboard in a new field is detected in viewDidLayoutSubviews
+        // iOS's band above us after Apple's keyboard: decided from the first height iOS gives (viewDidLayoutSubviews)
         currentDocument = Self.documentID(of: textDocumentProxy)  // fresh each appearance
-        let sameField = currentDocument != nil && Self.lastDocument == currentDocument
-        model.topCompensation = sameField && model.layout == .full && !Self.isLandscape ? Self.switchBackCompensation : 0
+        model.topCompensation = 0
         firstInterimHeight = nil
         height.constant = wantedHeight()
         model.touch.isHidden = model.layout != .full  // the voice layout uses ordinary SwiftUI buttons
@@ -148,8 +146,6 @@ final class KeyboardViewController: UIInputViewController {
         layout == .full ? KeyboardView.fullHeight : KeyboardView.voiceHeight
     }
 
-    /// The text field our keyboard last left (process-wide: iOS makes a new controller for every appearance).
-    private static var lastDocument: UUID?
     /// The field this appearance is in.
     private var currentDocument: UUID?
 
@@ -168,15 +164,8 @@ final class KeyboardViewController: UIInputViewController {
               let value = obj.perform(sel)?.takeUnretainedValue() as? NSUUID else { return nil }
         return value as UUID
     }
-    /// Measured on device (iOS 26/27): after a switch away and back within one text field, iOS keeps this much
-    /// of the other keyboard's area above ours, outside our window. Known iOS issue, no API to see or remove it.
-    private static let switchBackPadding: CGFloat = 17
-    /// How much of that we take back by shrinking: all of it, so the keyboard is as tall after a switch back as
-    /// when first opened (the strip's mic gets smaller then to fit; see FullKeyboard.stripMic).
-    private static let switchBackCompensation: CGFloat = switchBackPadding
-
-    /// Height to ask for: on returning to the same field after a keyboard switch, less by the padding iOS adds,
-    /// so the keyboard looks the same as when it was shown first.
+    /// Height to ask for: after Apple's keyboard, less by the band iOS keeps above us (KeyboardBand), so the
+    /// keyboard looks the same as when it was shown first.
     private func wantedHeight() -> CGFloat {
         Self.height(for: model.layout) - model.topCompensation + model.extraHeight
     }
@@ -190,8 +179,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// The first height iOS gives us on the way to ours (it starts at full screen): 216 pt, its default, when
-    /// we are the field's first keyboard; the previous keyboard's height (e.g. the system's 226) when we took
-    /// over from one. Taking over, iOS keeps the same extra space above us as after a switch back.
+    /// we are the field's first keyboard; the previous keyboard's height when we took over from one (KeyboardBand:
+    /// only Apple's leaves a band above us).
     private var firstInterimHeight: CGFloat?
     private static let freshKeyboardHeight: CGFloat = 216
     /// the last height this keyboard settled at (kept across keyboard processes: iOS restarts them)
@@ -227,26 +216,23 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         let h = view.bounds.height
-        // Only while appearing: once we're at our own height (no interim from another keyboard), the check is
-        // done, so our later resizes (emoji page, search) aren't mistaken for one.
-        if firstInterimHeight == nil, h > 0, h < 500, abs(h - (height?.constant ?? 0)) <= 0.5 {
+        // Once per appearance, at the first height iOS gives (the keyboard before ours): our later resizes
+        // (emoji page, search) aren't mistaken for one.
+        if firstInterimHeight == nil, h > 0, h < 500 {
             firstInterimHeight = h
-        }
-        if firstInterimHeight == nil, h > 0, h < 500, abs(h - (height?.constant ?? 0)) > 0.5 {
-            firstInterimHeight = h
-            // our own last height (e.g. closed on the emoji page) isn't another keyboard: iOS reuses it
-            let ours = abs(h - Self.lastSettledHeight) < 0.5
-            if h != Self.freshKeyboardHeight, !ours, model.layout == .full, model.topCompensation == 0, !Self.isLandscape {
+            if model.topCompensation == 0,
+               KeyboardBand.expected(interim: h, fullHeight: Self.height(for: .full), lastSettled: Self.lastSettledHeight,
+                                     full: model.layout == .full, landscape: Self.isLandscape) {
                 // in one step, not animated: this second height change (just after iOS's own) was the shake left
                 // after a switch
                 UIView.performWithoutAnimation {
                     var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { model.topCompensation = Self.switchBackCompensation }
+                    withTransaction(t) { model.topCompensation = KeyboardBand.height }
                     height?.constant = wantedHeight()
                     view.superview?.layoutIfNeeded()
                     hostView?.layoutIfNeeded()
                 }
-                KeyTouchSurface.debug("took over from another keyboard (interim \(h)): compensating")
+                KeyTouchSurface.debug("after another keyboard (interim \(h)): its band above, compensating")
             }
         }
         // remember the height we settle at: iOS starts our next appearance from it
@@ -331,7 +317,6 @@ final class KeyboardViewController: UIInputViewController {
         #endif
         model.saveMemory()
         model.touch.disconnect()  // the key callbacks hold the keyboard view (and through it the model): let go
-        Self.lastDocument = currentDocument  // read on appear: on the way out the proxy can have none
         // never leave the mic open behind a hidden keyboard; the engine's page goes too (a page kept while hidden
         // came back deaf), once a dictation being stopped has handed over its words and recording
         if model.listening || model.webFinishing {

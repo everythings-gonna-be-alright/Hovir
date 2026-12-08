@@ -11,7 +11,7 @@ private struct KeyboardCanvas: View {
     let compensation: CGFloat
     @StateObject private var model: KeyboardModel
 
-    /// - compensation: space iOS adds above after a keyboard switch (KeyboardViewController.switchBackCompensation is 7)
+    /// - compensation: space iOS adds above after a keyboard switch (KeyboardBand.height)
     init(layout: KeyboardLayout = .full, lang: String = "en", page: String? = nil,
          suggestions: [KeyboardModel.Suggestion] = [], listening: Bool = false, compensation: CGFloat = 0) {
         self.layout = layout

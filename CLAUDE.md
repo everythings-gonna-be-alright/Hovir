@@ -115,6 +115,10 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Group's `kbflip`, then show the keyboard; it switches itself that many times (`model init/deinit, alive N` in
   `keyboard-touch.log`). `kbmic` ("0.5"): the mic pressed that long after the keyboard shows, again 3 s later
   (`kb-timing.log`: "mic: N buffers", 0 = a deaf start: the warm-up's suspend must never land under a start).
+- After Apple's keyboard iOS keeps a 17 pt band above ours, outside our window: the full keyboard asks for that much
+  less and draws its strip up into it. Whether the band is there comes from the first height iOS gives on appearing,
+  the keyboard before ours (`KeyboardBand`: Apple's 294 / 277 band, Hovir's 257 / 240 or a fresh 216 none). Never
+  guess it from "same text field": Hovir English and Українська are separate keyboards, and the guess cut the strip.
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the
