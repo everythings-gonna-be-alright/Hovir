@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A tip just went through: a burst from the heart badge, over the card and past its edges. A flash and a ring of
+/// A tip just went through: a burst from the thanks' badge, over the card and past its edges. A flash and a ring of
 /// light from the badge, then hearts with sakura petals (light) or gold stars (dark) and a few specks thrown up and
 /// out, tumbling, slowed by the air and pulled down, fading as they fall; ~2.5 s. Bigger for a bigger tip (a coffee,
 /// a cake, a gift). Drawn once per frame in a Canvas while it lasts; not shown at all with Reduce Motion (the card's
@@ -9,7 +9,7 @@ struct TipCelebration: View {
     /// when it started, and the tip's size (0 coffee, 1 cake, 2 gift)
     let start: Date
     let size: Int
-    /// the heart badge's middle, in this view's space
+    /// the badge's middle, in this view's space
     let origin: CGPoint
     /// dark mode: hearts with gold stars (light: with sakura petals)
     let dark: Bool

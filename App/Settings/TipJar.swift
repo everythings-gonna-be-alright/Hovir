@@ -16,13 +16,17 @@ final class TipJar: ObservableObject {
     @Published private(set) var products: [Product] = []
     @Published private(set) var state: State = .loading
     /// this person has tipped (here, or ever on this Apple Account: the purchase history includes consumables,
-    /// SKIncludeConsumableInAppPurchaseHistory): Settings thanks them with the heart badge
+    /// SKIncludeConsumableInAppPurchaseHistory): Settings thanks them with their tip's image
     @Published private(set) var tipped = UserDefaults.standard.bool(forKey: "tipped") {
         didSet { UserDefaults.standard.set(tipped, forKey: "tipped") }
     }
     /// a tip that just went through, to celebrate on the card: its size (0 coffee, 1 cake, 2 gift) and when
     struct Celebration: Equatable { let size: Int; let at: Date }
     @Published private(set) var celebration: Celebration?
+    /// the last tip's size (0 coffee, 1 cake, 2 gift): the thanks wear its image
+    @Published private(set) var lastTip = UserDefaults.standard.object(forKey: "lastTip") as? Int ?? 2 {
+        didSet { UserDefaults.standard.set(lastTip, forKey: "lastTip") }
+    }
     private var updates: Task<Void, Never>?
 
     private init() {
@@ -70,9 +74,11 @@ final class TipJar: ObservableObject {
 
     /// A tip went through: thanked, and celebrated by its size.
     private func thank(for productID: String) {
+        let size = Self.productIDs.firstIndex(of: productID) ?? 1
         state = .thanked
         tipped = true
-        celebration = Celebration(size: Self.productIDs.firstIndex(of: productID) ?? 1, at: Date())
+        lastTip = size
+        celebration = Celebration(size: size, at: Date())
     }
 
     #if DEBUG
@@ -88,17 +94,30 @@ final class TipJar: ObservableObject {
     /// A tip in the purchase history (an earlier install, another device): thanked here too.
     private func checkHistory() async {
         #if DEBUG
-        // HOVIR_TIPPED=1: thanked (the heart badge); =0: never tipped (the pitch and its sparkles)
-        if let v = ProcessInfo.processInfo.environment["HOVIR_TIPPED"] { tipped = v != "0"; return }
+        // HOVIR_TIPPED=1: thanked (the gift's image; =small / =medium: the coffee's, the cake's); =0: never tipped
+        // (the pitch and its sparkles)
+        if let v = ProcessInfo.processInfo.environment["HOVIR_TIPPED"] {
+            tipped = v != "0"; lastTip = v == "small" ? 0 : v == "medium" ? 1 : 2; return
+        }
         #endif
         guard !tipped else { return }
+        // the latest tip, for its image
+        var latest: StoreKit.Transaction?
         for await result in Transaction.all {
-            if case .verified(let t) = result, Self.productIDs.contains(t.productID) { tipped = true; return }
+            if case .verified(let t) = result, Self.productIDs.contains(t.productID),
+               t.purchaseDate > latest?.purchaseDate ?? .distantPast { latest = t }
         }
+        if let latest { lastTip = Self.productIDs.firstIndex(of: latest.productID) ?? 2; tipped = true }
     }
 
-    /// The tip's hearts on its badge, by size in price order: one, two, three.
-    static func hearts(for productID: String) -> Int { (productIDs.firstIndex(of: productID) ?? 2) + 1 }
+    /// The tip's emoji by size, in price order.
+    static func emoji(for product: Product) -> String {
+        switch product.id {
+        case productIDs[0]: "☕️"
+        case productIDs[1]: "🍰"
+        default: "🎁"
+        }
+    }
 }
 
 /// Settings section: three tip buttons with their local prices, a thank-you once one goes through.
@@ -153,15 +172,15 @@ struct TipJarSection: View {
         removal: .opacity.animation(.easeIn(duration: 0.12)))
 
     /// The tips as drawn: the store's products, or the demo's prices.
-    private var tips: [(id: String, hearts: Int, price: String, label: String, product: Product?)] {
+    private var tips: [(id: String, emoji: String, price: String, label: String, product: Product?)] {
         if Self.demo {
-            return zip(TipJar.productIDs, ["$0.99", "$4.99", "$49.99"]).map { ($0, TipJar.hearts(for: $0), $1, $1, nil) }
+            return [("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")].map { ($0.0, $0.0, $0.1, $0.1, nil) }
         }
-        return jar.products.map { ($0.id, TipJar.hearts(for: $0.id), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
+        return jar.products.map { ($0.id, TipJar.emoji(for: $0), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
     }
 
     /// A plain row like the rest of Settings, set apart by its heart and a few sparkles: the pitch and the
-    /// three tips. Once this person has tipped: thanks, the heart badge, and the tips put away behind a small
+    /// three tips. Once this person has tipped: thanks, their tip's image, and the tips put away behind a small
     /// "Tip again".
     private var section: some View {
         let sparkles = !jar.tipped
@@ -169,9 +188,9 @@ struct TipJarSection: View {
         let soft: Color = .secondary
         let content = VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    // a supporter gets Hovir's heart badge, and thanks in place of the pitch
+                    // a supporter gets their tip's image (as in the App Store), and thanks in place of the pitch
                     if jar.tipped {
-                        HeartBadge(size: 42)
+                        TipBadge(size: 42, tip: jar.lastTip)
                             .transition(.scale(scale: 0.2).combined(with: .opacity))
                     } else {
                         // Settings' icon style, larger: a white heart on a pink circle (never a square tile)
@@ -210,17 +229,16 @@ struct TipJarSection: View {
                             Button {
                                 if let product = tip.product { Task { await jar.buy(product) } }
                             } label: {
-                                VStack(spacing: 5) {
+                                VStack(spacing: 2) {
                                     if jar.state == .purchasing(tip.id) {
-                                        ProgressView().tint(ink).frame(width: 38, height: 38)
+                                        ProgressView().tint(ink).frame(height: 28)
                                     } else {
-                                        // Hovir's badge with a heart for each step up, as on the tips' first store images
-                                        HeartBadge(size: 38, hearts: tip.hearts)
+                                        Text(tip.emoji).font(.system(size: 24))
                                     }
                                     Text(tip.price).font(.footnote.weight(.semibold))
                                 }
                                 .foregroundStyle(ink)
-                                .frame(maxWidth: .infinity, minHeight: 74)
+                                .frame(maxWidth: .infinity, minHeight: 64)
                                 .tipTile()
                                 .contentShape(.rect)
                             }
@@ -431,37 +449,27 @@ private struct Sparkles: View {
     }
 }
 
-/// Hovir's supporter badge: the icon's blue gradient, its yellow wave, a white heart under it (or two, or three: the
-/// tips' badges, by size).
-struct HeartBadge: View {
+/// A tip's image as on App Store Connect (`Tools/appstore/tip-images.swift`): a white coffee, cake or gift on a bright
+/// amber, pink or violet circle (Settings' colours), lighter at its foot, over a soft shadow of its colour. The thanks
+/// wear the last tip's.
+struct TipBadge: View {
     let size: CGFloat
-    var hearts = 1
+    /// 0 coffee, 1 cake, 2 gift
+    let tip: Int
+
+    private static let looks: [(symbol: String, color: Color)] = [("cup.and.saucer.fill", SettingsTint.amber),
+                                                                  ("birthday.cake.fill", SettingsTint.pink),
+                                                                  ("gift.fill", SettingsTint.violet)]
 
     var body: some View {
-        let u = size / 100
-        ZStack {
-            RoundedRectangle(cornerRadius: 23 * u, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.20, green: 0.52, blue: 0.98), Color(red: 0.05, green: 0.30, blue: 0.85)],
-                                     startPoint: .top, endPoint: .bottom))
-            // the wave's four bars (wave.svg), small, above the heart
-            HStack(alignment: .center, spacing: 5 * u) {
-                ForEach([0.27, 0.55, 0.38, 0.19], id: \.self) { h in
-                    Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.89, blue: 0.36), Color(red: 1, green: 0.78, blue: 0)],
-                                                  startPoint: .top, endPoint: .bottom))
-                        .frame(width: 9 * u, height: 100 * u * h * 0.62)
-                }
-            }
-            .offset(y: -15 * u)
-            HStack(spacing: 5 * u) {
-                ForEach(0..<hearts, id: \.self) { _ in
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: (hearts == 1 ? 26 : hearts == 2 ? 22 : 19) * u, weight: .bold))
-                }
-            }
+        let look = Self.looks[min(max(tip, 0), 2)]
+        Image(systemName: look.symbol)
+            .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(.white)
-            .offset(y: 26 * u)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+            .frame(width: size, height: size)
+            .background(LinearGradient(colors: [look.color, look.color.mix(with: .white, by: 0.28)],
+                                       startPoint: .top, endPoint: .bottom), in: .circle)
+            .shadow(color: look.color.opacity(0.4), radius: size * 0.12, y: size * 0.05)
+            .accessibilityHidden(true)
     }
 }

@@ -61,7 +61,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
 | `HOVIR_REWRITE="text"` | the Rewrite screen on that text |
 | `HOVIR_TAB=settings HOVIR_TIPS_DEMO=1` | Support Hovir drawn with its prices without a store (the App Review screenshot) |
-| `HOVIR_TIPPED=0` / `=1` | the tip card as never tipped (the pitch, its sparkles) / thanked (the heart badge) |
+| `HOVIR_TIPPED=0` / `=1` | the tip card as never tipped (the pitch, its sparkles) / thanked (the gift's image; `=small` / `=medium`: the coffee's, the cake's) |
 | `HOVIR_CELEBRATE=0` / `=1` / `=2` (with `HOVIR_TIPS_DEMO`, `HOVIR_TIPPED=0`, Settings' main page scrolled to the card) | 3 s after launch, as if that tip (coffee, cake, gift) went through: the thank-you burst |
 | `HOVIR_SHOTS=1` (`=empty`), `HOVIR_DEMO_LANG=es` | App Store screenshots: no setup card or keyboard check (`empty`: a fresh main screen), the language button in that language |
 | `HOVIR_DEMO_FEED`, `HOVIR_DEMO_HISTORY`, `HOVIR_LISTEN_ARTICLE` = `en`/`uk`/`es`/`it`/`pt`/`fr`/`de` | the sample conversation, History and article in that language (`App/Debug/DemoContent.swift`) |
