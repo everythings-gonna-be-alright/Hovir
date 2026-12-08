@@ -425,6 +425,7 @@ final class DictationService: ObservableObject {
             self.keepingAudio = memo || (keyboardUtterance ? scope == .everywhere : scope != .off)
             self.keptAudio = []
             self.pauseListener = Paragraphs.Listener()
+            self.leveller = Leveller()
             // the main screen's dictation stops by itself after the quiet chosen (the keyboard's never: it's held
             // or tapped there)
             self.silence = SilenceStop(limit: keyboardUtterance ? 0 : silenceLimit)
@@ -511,6 +512,9 @@ final class DictationService: ObservableObject {
     private var keepingAudio = false
     /// queue: the utterance's loudness and commits, for the pauses between its sentences (paragraphs)
     private var pauseListener = Paragraphs.Listener()
+    /// what the recognizer and language detection hear, brought to a steady level (the recording, pauses and
+    /// Stop After Silence keep the mic's own)
+    private var leveller = Leveller()
 
     /// queue: each committed stretch of words, as the pause listener counts them
     private func noteCommits(_ events: [Recognizer.Event]) {
@@ -786,6 +790,7 @@ final class DictationService: ObservableObject {
         var text = ""
         // the file's loudness in 100 ms frames, and where in it each stretch of text was committed: the pauses
         var listener = Paragraphs.Listener()
+        var leveller = Leveller()   // as when dictating: the recognizer hears it levelled, the pauses as it is
         func take(_ events: [Recognizer.Event]) {
             for e in events {
                 if case .commit(let words) = e, !words.isEmpty {
@@ -804,8 +809,9 @@ final class DictationService: ObservableObject {
             take(events)
             if Self.commits(events) { watch?.committed(endingAt: r.committedUntil) }
         }
-        func push(_ pcm: [Float]) {
-            listener.heard(pcm)
+        func push(_ raw: [Float]) {
+            listener.heard(raw)
+            let pcm = leveller.process(raw)
             watch?.heard(pcm)
             pushed(r.push(pcm))
             guard var w = watch, let check = w.due() else { return }
@@ -863,15 +869,16 @@ final class DictationService: ObservableObject {
             DispatchQueue.main.async { if self.state == .listening { self.stopListening() } }
         }
         if keepingAudio && Double(keptAudio.count) < VoiceMemos.maxKeptSeconds * 16000 { keptAudio += pcm }
+        let heard = leveller.process(pcm)
         var closed: [Recognizer.Event] = []
         if lidPair != nil {
             closed = pauseCheck(pcm)
-            phraseAudio += pcm
+            phraseAudio += heard
         }
         guard let r = recognizer else { return }
-        if watch != nil { watch?.heard(pcm) }
+        if watch != nil { watch?.heard(heard) }
         pauseListener.heard(pcm)
-        let events = closed + r.push(pcm)
+        let events = closed + r.push(heard)
         noteCommits(events)
         if lidPair != nil { checkLanguage() }
         if watch != nil { watchLanguage(events) }

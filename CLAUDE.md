@@ -176,4 +176,9 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   and its light, the player's text | its controls (a fold across: text above, controls below). Phones are unchanged.
   New screens get `.readableColumn()`. iPad (the app is iPhone + iPad): the same layout, every orientation
   (`ReadableLayout.orientations(pad:)`); screenshots on the iPad mini (A20 Pro) simulator.
+- Quiet speech is brought up before the recognizer hears it (`Shared/Leveller.swift`, the same in the keyboard's
+  worker in `Keyboard/Web/engine.html`: keep the two alike; `Tools/asr-bench/level.sh` checks they agree): speech 20 dB
+  quieter than usual typed 16.5% of words wrong raw, 9.2% levelled. Only the recognizer's and language detection's
+  input: recordings, pauses (`Paragraphs`) and Stop After Silence keep the mic's own level. A new path into
+  the recognizer gets a `Leveller` too.
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

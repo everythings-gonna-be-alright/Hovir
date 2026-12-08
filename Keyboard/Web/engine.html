@@ -13,6 +13,37 @@ let x = null, MEM = null, M = 0, S = 0;
 let LANGS = "", heard = false, kept = [], keptLen = 0;
 const KEEP_MAX = 16000 * 120;  // two minutes; nothing is kept once a word has come out
 const mem = () => new Uint8Array(MEM.buffer);
+// What the recognizer hears, brought to a steady level: Shared/Leveller.swift, the same step by step (keep the two
+// alike: Tools/asr-bench/level.sh checks they agree). Quiet speech up toward -25 dBFS (at most +40 dB); speech loud
+// enough, silence and steady noise as they are. The recording (rec, in the page) keeps the mic's own level.
+class Leveller {
+  constructor() { this.gainDB = 0; this.floorDB = null; this.speechPower = 0; this.speechFrames = 0; this.from = 1; this.to = 1; this.sum = 0; this.peak = 0; this.n = 0; }
+  process(x) {
+    const out = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      const v = x[i], g = this.from + (this.to - this.from) * this.n / 160, y = v * g, a = Math.abs(y);
+      out[i] = a <= 0.9 ? y : Math.sign(y) * (0.9 + 0.1 * Math.tanh((a - 0.9) / 0.1));
+      this.sum += v * v; this.peak = Math.max(this.peak, Math.abs(v));
+      if (++this.n === 160) this.endFrame();
+    }
+    return out;
+  }
+  endFrame() {
+    const power = this.sum / 160, e = 10 * Math.log10(power + 1e-12);
+    this.floorDB = this.floorDB === null ? e : e < this.floorDB ? e : Math.min(e, this.floorDB + 0.02);
+    if (e > this.floorDB + 12 && e > -90) {
+      this.speechFrames++;
+      this.speechPower += (power - this.speechPower) * Math.max(1 / this.speechFrames, 0.02);
+      const want = Math.min(Math.max(-25 - 10 * Math.log10(this.speechPower + 1e-12), 0), 40);
+      this.gainDB = this.speechFrames <= 30 ? want : want > this.gainDB ? Math.min(want, this.gainDB + 0.05) : Math.max(want, this.gainDB - 0.3);
+    }
+    if (this.peak > 0) this.gainDB = Math.min(this.gainDB, 20 * Math.log10(0.9 / this.peak));
+    this.from = this.to; this.to = Math.pow(10, this.gainDB / 20);
+    this.sum = 0; this.peak = 0; this.n = 0;
+  }
+}
+// end Leveller
+let level = new Leveller();
 function put(b) { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; }
 function cstr(s) { return put(new TextEncoder().encode(s + "\0")); }
 function str(p) { if (!p) return null; const m = mem(); let e = p; while (m[e]) e++; return new TextDecoder().decode(m.slice(p, e)); }
@@ -141,11 +172,12 @@ onmessage = ev => {
       W = LID && several.length > 1 && several.every(l => MODEL_LANGS.includes(l))
         ? { langs: several, lang: several.includes(lastLang) ? lastLang : several[0], audio: [], len: 0, start: 0, sessionStart: 0, next: 0, settled: false }
         : null;
-      LANGS = W ? W.lang : m.langs; heard = false; kept = []; keptLen = 0;
+      LANGS = W ? W.lang : m.langs; heard = false; kept = []; keptLen = 0; level = new Leveller();
       S = open(LANGS);
       if (W) postMessage({ type: "events", ev: [{ type: "language", lang: W.lang }] });
     } else if (m.type === "audio") {
       if (S) {
+        m.x = level.process(m.x);
         if (!heard && keptLen < KEEP_MAX) { kept.push(m.x.slice()); keptLen += m.x.length; }
         if (W) {
           W.audio.push(m.x.slice()); W.len += m.x.length;

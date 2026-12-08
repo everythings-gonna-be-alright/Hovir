@@ -66,6 +66,27 @@ rate, 12 zero crossings, Blackman) keeps up to 6 kHz flat and folds 9.5 kHz and 
 types what `afconvert` does on 73-74 of 75 clips, the old one differs on 6-9. Full-band iPhone recordings (own set)
 are the fair test.
 
+## Quiet speech (`level.sh`, `level.swift`, `level.mjs`)
+
+```sh
+Tools/asr-bench/level.sh WORK_DIR [uk|en]    # the real set raw and levelled (Shared/Leveller.swift, compiled in)
+```
+
+tinyasr loses words on quiet input. The real set's Ukrainian public clips turned down (Dec 2026, live, beam 4):
+
+| speech level           | raw    | levelled |
+|------------------------|--------|----------|
+| as recorded (≈ -18 dBFS) | 9.10% | 8.94% |
+| 20 dB down (≈ -38: Voice Memos at arm's length) | 16.47% | 9.21% |
+| 30 dB down             | 20.75% | 9.21% |
+| 40 dB down             | 23.08% | 16.74% |
+
+So the app and keyboard bring quiet speech up before the recognizer hears it (`Leveller`: toward -25 dBFS, at most
++40 dB, live, from the speech so far; never down). A first version also turned loud speech down toward -20 dBFS: on
+speech already loud enough that only moved words at random (as many clips better as worse). `level.mjs` runs the
+keyboard's copy (`class Leveller` in engine.html) and checks it makes the same audio as the app's (it did: 0
+difference on 184 clips). To redo the table: scale the clips (any tool), then `level` and `punct` as `level.sh` does.
+
 ## Punctuation (`punct.sh`)
 
 Why a comma sometimes comes out as "?" or ".": tinyasr asks its end-of-turn head at every pause (0.24-0.48 s) whether

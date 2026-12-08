@@ -4,7 +4,7 @@
 #   ref    afconvert straight to 16 kHz (high quality, as the app's own mic path)
 #   <name>@48k, <name>@24k   the clip at the WebKit mic's rates, then the PROC worklet of each ENGINE_HTML (resample.mjs)
 # each decoded as the app does (live session, beam 4, the clip's own language), then WER per way and language.
-# Usage: ./resample.sh WORK_DIR name=engine.html [name=engine.html …]   (WORK_DIR: real-set.py's)
+# Usage: ./resample.sh WORK_DIR name=engine.html [name=engine.html …]   (WORK_DIR: real-set.py's; ONLY='own-*': those clips; LANGS=uk)
 #   e.g. ./resample.sh /tmp/rb old=<(git show HEAD~1:Keyboard/Web/engine.html) new=Keyboard/Web/engine.html
 set -e
 here=${0:A:h}
@@ -21,10 +21,11 @@ for spec in $@; do   # copied: a <(…) file is read once
   cp ${spec#*=} $out/${spec%%=*}.html; engines+=(${spec%%=*})
 done
 : > $out/all.tsv; : > $out/results.tsv
-for lang in uk en; do
+for lang in ${LANGS:-uk en}; do
   for way in ref ${^engines}@48k ${^engines}@24k; do
     m=$out/manifest-$lang-$way.tsv; : > $m
     while IFS=$'\t' read -r id l wav16 text tags; do
+      [[ -z $ONLY || $id == ${~ONLY} ]] || continue
       o=(${(f)"$(print -l $work/real/orig/$id.*(N))"})
       (( ${#o} )) || continue   # FLEURS: 16 kHz already, nothing to compare
       f=$out/$id-$way.wav
