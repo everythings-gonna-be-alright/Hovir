@@ -6,10 +6,14 @@
 - **Commas where you paused.** A Ukrainian sentence you paused in ("Якщо буде час… я подзвоню") is no longer cut in two by a full stop or a question mark: the comma comes back, in the app and the keyboard. A third fewer commas typed as full stops, and no real sentence end joined.
 - **A cleaner keyboard mic.** The keyboard now converts the microphone's sound properly, so high-pitched sounds no longer fold down into the voice.
 - **The keyboard after a switch.** Switching keyboards with the globe key no longer leaves the top of the Hovir keyboard cut off or too tall, whether you come from Apple's keyboard or from Hovir's other keyboard.
+- **Ukrainian stress, read in context.** The Ukrainian voices now place stress with tinyAccent, which reads each word in its sentence: го́ри or гори́, names, and newer words such as аутсо́рсерів. On stressed audiobook text 96.6% of words are stressed right, up from 93.0%, and 95% of the words missing from the stress dictionary, up from 80%.
+- **English words in the Ukrainian voice.** English names and words are said in Ukrainian sounds with their own stress (Intellias as Інте́ліас, Microsoft as Ма́йкрософт), and abbreviations letter by letter (IT as айті́). Before, they were mumbled or skipped.
+- **Your own pronunciations.** In Settings › Voice › Pronunciation you can tell both Ukrainian voices how to say a word: type it, write how it sounds, tap the stressed vowel and listen.
+- **Dates read as dates.** "з 15 березня 2027 року" is now read as "з п'ятнадцятого березня дві тисячі двадцять сьомого року", and a year takes the case of its sentence ("у 2027 році", "2024 р.").
 - **Support Hovir, redrawn.** In light mode, sakura petals fall past the title like real ones, swinging and turning over as they go. In dark mode, small gold stars twinkle and catch the light in turn. Both stay beside the title, so the text under it is easy to read, and they keep still with Reduce Motion.
 - **A thank-you for a tip.** When a tip goes through, hearts burst from the card with petals or stars, larger for a larger tip, with a light tap you can feel. The card then shows your tip's coffee, cake or gift and puts the tip buttons away, with a small Tip again link under the thanks.
 
-The dictation changes were measured against 1.5.0 on real people's speech: FLEURS (CC BY 4.0), Common Voice (CC0) and our own iPhone recordings, Ukrainian and English. The benchmarks are in `Tools/asr-bench` (`real-set.py`, `real.sh`, `level.sh`, `resample.sh`; see its README).
+The dictation changes were measured against 1.5.0 on real people's speech: FLEURS (CC BY 4.0), Common Voice (CC0) and our own iPhone recordings, Ukrainian and English. The benchmarks are in `Tools/asr-bench` (`real-set.py`, `real.sh`, `level.sh`, `resample.sh`; see its README). The Ukrainian stress was measured on two narrators' stressed audiobook recordings (Apache-2.0) with `Tools/tts-bench/stress_bench.py`.
 
 ## 1.5.0
 
