@@ -35086,6 +35086,16 @@
           }
         }
       }
+    },
+    "Tip again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримати ще раз"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

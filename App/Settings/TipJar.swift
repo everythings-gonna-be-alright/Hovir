@@ -97,13 +97,13 @@ final class TipJar: ObservableObject {
         }
     }
 
-    /// The tip's emoji by size, in price order.
-    static func emoji(for product: Product) -> String {
-        switch product.id {
-        case productIDs[0]: "☕️"
-        case productIDs[1]: "🍰"
-        default: "🎁"
-        }
+    /// The tip's glyph by size, in price order, as on its App Store image (`Tools/appstore/tip-images.swift`): a
+    /// white coffee on amber, a cake on pink, a gift on violet.
+    static let glyphs: [(symbol: String, color: Color)] = [("cup.and.saucer.fill", SettingsTint.amber),
+                                                           ("birthday.cake.fill", SettingsTint.pink),
+                                                           ("gift.fill", SettingsTint.violet)]
+    static func glyph(for productID: String) -> (symbol: String, color: Color) {
+        glyphs[min(productIDs.firstIndex(of: productID) ?? 2, 2)]
     }
 }
 
@@ -114,6 +114,8 @@ struct TipJarSection: View {
     @ObservedObject private var jar = TipJar.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var celebrating: TipJar.Celebration?
+    /// a supporter's tips are put away; "Tip again" brings them back
+    @State private var tipAgain = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -128,6 +130,7 @@ struct TipJarSection: View {
             .onChange(of: jar.celebration) { _, new in
                 guard let new else { return }
                 celebrating = reduceMotion ? nil : new
+                tipAgain = false   // thanked: the tips put away again
                 AccessibilityNotification.Announcement("Thank you for supporting Hovir!".localized).post()
             }
             .task(id: celebrating?.at) {
@@ -156,15 +159,16 @@ struct TipJarSection: View {
         removal: .opacity.animation(.easeIn(duration: 0.12)))
 
     /// The tips as drawn: the store's products, or the demo's prices.
-    private var tips: [(id: String, emoji: String, price: String, label: String, product: Product?)] {
+    private var tips: [(id: String, glyph: (symbol: String, color: Color), price: String, label: String, product: Product?)] {
         if Self.demo {
-            return [("☕️", "$0.99"), ("🍰", "$4.99"), ("🎁", "$49.99")].map { ($0.0, $0.0, $0.1, $0.1, nil) }
+            return zip(TipJar.productIDs, ["$0.99", "$4.99", "$49.99"]).map { ($0, TipJar.glyph(for: $0), $1, $1, nil) }
         }
-        return jar.products.map { ($0.id, TipJar.emoji(for: $0), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
+        return jar.products.map { ($0.id, TipJar.glyph(for: $0.id), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
     }
 
     /// A plain row like the rest of Settings, set apart by its heart and a few sparkles: the pitch and the
-    /// three tips. Once this person has tipped: thanks, the heart badge, and the tips to give again.
+    /// three tips. Once this person has tipped: thanks, the heart badge, and the tips put away behind a small
+    /// "Tip again".
     private var section: some View {
         let sparkles = !jar.tipped
         let ink: Color = .primary
@@ -198,7 +202,13 @@ struct TipJarSection: View {
                     .foregroundStyle(soft)
                     .fixedSize(horizontal: false, vertical: true)
                     .id(jar.tipped).transition(Self.swap)
-                if jar.state == .loading && !Self.demo {
+                if jar.tipped && !tipAgain {
+                    Button("Tip again") { tipAgain = true }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.brand)
+                        .buttonStyle(.plain)
+                        .transition(.opacity)
+                } else if jar.state == .loading && !Self.demo {
                     HStack { ProgressView().tint(ink); Text("Loading…").foregroundStyle(soft) }
                 } else {
                     HStack(spacing: Space.s) {
@@ -206,16 +216,21 @@ struct TipJarSection: View {
                             Button {
                                 if let product = tip.product { Task { await jar.buy(product) } }
                             } label: {
-                                VStack(spacing: 2) {
+                                VStack(spacing: 5) {
                                     if jar.state == .purchasing(tip.id) {
-                                        ProgressView().tint(ink).frame(height: 28)
+                                        ProgressView().tint(ink).frame(width: 34, height: 34)
                                     } else {
-                                        Text(tip.emoji).font(.system(size: 24))
+                                        // Settings' icon style, as on the tip's App Store image
+                                        Image(systemName: tip.glyph.symbol)
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 34, height: 34)
+                                            .background(tip.glyph.color.gradient, in: .circle)
                                     }
                                     Text(tip.price).font(.footnote.weight(.semibold))
                                 }
                                 .foregroundStyle(ink)
-                                .frame(maxWidth: .infinity, minHeight: 64)
+                                .frame(maxWidth: .infinity, minHeight: 74)
                                 .tipTile()
                                 .contentShape(.rect)
                             }
@@ -224,12 +239,14 @@ struct TipJarSection: View {
                             .accessibilityLabel(tip.label)
                         }
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                 }
             }
             .padding(TipCard.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             // from the pitch to the thanks: the badge pops in, the card settles to its new height
             .animation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(duration: 0.6, bounce: 0.45), value: jar.tipped)
+            .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.15), value: tipAgain)
             .overlay {
                 if let c = celebrating {
                     // reaching well past the card, so the burst isn't cut at its edges
