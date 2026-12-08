@@ -215,16 +215,16 @@ private extension View {
 }
 
 /// The card's corner, beside the title. Light: sakura petals in the heart's pink drifting down through it; dark: a
-/// small cluster of stars (below). Petals: each drawn by hand with the notch at its tip, deeper pink at its base,
-/// paler at its edge; falling on a period of its own (7-11 s), swaying, turning and tumbling (it narrows and widens as
-/// it flips), fading in at the top and out before the explanation: nothing moves behind the words, over a faint
-/// pink light on the glass.
-/// Stars: drawn by hand, four-pointed with
-/// drawn-in sides, a white-hot middle going to the app's gold, each with a soft glow of its own; a few specks of
-/// dust; under them a faint warm light on the glass. Each star twinkles slowly on a rhythm of its own (size,
-/// brightness, a slight turn), and every few seconds one of them, in turn, catches the light: it swells and two
-/// thin rays cross it, then it settles. Still with Reduce Motion; paused off screen. Was one SF Symbol ("sparkles")
-/// breathing, which read as a placeholder; before that, separate SF stars twinkling.
+/// small cluster of stars. Either way all of it stays in the title row: nothing moves behind the explanation.
+/// Petals: each drawn by hand with the notch at its tip, deeper pink at its base, paler at its edge; falling on a
+/// period of its own (7-11 s), swaying, turning and tumbling (it narrows and widens as it flips), fading in at the
+/// top and out before the explanation, over a faint pink light on the glass.
+/// Stars: drawn by hand, four-pointed with drawn-in sides, a white-hot middle going to the app's gold, each with a
+/// soft glow of its own; a few specks of dust; under them a faint warm light on the glass. Each star twinkles slowly
+/// on a rhythm of its own (size, brightness, a slight turn), and every few seconds one of them, in turn, catches the
+/// light: it swells and two thin rays cross it, then it settles.
+/// Still with Reduce Motion; paused off screen. Was one SF Symbol ("sparkles") breathing, which read as a
+/// placeholder; before that, separate SF stars twinkling.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -245,20 +245,21 @@ private struct Sparkles: View {
     /// the title row's height and the card's padding above it: the petals are gone before the explanation (74 pt down)
     static let petalArea = CGSize(width: 176, height: TipCard.padding + 60)
 
-    /// a star: where (in the cluster's 130 × 84 pt), its radius, its twinkle's period and phase
+    /// a star: where (in the cluster's 130 × 70 pt: the title row, above the explanation), its radius, its twinkle's
+    /// period and phase
     private struct Star { let x, y, r, period, phase: Double }
     private static let stars: [Star] = [
-        Star(x: 82, y: 38, r: 11, period: 4.2, phase: 0.0),
-        Star(x: 108, y: 17, r: 6.5, period: 3.1, phase: 1.7),
-        Star(x: 56, y: 17, r: 5, period: 3.7, phase: 3.9),
-        Star(x: 112, y: 58, r: 4, period: 2.9, phase: 2.4),
-        Star(x: 38, y: 46, r: 3.2, period: 3.4, phase: 5.1),
+        Star(x: 82, y: 34, r: 11, period: 4.2, phase: 0.0),
+        Star(x: 108, y: 15, r: 6.5, period: 3.1, phase: 1.7),
+        Star(x: 56, y: 15, r: 5, period: 3.7, phase: 3.9),
+        Star(x: 112, y: 52, r: 4, period: 2.9, phase: 2.4),
+        Star(x: 38, y: 42, r: 3.2, period: 3.4, phase: 5.1),
     ]
     /// specks of dust: (x, y, radius)
     private static let dust: [(Double, Double, Double)] = [
-        (68, 64, 1.3), (96, 74, 1.0), (24, 22, 1.1), (122, 36, 1.2), (44, 72, 0.9), (88, 6, 1.0),
+        (68, 56, 1.3), (96, 62, 1.0), (24, 20, 1.1), (122, 34, 1.2), (44, 62, 0.9), (88, 5, 1.0),
     ]
-    static let size = CGSize(width: 130, height: 84)
+    static let size = CGSize(width: 130, height: 70)
     /// one star catches the light every `glintEvery` seconds, for `glintFor`
     private static let glintEvery = 3.2, glintFor = 0.9
 
@@ -271,7 +272,7 @@ private struct Sparkles: View {
         .background(alignment: .topTrailing) {
             // a faint light on the glass from the corner: pink under the petals, warm under the stars
             let (tint, at, strength) = petals ? (SettingsTint.pink, CGPoint(x: 128, y: 14), 0.13)
-                                              : (Color.accent, CGPoint(x: 82, y: 38), 0.22)
+                                              : (Color.accent, CGPoint(x: 82, y: 26), 0.2)
             RadialGradient(colors: [tint.opacity(strength), tint.opacity(strength / 3), .clear],
                            center: .center, startRadius: 0, endRadius: 120)
                 .frame(width: 240, height: 240)
@@ -360,7 +361,8 @@ private struct Sparkles: View {
                 let len = min(r * (1.3 + 1.3 * glint), 20)
                 for horizontal in [true, false] {
                     let a = CGPoint(x: s.x - (horizontal ? len : 0), y: s.y - (horizontal ? 0 : len))
-                    let b = CGPoint(x: s.x + (horizontal ? len : 0), y: s.y + (horizontal ? 0 : len))
+                    // the ray down stops above the explanation
+                    let b = CGPoint(x: s.x + (horizontal ? len : 0), y: s.y + (horizontal ? 0 : min(len, Self.size.height - 2 - s.y)))
                     var ray = Path(); ray.move(to: a); ray.addLine(to: b)
                     context.stroke(ray, with: .linearGradient(
                         Gradient(stops: [.init(color: warm.opacity(0), location: 0), .init(color: warm.opacity(0.55 * glint), location: 0.22),
