@@ -75,6 +75,10 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   while the card has never been tipped; still with Reduce Motion): in light mode sakura petals in the heart's pink
   drifting down over a faint pink light; in dark mode a small cluster of hand-drawn gold stars over a warm one, a slow
   twinkle each, one catching the light in turn.
+  A tip that goes through (`TipCelebration.swift`, 3 s, drawn over the page): a flash and two rings at the heart, a
+  burst from it (hearts with petals in light mode, with gold stars in dark; more for a larger tip) rising and falling
+  away, the heart badge popping in and the thanks fading in; a success haptic and a VoiceOver announcement. Reduce
+  Motion: no burst, a plain cross-fade.
 - **The welcome tour** uses circles too: each page's large icon (96 pt), the feature and voice rows (32 pt), the start tiles.
 
 ## Settings pages

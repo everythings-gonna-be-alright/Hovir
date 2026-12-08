@@ -20,6 +20,9 @@ final class TipJar: ObservableObject {
     @Published private(set) var tipped = UserDefaults.standard.bool(forKey: "tipped") {
         didSet { UserDefaults.standard.set(tipped, forKey: "tipped") }
     }
+    /// a tip that just went through, to celebrate on the card: its size (0 coffee, 1 cake, 2 gift) and when
+    struct Celebration: Equatable { let size: Int; let at: Date }
+    @Published private(set) var celebration: Celebration?
     private var updates: Task<Void, Never>?
 
     private init() {
@@ -28,8 +31,7 @@ final class TipJar: ObservableObject {
             for await result in Transaction.updates {
                 if case .verified(let t) = result {
                     await t.finish()
-                    self?.state = .thanked
-                    self?.tipped = true
+                    self?.thank(for: t.productID)
                 }
             }
         }
@@ -55,8 +57,7 @@ final class TipJar: ObservableObject {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
                 await transaction.finish()
-                state = .thanked
-                tipped = true
+                thank(for: product.id)
             case .success(.unverified), .pending, .userCancelled:
                 state = .ready
             @unknown default:
@@ -66,6 +67,23 @@ final class TipJar: ObservableObject {
             state = .ready
         }
     }
+
+    /// A tip went through: thanked, and celebrated by its size.
+    private func thank(for productID: String) {
+        state = .thanked
+        tipped = true
+        celebration = Celebration(size: Self.productIDs.firstIndex(of: productID) ?? 1, at: Date())
+    }
+
+    #if DEBUG
+    /// HOVIR_CELEBRATE=0/1/2: 3 s after Settings opens, as if a coffee / cake / gift tip had just gone through
+    /// (with HOVIR_TIPPED=0: the pitch first, then the thanks and its burst)
+    func celebrateIfAsked() async {
+        guard let v = ProcessInfo.processInfo.environment["HOVIR_CELEBRATE"], let size = Int(v) else { return }
+        try? await Task.sleep(for: .seconds(3))
+        thank(for: Self.productIDs[min(max(size, 0), 2)])
+    }
+    #endif
 
     /// A tip in the purchase history (an earlier install, another device): thanked here too.
     private func checkHistory() async {
@@ -94,12 +112,31 @@ struct TipJarSection: View {
     /// a flat card of its own (Hovir Settings' main page), not a Form section
     var card = false
     @ObservedObject private var jar = TipJar.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var celebrating: TipJar.Celebration?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         // not offered at all when the App Store has no tips to sell right now (offline, or not set up yet):
         // no dead section
         Group { if jar.state != .unavailable || Self.demo { section } }
             .task { await jar.load() }
+            #if DEBUG
+            .task { await jar.celebrateIfAsked() }   // not after load: the store may never answer in the simulator
+            #endif
+            // a tip that just went through: the burst over the card while it lasts, then gone
+            .onChange(of: jar.celebration) { _, new in
+                guard let new else { return }
+                celebrating = reduceMotion ? nil : new
+                AccessibilityNotification.Announcement("Thank you for supporting Hovir!".localized).post()
+            }
+            .task(id: celebrating?.at) {
+                guard celebrating != nil else { return }
+                try? await Task.sleep(for: .seconds(TipCelebration.duration))
+                celebrating = nil
+            }
+            .sensoryFeedback(.success, trigger: jar.celebration?.at)
+            .zIndex(celebrating == nil ? 0 : 1)   // its burst flies over the sections around it
     }
 
     /// DEBUG HOVIR_TIPS_DEMO=1: the three tips drawn with App Store Connect's prices, without a store (the App
@@ -111,6 +148,12 @@ struct TipJarSection: View {
         false
         #endif
     }
+
+    /// the pitch's words going and the thanks coming: the old ones fade out at once, the new ones in just after
+    /// (crossfading, the two texts sat on top of each other for a moment)
+    private static let swap = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.35).delay(0.15)),
+        removal: .opacity.animation(.easeIn(duration: 0.12)))
 
     /// The tips as drawn: the store's products, or the demo's prices.
     private var tips: [(id: String, emoji: String, price: String, label: String, product: Product?)] {
@@ -131,6 +174,7 @@ struct TipJarSection: View {
                     // a supporter gets Hovir's heart badge, and thanks in place of the pitch
                     if jar.tipped {
                         HeartBadge(size: 42)
+                            .transition(.scale(scale: 0.2).combined(with: .opacity))
                     } else {
                         // Settings' icon style, larger: a white heart on a pink circle (never a square tile)
                         Image(systemName: "heart.fill")
@@ -139,11 +183,13 @@ struct TipJarSection: View {
                             .frame(width: 42, height: 42)
                             .background(SettingsTint.pink.gradient, in: .circle)
                             .symbolEffect(.breathe.pulse, options: .repeat(.periodic(delay: 2.5)))
+                            .transition(.scale(scale: 1.3).combined(with: .opacity))
                     }
                     Text(jar.tipped ? "Thank you for supporting Hovir!" : "Support Hovir")
                         .font(jar.tipped ? .headline : .title3.weight(.bold))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .id(jar.tipped).transition(Self.swap)
                 }
                 .padding(.trailing, sparkles ? 64 : 0)   // the stars' corner
                 Text(jar.tipped ? "Your tip keeps it free, private and growing."
@@ -151,6 +197,7 @@ struct TipJarSection: View {
                     .font(.footnote)
                     .foregroundStyle(soft)
                     .fixedSize(horizontal: false, vertical: true)
+                    .id(jar.tipped).transition(Self.swap)
                 if jar.state == .loading && !Self.demo {
                     HStack { ProgressView().tint(ink); Text("Loading…").foregroundStyle(soft) }
                 } else {
@@ -181,6 +228,20 @@ struct TipJarSection: View {
             }
             .padding(TipCard.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // from the pitch to the thanks: the badge pops in, the card settles to its new height
+            .animation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(duration: 0.6, bounce: 0.45), value: jar.tipped)
+            .overlay {
+                if let c = celebrating {
+                    // reaching well past the card, so the burst isn't cut at its edges
+                    GeometryReader { g in
+                        TipCelebration(start: c.at, size: c.size,
+                                       origin: CGPoint(x: 160 + TipCard.padding + 21, y: 260 + TipCard.padding + 21),
+                                       dark: scheme == .dark)
+                            .frame(width: g.size.width + 320, height: g.size.height + 520)
+                            .offset(x: -160, y: -260)
+                    }
+                }
+            }
             .background(alignment: .topTrailing) {
                 if sparkles {
                     // the stars and their light kept inside the card
@@ -301,7 +362,7 @@ private struct Sparkles: View {
             let x = p.x - 26 * u + p.sway * sin(2 * .pi * t / (p.period * 0.42) + p.phase * 9)   // a breeze to the left
             let turn = Angle.degrees(p.phase * 360 + p.spin * t)
             let flip = 0.3 + 0.7 * abs(cos(2 * .pi * t / p.tumble + p.phase * 5))   // tumbling: seen edge on, then flat
-            let shape = Self.petal(size: p.size)
+            let shape = TipShapes.petal(size: p.size)
                 .applying(CGAffineTransform(scaleX: flip, y: 1).concatenating(CGAffineTransform(rotationAngle: turn.radians)))
                 .offsetBy(dx: x, dy: y)
             context.drawLayer { glow in
@@ -314,18 +375,6 @@ private struct Sparkles: View {
                                  .init(color: pale.opacity(0.9 * fade), location: 1)]),
                 center: base, startRadius: 0, endRadius: p.size * 1.1))
         }
-    }
-
-    /// a sakura petal `size` long around (0, 0): narrow at its base (below), two rounded lobes with a notch at its tip
-    private static func petal(size s: Double) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: 0, y: 0.5 * s))
-        p.addCurve(to: CGPoint(x: -0.17 * s, y: -0.47 * s), control1: CGPoint(x: -0.44 * s, y: 0.12 * s), control2: CGPoint(x: -0.40 * s, y: -0.42 * s))
-        p.addQuadCurve(to: CGPoint(x: 0, y: -0.34 * s), control: CGPoint(x: -0.06 * s, y: -0.50 * s))
-        p.addQuadCurve(to: CGPoint(x: 0.17 * s, y: -0.47 * s), control: CGPoint(x: 0.06 * s, y: -0.50 * s))
-        p.addCurve(to: CGPoint(x: 0, y: 0.5 * s), control1: CGPoint(x: 0.40 * s, y: -0.42 * s), control2: CGPoint(x: 0.44 * s, y: 0.12 * s))
-        p.closeSubpath()
-        return p
     }
 
     private func draw(_ context: inout GraphicsContext, t: Double) {
@@ -344,7 +393,7 @@ private struct Sparkles: View {
             let r = s.r * (0.84 + 0.16 * w + 0.45 * glint)
             let bright = 0.72 + 0.28 * w * (reduceMotion ? 0 : 1) + 0.28 * glint
             let turn = Angle.degrees(7 * sin(2 * .pi * t / (s.period * 2.3) + s.phase))
-            let star = Self.star(r: r).applying(CGAffineTransform(rotationAngle: turn.radians))
+            let star = TipShapes.star(r: r).applying(CGAffineTransform(rotationAngle: turn.radians))
                 .offsetBy(dx: s.x, dy: s.y)
             // its glow
             context.drawLayer { glow in
@@ -372,19 +421,6 @@ private struct Sparkles: View {
                 }
             }
         }
-    }
-
-    /// a four-pointed star of radius r around (0, 0), its sides drawn in toward the middle
-    private static func star(r: Double) -> Path {
-        var p = Path()
-        let c = r * 0.13   // how close to the middle the sides bend: smaller, slimmer points
-        p.move(to: CGPoint(x: 0, y: -r))
-        p.addQuadCurve(to: CGPoint(x: r, y: 0), control: CGPoint(x: c, y: -c))
-        p.addQuadCurve(to: CGPoint(x: 0, y: r), control: CGPoint(x: c, y: c))
-        p.addQuadCurve(to: CGPoint(x: -r, y: 0), control: CGPoint(x: -c, y: c))
-        p.addQuadCurve(to: CGPoint(x: 0, y: -r), control: CGPoint(x: -c, y: -c))
-        p.closeSubpath()
-        return p
     }
 }
 
