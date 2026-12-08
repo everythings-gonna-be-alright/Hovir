@@ -21,6 +21,7 @@ struct SettingsView: View {
     @State private var debugDictation = false
     @State private var debugHistory = false
     @State private var debugMemos = false
+    @State private var debugPronunciation = false
     #endif
 
     var body: some View {
@@ -98,13 +99,14 @@ struct SettingsView: View {
             // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
             .settingsTitle("Hovir Settings", inIntro: false)
             #if DEBUG
-            // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos: open that page (simulator screenshots; with HOVIR_TAB=settings)
+            // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos|pronunciation: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
             .navigationDestination(isPresented: $debugKeyboard) { KeyboardSettings() }
             .navigationDestination(isPresented: $debugVoice) { VoiceSettings() }
             .navigationDestination(isPresented: $debugDictation) { DictationSettings() }
             .navigationDestination(isPresented: $debugHistory) { HistorySettings() }
             .navigationDestination(isPresented: $debugMemos) { VoiceMemoSettings() }
+            .navigationDestination(isPresented: $debugPronunciation) { PronunciationView() }
             .onAppear {
                 switch ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] {
                 case "translation": debugTranslation = true
@@ -113,6 +115,7 @@ struct SettingsView: View {
                 case "dictation": debugDictation = true
                 case "history": debugHistory = true
                 case "memos": debugMemos = true
+                case "pronunciation": debugPronunciation = true
                 default: break
                 }
             }
@@ -669,6 +672,7 @@ private struct EnglishVoiceRows: View {
 /// Ukrainian: HolosTTS (HolosVoice).
 private struct UkrainianVoiceRows: View {
     @ObservedObject private var holos = HolosVoice.shared
+    @State private var pronunciationCount = Pronunciations.list.count
 
     private static let icon = "waveform.badge.mic"
 
@@ -712,9 +716,18 @@ private struct UkrainianVoiceRows: View {
                         }
                     }
                     .buttonStyle(SettingsRowPress())
+                    SettingsDivider()
+                    NavigationLink { PronunciationView() } label: {
+                        SettingsRow(title: "Pronunciation", detail: "Your fixes for misread words", symbol: "character.bubble.fill",
+                                    color: SettingsTint.grey) {
+                            Text(pronunciationCount == 0 ? "" : "\(pronunciationCount)")
+                        }
+                    }
+                    .buttonStyle(SettingsRowPress())
                 }
             }
         }
+        .onAppear { pronunciationCount = Pronunciations.list.count }
     }
 }
 

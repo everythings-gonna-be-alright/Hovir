@@ -55,7 +55,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_PAIRS=1` | opens the translation languages sheet |
 | `HOVIR_TAB_LATER=settings` / `=history` | switches to that tab 4 s after launch, as a tap would (a first opening, to record) |
 | `HOVIR_TABS=settings,dictate,settings` | through those tabs, 2 s apart, from 4 s after launch (switches to record or screenshot) |
-| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page (`=about`: the main page scrolled to its bottom) |
+| `HOVIR_TAB=settings HOVIR_SETTINGS=translation` / `=keyboard` / `=voice` / `=dictation` / `=history` / `=memos` | opens that Settings page (`=about`: the main page scrolled to its bottom; `=pronunciation`: Voice › Pronunciation with a word typed in and one reading listed) |
 | `HOVIR_TEST_WAV=/path` + `HOVIR_AUTOSTART=1` | presses the mic by itself; the file plays in as the mic, in real time |
 | `HOVIR_AUTOSTART=memo` | holds the mic by itself: a voice memo (the Voice Memo badge) |
 | `HOVIR_DOWNLOAD_VOICES=1` / `=fail` | starts the Ukrainian voice download (the download island at the top) / shows it failed |
@@ -192,4 +192,11 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   quieter than usual typed 16.5% of words wrong raw, 9.2% levelled. Only the recognizer's and language detection's
   input: recordings, pauses (`Paragraphs`) and Stop After Silence keep the mic's own level. A new path into
   the recognizer gets a `Leveller` too.
+- The Ukrainian voice's text, in order (`HolosEngine.phonemes`): the user's own readings (Settings › Voice ›
+  Pronunciation, `Pronunciations`: whole words, also in the natural voice's Ukrainian), numbers, English words in
+  Ukrainian letters (`EnglishInUkrainian`: misaki's pronunciation, bundled, loaded on the first Latin word; Intellias →
+  Інте́ліас; abbreviations letter by letter, IT → айті́), stress, IPA. Holos knows only Ukrainian sounds: Latin reached it
+  raw and was mumbled. A word missing from the stress dictionary gets the accent model's stress; taking it from related
+  dictionary words (аутсо́рсинг for аутсорсерів) was measured and passed over: 84% right vs the model's 90%, and 7% where
+  the two disagree (`Tools/tts-bench/stress_analogy.py`). Such words are the user's to fix in Pronunciation.
 - Swift strings are graphemes; Python ports (`App/Voice/Holos`) compare code points (`unicodeScalars`, NSString).

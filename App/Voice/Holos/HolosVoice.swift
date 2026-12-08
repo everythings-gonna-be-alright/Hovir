@@ -125,9 +125,28 @@ final class HolosEngine {
         stress = try UkrainianStress(dictionary: StressDictionary.url, accentor: try? UkrainianAccentor.bundled())
     }
 
-    /// Numbers spelled out, stress marked, transcribed: what the model reads.
+    /// The user's own readings, numbers spelled out, English words in Ukrainian letters, stress marked,
+    /// transcribed: what the model reads.
     func phonemes(_ text: String) -> String {
-        UkrainianIPA.transcribe(stress.apply(UkrainianNumbers.expand(text)))
+        let words = UkrainianNumbers.expand(Pronunciations.apply(text))
+        return UkrainianIPA.transcribe(stress.apply(EnglishInUkrainian.apply(words, phonemes: englishPhonemes)))
+    }
+
+    /// misaki, the English voice's pronunciation (its dictionaries and fallback model are in the app), loaded
+    /// the first time an English word comes; nil if it couldn't be (the word is then read letter by letter)
+    private var english: EnglishG2P?
+    private var englishTried = false
+    private var englishSaid: [String: String] = [:]
+
+    private func englishPhonemes(_ word: String) -> String {
+        if let p = englishSaid[word] { return p }
+        if !englishTried {
+            englishTried = true
+            english = try? EnglishG2P(british: false, dir: KokoroTTS.misakiDir)
+        }
+        let p = english?.phonemize(text: word).0 ?? ""
+        englishSaid[word] = p
+        return p
     }
 
     /// the model's own speaking rate (1.1 was tried and set back)

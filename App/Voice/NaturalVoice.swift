@@ -333,12 +333,14 @@ final class NaturalVoice: NSObject, ObservableObject {
         return 500
     }
 
-    /// Ukrainian text with stress marks, or nil while the dictionary isn't here. On `queue`.
+    /// Ukrainian text with stress marks (plain while the dictionary isn't here). On `queue`.
+    /// The user's own readings (Settings › Voice › Pronunciation) are in it either way.
     private func stressed(_ text: String) -> String? {
         if stressor == nil, StressDictionary.isInstalled {
             stressor = try? UkrainianStress(dictionary: StressDictionary.url, accentor: try? UkrainianAccentor.bundled())
         }
-        return stressor?.apply(text)
+        let own = Pronunciations.apply(text)
+        return stressor?.apply(own) ?? own
     }
 
     /// Ukrainian through HolosTTS, sentence by sentence into the same player (speed, background playback and
@@ -523,7 +525,8 @@ final class NaturalVoice: NSObject, ObservableObject {
     }
 
     nonisolated private static func preparedKey(_ engine: String, _ voice: String, _ lang: String, _ text: String) -> String {
-        "\(engine)|\(voice)|\(lang)|\(text)"
+        // Ukrainian audio depends on the user's readings too (Settings › Voice › Pronunciation)
+        "\(engine)|\(voice)|\(lang)|\(text)" + (lang == "uk" ? "|" + Pronunciations.stamp() : "")
     }
 
     /// Generates a line's audio in the background so speaking it later starts at once. It queues behind whatever is
