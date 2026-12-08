@@ -97,14 +97,8 @@ final class TipJar: ObservableObject {
         }
     }
 
-    /// The tip's glyph by size, in price order, as on its App Store image (`Tools/appstore/tip-images.swift`): a
-    /// white coffee on amber, a cake on pink, a gift on violet.
-    static let glyphs: [(symbol: String, color: Color)] = [("cup.and.saucer.fill", SettingsTint.amber),
-                                                           ("birthday.cake.fill", SettingsTint.pink),
-                                                           ("gift.fill", SettingsTint.violet)]
-    static func glyph(for productID: String) -> (symbol: String, color: Color) {
-        glyphs[min(productIDs.firstIndex(of: productID) ?? 2, 2)]
-    }
+    /// The tip's hearts on its badge, by size in price order: one, two, three.
+    static func hearts(for productID: String) -> Int { (productIDs.firstIndex(of: productID) ?? 2) + 1 }
 }
 
 /// Settings section: three tip buttons with their local prices, a thank-you once one goes through.
@@ -159,11 +153,11 @@ struct TipJarSection: View {
         removal: .opacity.animation(.easeIn(duration: 0.12)))
 
     /// The tips as drawn: the store's products, or the demo's prices.
-    private var tips: [(id: String, glyph: (symbol: String, color: Color), price: String, label: String, product: Product?)] {
+    private var tips: [(id: String, hearts: Int, price: String, label: String, product: Product?)] {
         if Self.demo {
-            return zip(TipJar.productIDs, ["$0.99", "$4.99", "$49.99"]).map { ($0, TipJar.glyph(for: $0), $1, $1, nil) }
+            return zip(TipJar.productIDs, ["$0.99", "$4.99", "$49.99"]).map { ($0, TipJar.hearts(for: $0), $1, $1, nil) }
         }
-        return jar.products.map { ($0.id, TipJar.glyph(for: $0.id), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
+        return jar.products.map { ($0.id, TipJar.hearts(for: $0.id), $0.displayPrice, "\($0.displayName), \($0.displayPrice)", $0) }
     }
 
     /// A plain row like the rest of Settings, set apart by its heart and a few sparkles: the pitch and the
@@ -205,7 +199,7 @@ struct TipJarSection: View {
                 if jar.tipped && !tipAgain {
                     Button("Tip again") { tipAgain = true }
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.brand)
+                        .foregroundStyle(ink)
                         .buttonStyle(.plain)
                         .transition(.opacity)
                 } else if jar.state == .loading && !Self.demo {
@@ -218,14 +212,10 @@ struct TipJarSection: View {
                             } label: {
                                 VStack(spacing: 5) {
                                     if jar.state == .purchasing(tip.id) {
-                                        ProgressView().tint(ink).frame(width: 34, height: 34)
+                                        ProgressView().tint(ink).frame(width: 38, height: 38)
                                     } else {
-                                        // Settings' icon style, as on the tip's App Store image
-                                        Image(systemName: tip.glyph.symbol)
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(.white)
-                                            .frame(width: 34, height: 34)
-                                            .background(tip.glyph.color.gradient, in: .circle)
+                                        // Hovir's badge with a heart for each step up, as on the tips' first store images
+                                        HeartBadge(size: 38, hearts: tip.hearts)
                                     }
                                     Text(tip.price).font(.footnote.weight(.semibold))
                                 }
@@ -441,9 +431,11 @@ private struct Sparkles: View {
     }
 }
 
-/// Hovir's supporter badge: the icon's blue gradient, its yellow wave, a white heart under it.
+/// Hovir's supporter badge: the icon's blue gradient, its yellow wave, a white heart under it (or two, or three: the
+/// tips' badges, by size).
 struct HeartBadge: View {
     let size: CGFloat
+    var hearts = 1
 
     var body: some View {
         let u = size / 100
@@ -460,10 +452,14 @@ struct HeartBadge: View {
                 }
             }
             .offset(y: -15 * u)
-            Image(systemName: "heart.fill")
-                .font(.system(size: 26 * u, weight: .bold))
-                .foregroundStyle(.white)
-                .offset(y: 26 * u)
+            HStack(spacing: 5 * u) {
+                ForEach(0..<hearts, id: \.self) { _ in
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: (hearts == 1 ? 26 : hearts == 2 ? 22 : 19) * u, weight: .bold))
+                }
+            }
+            .foregroundStyle(.white)
+            .offset(y: 26 * u)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

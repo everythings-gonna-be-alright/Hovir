@@ -71,9 +71,9 @@ Icons are **bright and clear**: you can tell them apart at a glance, by colour a
   `clock.arrow.trianglehead.counterclockwise.rotate.90`).
 - **Symbol changes animate** (`.contentTransition(.symbolEffect(.replace))`). Icons are hidden from VoiceOver; the
   row's text says what it is.
-- The tip card's heart uses the same style, larger (42 pt, pink), and so do its tips (34 pt: a coffee on amber, a cake
-  on pink, a gift on violet, as on their App Store images). Once someone has tipped, the tips are put away behind a
-  small "Tip again" under the thanks. Its corner (`Sparkles` in `TipJar.swift`, only
+- The tip card's heart uses the same style, larger (42 pt, pink). Its tips wear Hovir's badge (`HeartBadge`: the
+  icon's blue, its yellow wave) with one, two, three hearts by size. Once someone has tipped, the tips are put away
+  behind a small "Tip again" under the thanks, in the text's own black or white. Its corner (`Sparkles` in `TipJar.swift`, only
   while the card has never been tipped; still with Reduce Motion): in light mode sakura petals in the heart's pink
   drifting down over a faint pink light; in dark mode a small cluster of hand-drawn gold stars over a warm one, a slow
   twinkle each, one catching the light in turn.
