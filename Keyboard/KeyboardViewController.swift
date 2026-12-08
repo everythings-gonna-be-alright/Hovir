@@ -122,10 +122,18 @@ final class KeyboardViewController: UIInputViewController {
         model.micGrey = Bridge.keyboardMicGrey
         FullKeyboard.glassKeys = !Bridge.keyboardClassicKeys
         model.glassKeys = FullKeyboard.glassKeys
-        // iOS's band above us after Apple's keyboard: decided from the first height iOS gives (viewDidLayoutSubviews)
+        // iOS's band above us after Apple's keyboard (KeyboardBand): back in the field a Hovir keyboard left last,
+        // decided now from when and which; elsewhere from the first height iOS gives (viewDidLayoutSubviews)
         currentDocument = Self.documentID(of: textDocumentProxy)  // fresh each appearance
-        model.topCompensation = 0
-        firstInterimHeight = nil
+        let switched = KeyboardBand.afterSwitch(keyboard: Self.keyboardName, document: currentDocument,
+                                                now: Date().timeIntervalSince1970, processStart: Self.processStart,
+                                                last: lastDeparture)
+        bandAbove = switched == true
+        model.topCompensation = bandAbove && model.layout == .full && !Self.isLandscape ? KeyboardBand.height : 0
+        firstInterimHeight = switched == nil ? nil : 0  // decided: the interim height isn't asked
+        #if DEBUG
+        KeyTouchSurface.debug("\(Self.keyboardName) band after switch: \(switched.map { "\($0)" } ?? "not a switch in this field") (process started \(Self.processStart), last gone \(lastDeparture?.text ?? "-"))")
+        #endif
         height.constant = wantedHeight()
         model.touch.isHidden = model.layout != .full  // the voice layout uses ordinary SwiftUI buttons
         #if DEBUG
@@ -148,6 +156,40 @@ final class KeyboardViewController: UIInputViewController {
 
     /// The field this appearance is in.
     private var currentDocument: UUID?
+
+    /// When this keyboard's process started (seconds since 1970): iOS starts one for a switch to it when it isn't
+    /// running, a second before it appears
+    private static let processStart: TimeInterval = {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return 0 }
+        let start = info.kp_proc.p_un.__p_starttime
+        return TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000
+    }()
+
+    /// Which Hovir keyboard this is (English and Українська are separate processes)
+    private static let keyboardName = Bundle.main.bundleIdentifier?.components(separatedBy: ".").last ?? "?"
+    /// Where the Hovir keyboard that went last wrote it down: the App Group, both keyboards read it (with Full
+    /// Access; without, only the keyboard's own: a switch between the two then reads as through another keyboard)
+    private var departureURL: URL? {
+        guard hasFullAccess else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup)?
+            .appendingPathComponent("kb-departure")
+    }
+    private var lastDeparture: KeyboardBand.Departure? {
+        let text = departureURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            ?? UserDefaults.standard.string(forKey: "kbDeparture")
+        return text.flatMap { KeyboardBand.Departure(text: $0) }
+    }
+    /// whether iOS's band is above us in this field (whatever the layout: it stays in the field for the next one)
+    private var bandAbove = false
+    private func writeDeparture() {
+        let text = KeyboardBand.Departure(keyboard: Self.keyboardName, document: currentDocument,
+                                          time: Date().timeIntervalSince1970, band: bandAbove).text
+        UserDefaults.standard.set(text, forKey: "kbDeparture")
+        if let url = departureURL { try? text.write(to: url, atomically: true, encoding: .utf8) }
+    }
 
     /// Landscape: iOS adds no space above a keyboard after a switch there (measured), so no compensation.
     private static var isLandscape: Bool {
@@ -220,9 +262,10 @@ final class KeyboardViewController: UIInputViewController {
         // (emoji page, search) aren't mistaken for one.
         if firstInterimHeight == nil, h > 0, h < 500 {
             firstInterimHeight = h
-            if model.topCompensation == 0,
-               KeyboardBand.expected(interim: h, fullHeight: Self.height(for: .full), lastSettled: Self.lastSettledHeight,
-                                     full: model.layout == .full, landscape: Self.isLandscape) {
+            // the band is the field's (kept for the next keyboard), whatever our layout
+            bandAbove = KeyboardBand.expected(interim: h, fullHeight: Self.height(for: .full),
+                                              lastSettled: Self.lastSettledHeight, full: true, landscape: Self.isLandscape)
+            if bandAbove, model.layout == .full, model.topCompensation == 0 {
                 // in one step, not animated: this second height change (just after iOS's own) was the shake left
                 // after a switch
                 UIView.performWithoutAnimation {
@@ -315,6 +358,7 @@ final class KeyboardViewController: UIInputViewController {
         UserDefaults.standard.set(doc, forKey: "lastDoc")
         KeyTouchSurface.debug("DISAPPEAR animated \(animated) doc \(doc)")
         #endif
+        writeDeparture()  // first: the other Hovir keyboard may be appearing already
         model.saveMemory()
         model.touch.disconnect()  // the key callbacks hold the keyboard view (and through it the model): let go
         // never leave the mic open behind a hidden keyboard; the engine's page goes too (a page kept while hidden

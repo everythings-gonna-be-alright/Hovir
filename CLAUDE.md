@@ -116,9 +116,15 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   `keyboard-touch.log`). `kbmic` ("0.5"): the mic pressed that long after the keyboard shows, again 3 s later
   (`kb-timing.log`: "mic: N buffers", 0 = a deaf start: the warm-up's suspend must never land under a start).
 - After Apple's keyboard iOS keeps a 17 pt band above ours, outside our window: the full keyboard asks for that much
-  less and draws its strip up into it. Whether the band is there comes from the first height iOS gives on appearing,
-  the keyboard before ours (`KeyboardBand`: Apple's 294 / 277 band, Hovir's 257 / 240 or a fresh 216 none). Never
-  guess it from "same text field": Hovir English and Українська are separate keyboards, and the guess cut the strip.
+  less and draws its strip up into it. The band is the field's: once Apple's keyboard was up in a field it stays for
+  every keyboard after it, the other Hovir one too; a field only Hovir keyboards were in has none (`KeyboardBand`).
+  Back in the field a Hovir keyboard left last, it's decided from the departure both write to the App Group (which,
+  when, with the band or not): the band if that one had it, or if something was up in between (not the other Hovir
+  keyboard within 1 s, counted from a cold process's start). Elsewhere from the first height iOS gives on appearing,
+  the keyboard before ours (Apple's 294 / 277 / the simulator's 226: band; Hovir's 257 / 240, a fresh 216: none). That
+  height says nothing back in a field: from the second switch on, iOS starts us at our own last height. Never guess
+  from "same text field" alone: Hovir English and Українська are separate keyboards, and that guess cut the strip.
+  Check with a UI test that taps the system globe (simctl can't; `kbflip` only switches between Hovir keyboards).
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the
