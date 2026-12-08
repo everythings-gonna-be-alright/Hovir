@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.1
+
+- **Quiet speech, typed right.** A soft voice, or the iPhone held low or far away, is now brought up to a steady level before Hovir recognizes it: in the app, in file transcription and in the keyboard. On speech 20 dB quieter than usual, 38% fewer words come out wrong in Ukrainian and 64% fewer in English, and 12% fewer in Ukrainian through the keyboard. At normal volume dictation is as before, and recordings keep their own level.
+- **Commas where you paused.** A Ukrainian sentence you paused in ("Якщо буде час… я подзвоню") is no longer cut in two by a full stop or a question mark: the comma comes back, in the app and the keyboard. A third fewer commas typed as full stops, and no real sentence end joined.
+- **A cleaner keyboard mic.** The keyboard now converts the microphone's sound properly, so high-pitched sounds no longer fold down into the voice.
+
+Measured against 1.5.0 on real people's speech: FLEURS (CC BY 4.0), Common Voice (CC0) and our own iPhone recordings, Ukrainian and English. The benchmarks are in `Tools/asr-bench` (`real-set.py`, `real.sh`, `level.sh`, `resample.sh`; see its README).
+
+## 1.5.0
+
+- **iPad and iPhone Duo.** Hovir runs on iPad in every orientation. On large screens the text keeps a readable column, and where the screen splits (iPhone Duo's fold, or the large screen on its side) both halves are used: History's list beside the open entry, the text beside the mic, the player's text beside its controls.
+- **A new History.** A card per entry, each day a stack that opens with a tap (and stays open until Show Less); search, a date filter (today, the last 7 or 30 days, or two days you pick), kind chips you reorder by holding, and groups of your own. Delete at once, with Undo.
+- **Hovir Settings, redesigned.** Liquid Glass pages with Apple-style icons, a short line under every row, the setup status on the main page. A delete's question now appears at the bin you tapped.
+- **A livelier main screen.** Its light follows the time of day, a new line invites you in at each opening, and now and then it shows a fact from your History.
+- **Enhanced English voice.** Kokoro, downloaded on request, joins the enhanced Ukrainian voice; Settings › Voice lists a voice per language, and both stay in memory when there's room.
+- **A better player.** One Now Playing design for articles and memos, one way through the queue with Repeat, ⏪ ⏩ through a memo, swipe the mini player away to stop, switch the reading language mid-article.
+- **Voice memos in paragraphs.** Dictated notes and memos break into paragraphs where you paused; the words are never changed.
+- **The keyboard.** Next-word suggestions that learn what you type (Settings › Keyboard › Forget Learned Words), quotes and dashes per language, flat keys, a redesigned Voice Only keyboard (a waveform across the row; tap its language tag to switch), "Finishing…" until the last words are in. Keyboard dictations remember the kind of field they went into. Input History is off until you turn it on, and recording everywhere asks to turn it on.
+- **A steadier keyboard mic.** Fast switching between Hovir Primary and Hovir Secondary no longer freezes the iPhone; the mic starts in about 0.2 s right after a switch and no longer stays deaf after the keyboard was closed and opened again; no wait after a video.
+- **A clearer welcome tour.** Every voice is offered, the one for your country first and ticked (Enhanced Voice for Ukrainian and English, Basic Natural Voices for the other languages); the keyboard choices are pictured.
+- **More accurate dictation.** With Automatic, Hovir picks the language of each sentence (Ukrainian sentences with names no longer come out as English); a pause mid-sentence no longer ends it with a full stop; the Ukrainian voice's commas no longer sound like questions.
+- **Smoother and lighter.** 120 frames a second on ProMotion, recording no longer stalls the screen, models are let go under memory pressure, and dictation recovers when iOS restarts its audio.
+- **Tips.** Support Hovir's card and the tip images in the app's new look.
+
 ## 1.4.1
 
 - **Automatic picks the language of each sentence.** With Ukrainian and English both on, Hovir listens for which language each sentence is in (on-device language identification) and decodes it in that one. Ukrainian sentences with names or brands no longer come out as English nonsense, in the app, on the keyboard and when transcribing a file.
