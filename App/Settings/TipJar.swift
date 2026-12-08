@@ -302,9 +302,10 @@ private extension View {
 
 /// The card's corner, beside the title. Light: sakura petals in the heart's pink drifting down through it; dark: a
 /// small cluster of stars. Either way all of it stays in the title row: nothing moves behind the explanation.
-/// Petals: each drawn by hand with the notch at its tip, deeper pink at its base, paler at its edge; falling on a
-/// period of its own (7-11 s), swaying, turning and tumbling (it narrows and widens as it flips), fading in at the
-/// top and out before the explanation, over a faint pink light on the glass.
+/// Petals: each drawn by hand with the notch at its tip, deeper pink at its base, paler at its edge, a crease and a
+/// sheen; falling like a leaf on a period of its own (8-13 s): swinging and tilting, tumbling to its paler underside,
+/// near ones larger and crisp, far ones small and soft, an occasional breeze; fading in at the top and out before the
+/// explanation, over a faint pink light on the glass.
 /// Stars: drawn by hand, four-pointed with drawn-in sides, a white-hot middle going to the app's gold, each with a
 /// soft glow of its own; a few specks of dust; under them a faint warm light on the glass. Each star twinkles slowly
 /// on a rhythm of its own (size, brightness, a slight turn), and every few seconds one of them, in turn, catches the
@@ -317,16 +318,21 @@ private struct Sparkles: View {
     @State private var onScreen = true
     private var petals: Bool { scheme == .light }
 
-    /// a petal: its line across (x, in the 176 × 132 pt corner), size, fall period and phase, sway, spin, tumble
-    private struct Petal { let x, size, period, phase, sway, spin, tumble: Double }
+    /// a petal: its line across (x, in the 176 × 78 pt corner), size, depth (0 far … 1 near), fall period and phase,
+    /// sway, spin (° a second) and tumble period
+    private struct Petal { let x, size, depth, period, phase, sway, spin, tumble: Double }
     private static let petalList: [Petal] = [
-        Petal(x: 120, size: 16, period: 9.0, phase: 0.00, sway: 12, spin: 38, tumble: 2.6),
-        Petal(x: 70, size: 12, period: 10.5, phase: 0.31, sway: 9, spin: -52, tumble: 3.4),
-        Petal(x: 152, size: 13.5, period: 8.2, phase: 0.58, sway: 10, spin: 44, tumble: 2.2),
-        Petal(x: 98, size: 11, period: 11.0, phase: 0.79, sway: 14, spin: -30, tumble: 3.0),
-        Petal(x: 40, size: 9.5, period: 9.6, phase: 0.45, sway: 8, spin: 60, tumble: 2.8),
-        Petal(x: 138, size: 11.5, period: 7.4, phase: 0.16, sway: 11, spin: -46, tumble: 2.4),
-        Petal(x: 160, size: 9, period: 10.0, phase: 0.92, sway: 7, spin: 34, tumble: 3.6),
+        // far: small, pale, soft, slow
+        Petal(x: 84, size: 7.5, depth: 0.1, period: 12.5, phase: 0.62, sway: 6, spin: 14, tumble: 3.8),
+        Petal(x: 148, size: 8, depth: 0.2, period: 11.8, phase: 0.08, sway: 7, spin: -18, tumble: 4.2),
+        Petal(x: 112, size: 8.5, depth: 0.25, period: 13.0, phase: 0.37, sway: 6, spin: 12, tumble: 3.5),
+        // between
+        Petal(x: 74, size: 10, depth: 0.5, period: 10.2, phase: 0.45, sway: 9, spin: 26, tumble: 2.9),
+        Petal(x: 130, size: 11, depth: 0.55, period: 9.6, phase: 0.83, sway: 10, spin: -22, tumble: 3.1),
+        Petal(x: 96, size: 12, depth: 0.6, period: 10.8, phase: 0.21, sway: 11, spin: 20, tumble: 2.7),
+        // near: larger, deeper, crisp, quicker
+        Petal(x: 160, size: 15, depth: 0.9, period: 8.0, phase: 0.55, sway: 13, spin: -18, tumble: 2.3),
+        Petal(x: 124, size: 16.5, depth: 1.0, period: 8.6, phase: 0.02, sway: 14, spin: 24, tumble: 2.5),
     ]
     /// the title row's height and the card's padding above it: the petals are gone before the explanation (74 pt down)
     static let petalArea = CGSize(width: 176, height: TipCard.padding + 60)
@@ -375,30 +381,70 @@ private struct Sparkles: View {
 
     private var area: CGSize { petals ? Self.petalArea : Self.size }
 
+    /// Each petal falls like a leaf: it swings across and back, tilting with the swing and lifting a little at its
+    /// ends, turns slowly, and tumbles (narrowing as it turns edge on, then showing its paler underside). Far petals are
+    /// small, pale and soft; near ones larger, deeper and crisp, with a faint shadow on the glass. Now and then a breeze
+    /// carries them all a little further left.
     private func drawPetals(_ context: inout GraphicsContext, t: Double, size: CGSize) {
-        let deep = Color(red: 1, green: 0.40, blue: 0.60), pale = Color(red: 1, green: 0.82, blue: 0.88)
+        let deep = Color(red: 1, green: 0.40, blue: 0.60), mid = Color(red: 1, green: 0.70, blue: 0.80)
+        let pale = Color(red: 1, green: 0.84, blue: 0.89), under = Color(red: 1, green: 0.92, blue: 0.94)
+        // the breeze: mostly still, rising and falling on a slow cycle
+        let gust = reduceMotion ? 0 : pow(0.5 + 0.5 * sin(2 * .pi * t / 14), 3)
         for (i, p) in Self.petalList.enumerated() {
             // how far down its fall (0…1); still with Reduce Motion: spread along their falls
-            let u = reduceMotion ? (0.15 + 0.1 * Double(i)).truncatingRemainder(dividingBy: 0.8)
+            let u = reduceMotion ? (0.15 + 0.09 * Double(i)).truncatingRemainder(dividingBy: 0.8)
                                  : (t / p.period + p.phase).truncatingRemainder(dividingBy: 1)
             let fade = min(u / 0.12, 1, (1 - u) / 0.4)
             guard fade > 0 else { continue }
-            let y = -14 + u * (size.height + 2)   // faded out by the time it's level with the text
-            let x = p.x - 26 * u + p.sway * sin(2 * .pi * t / (p.period * 0.42) + p.phase * 9)   // a breeze to the left
-            let turn = Angle.degrees(p.phase * 360 + p.spin * t)
-            let flip = 0.3 + 0.7 * abs(cos(2 * .pi * t / p.tumble + p.phase * 5))   // tumbling: seen edge on, then flat
-            let shape = TipShapes.petal(size: p.size)
-                .applying(CGAffineTransform(scaleX: flip, y: 1).concatenating(CGAffineTransform(rotationAngle: turn.radians)))
-                .offsetBy(dx: x, dy: y)
-            context.drawLayer { glow in
-                glow.addFilter(.blur(radius: 2.5))
-                glow.fill(shape, with: .color(deep.opacity(0.25 * fade)))
+            let near = 0.4 + 0.6 * p.depth
+            // the swing: across and back, quickest (and lowest) at its middle, tilting the way it moves
+            let swing = 2 * .pi * t / (p.period * 0.45) + p.phase * 9
+            let x = p.x - 18 * u + p.sway * sin(swing) - 10 * gust * near
+            let y = -14 + u * (size.height + 2) - 3 * near * pow(sin(swing), 2)   // faded out level with the text
+            let turn = Angle.degrees(p.phase * 360 + p.spin * t + 26 * cos(swing) - 14 * gust)
+            // tumbling: flat, edge on, then its underside
+            // (eased, so it's seen flat most of the time and only passes edge on)
+            let c = cos(2 * .pi * t / p.tumble + p.phase * 5)
+            let flip = (c < 0 ? -1 : 1) * pow(abs(c), 0.45)
+            let width = max(abs(flip), 0.22)
+            let place = CGAffineTransform(scaleX: width, y: 1)
+                .concatenating(CGAffineTransform(rotationAngle: turn.radians))
+                .concatenating(CGAffineTransform(translationX: x, y: y))
+            let shape = TipShapes.petal(size: p.size).applying(place)
+            let alpha = fade * (0.55 + 0.45 * p.depth)
+            // a faint shadow on the glass under the near ones
+            if p.depth > 0.5 {
+                context.drawLayer { shadow in
+                    shadow.addFilter(.blur(radius: 2))
+                    shadow.fill(shape.offsetBy(dx: 0.8, dy: 2), with: .color(deep.opacity(0.16 * alpha)))
+                }
             }
-            let base = CGPoint(x: x + sin(turn.radians) * p.size * -0.5, y: y + cos(turn.radians) * p.size * 0.5)
-            context.fill(shape, with: .radialGradient(
-                Gradient(stops: [.init(color: deep.opacity(0.95 * fade), location: 0), .init(color: Color(red: 1, green: 0.70, blue: 0.80).opacity(0.92 * fade), location: 0.45),
-                                 .init(color: pale.opacity(0.9 * fade), location: 1)]),
-                center: base, startRadius: 0, endRadius: p.size * 1.1))
+            let base = CGPoint(x: 0, y: 0.5 * p.size).applying(place)
+            let tip = CGPoint(x: 0, y: -0.4 * p.size).applying(place)
+            // the face: deep at its base going pale at its lobes; the underside paler and flatter. Far ones fainter.
+            let face = flip >= 0
+                ? Gradient(stops: [.init(color: deep.opacity(alpha), location: 0), .init(color: mid.opacity(0.95 * alpha), location: 0.45),
+                                   .init(color: pale.opacity(0.92 * alpha), location: 1)])
+                : Gradient(stops: [.init(color: mid.opacity(0.85 * alpha), location: 0), .init(color: under.opacity(0.92 * alpha), location: 0.6),
+                                   .init(color: under.opacity(0.9 * alpha), location: 1)])
+            context.drawLayer { petal in
+                if p.depth < 0.3 { petal.addFilter(.blur(radius: 0.6)) }   // far: soft
+                petal.fill(shape, with: .radialGradient(face, center: base, startRadius: 0, endRadius: p.size * 1.1))
+                // its crease, from the base toward the notch, fading as it turns edge on
+                var crease = Path(); crease.move(to: base); crease.addLine(to: tip)
+                petal.stroke(crease, with: .linearGradient(
+                    Gradient(colors: [deep.opacity(0.35 * alpha * width), deep.opacity(0)]), startPoint: base, endPoint: tip),
+                    lineWidth: max(0.5, p.size * 0.05))
+                // a sheen across a lobe while it faces up
+                if flip > 0.3 {
+                    petal.clip(to: shape)
+                    let sheen = CGPoint(x: -0.12 * p.size, y: -0.18 * p.size).applying(place)
+                    petal.fill(Path(ellipseIn: CGRect(x: sheen.x - p.size * 0.3, y: sheen.y - p.size * 0.3,
+                                                      width: p.size * 0.6, height: p.size * 0.6)),
+                               with: .radialGradient(Gradient(colors: [.white.opacity(0.45 * alpha * (flip - 0.3) / 0.7), .white.opacity(0)]),
+                                                     center: sheen, startRadius: 0, endRadius: p.size * 0.3))
+                }
+            }
         }
     }
 
