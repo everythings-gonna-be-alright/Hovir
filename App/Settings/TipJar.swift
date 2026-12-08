@@ -214,7 +214,11 @@ private extension View {
     }
 }
 
-/// The card's stars: a small cluster drawn by hand in its free top corner, beside the title. Four-pointed stars with
+/// The card's corner, beside the title. Light: sakura petals in the heart's pink drifting down through it; dark: a
+/// small cluster of stars (below). Petals: each drawn by hand with the notch at its tip, deeper pink at its base,
+/// paler at its edge; falling on a period of its own (7-11 s), swaying, turning and tumbling (it narrows and widens as
+/// it flips), fading in at the top and out lower down, over a faint pink light on the glass.
+/// Stars: drawn by hand, four-pointed with
 /// drawn-in sides, a white-hot middle going to the app's gold, each with a soft glow of its own; a few specks of
 /// dust; under them a faint warm light on the glass. Each star twinkles slowly on a rhythm of its own (size,
 /// brightness, a slight turn), and every few seconds one of them, in turn, catches the light: it swells and two
@@ -222,7 +226,22 @@ private extension View {
 /// breathing, which read as a placeholder; before that, separate SF stars twinkling.
 private struct Sparkles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var onScreen = true
+    private var petals: Bool { scheme == .light }
+
+    /// a petal: its line across (x, in the 176 × 132 pt corner), size, fall period and phase, sway, spin, tumble
+    private struct Petal { let x, size, period, phase, sway, spin, tumble: Double }
+    private static let petalList: [Petal] = [
+        Petal(x: 120, size: 16, period: 9.0, phase: 0.00, sway: 12, spin: 38, tumble: 2.6),
+        Petal(x: 70, size: 12, period: 10.5, phase: 0.31, sway: 9, spin: -52, tumble: 3.4),
+        Petal(x: 152, size: 13.5, period: 8.2, phase: 0.58, sway: 10, spin: 44, tumble: 2.2),
+        Petal(x: 98, size: 11, period: 11.0, phase: 0.79, sway: 14, spin: -30, tumble: 3.0),
+        Petal(x: 40, size: 9.5, period: 9.6, phase: 0.45, sway: 8, spin: 60, tumble: 2.8),
+        Petal(x: 138, size: 11.5, period: 7.4, phase: 0.16, sway: 11, spin: -46, tumble: 2.4),
+        Petal(x: 160, size: 9, period: 10.0, phase: 0.92, sway: 7, spin: 34, tumble: 3.6),
+    ]
+    static let petalArea = CGSize(width: 176, height: 132)
 
     /// a star: where (in the cluster's 130 × 84 pt), its radius, its twinkle's period and phase
     private struct Star { let x, y, r, period, phase: Double }
@@ -244,23 +263,66 @@ private struct Sparkles: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || !onScreen)) { timeline in
             let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in draw(&context, t: t) }
+            Canvas { context, size in if petals { drawPetals(&context, t: t, size: size) } else { draw(&context, t: t) } }
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: area.width, height: area.height)
         .background(alignment: .topTrailing) {
-            // a faint warm light on the glass, from the stars' corner
-            RadialGradient(colors: [Color.accent.opacity(0.22), Color.accent.opacity(0.07), .clear],
+            // a faint light on the glass from the corner: pink under the petals, warm under the stars
+            let (tint, at, strength) = petals ? (SettingsTint.pink, CGPoint(x: 128, y: 26), 0.13)
+                                              : (Color.accent, CGPoint(x: 82, y: 38), 0.22)
+            RadialGradient(colors: [tint.opacity(strength), tint.opacity(strength / 3), .clear],
                            center: .center, startRadius: 0, endRadius: 120)
                 .frame(width: 240, height: 240)
-                .offset(x: 120 - 82 - 2, y: -(120 - 38))   // centred on the largest star
+                .offset(x: at.x - (area.width - 120), y: at.y - 120)   // its middle on `at`
         }
-        .padding(.top, TipCard.padding - 14)
+        .padding(.top, petals ? 0 : TipCard.padding - 14)
         .padding(.trailing, 2)
         .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var area: CGSize { petals ? Self.petalArea : Self.size }
+
+    private func drawPetals(_ context: inout GraphicsContext, t: Double, size: CGSize) {
+        let deep = Color(red: 1, green: 0.40, blue: 0.60), pale = Color(red: 1, green: 0.82, blue: 0.88)
+        for (i, p) in Self.petalList.enumerated() {
+            // how far down its fall (0…1); still with Reduce Motion: spread along their falls
+            let u = reduceMotion ? (0.15 + 0.1 * Double(i)).truncatingRemainder(dividingBy: 0.8)
+                                 : (t / p.period + p.phase).truncatingRemainder(dividingBy: 1)
+            let fade = min(u / 0.12, 1, (1 - u) / 0.3)
+            guard fade > 0 else { continue }
+            let y = -14 + u * (size.height + 10)
+            let x = p.x - 26 * u + p.sway * sin(2 * .pi * t / (p.period * 0.42) + p.phase * 9)   // a breeze to the left
+            let turn = Angle.degrees(p.phase * 360 + p.spin * t)
+            let flip = 0.3 + 0.7 * abs(cos(2 * .pi * t / p.tumble + p.phase * 5))   // tumbling: seen edge on, then flat
+            let shape = Self.petal(size: p.size)
+                .applying(CGAffineTransform(scaleX: flip, y: 1).concatenating(CGAffineTransform(rotationAngle: turn.radians)))
+                .offsetBy(dx: x, dy: y)
+            context.drawLayer { glow in
+                glow.addFilter(.blur(radius: 2.5))
+                glow.fill(shape, with: .color(deep.opacity(0.25 * fade)))
+            }
+            let base = CGPoint(x: x + sin(turn.radians) * p.size * -0.5, y: y + cos(turn.radians) * p.size * 0.5)
+            context.fill(shape, with: .radialGradient(
+                Gradient(stops: [.init(color: deep.opacity(0.95 * fade), location: 0), .init(color: Color(red: 1, green: 0.70, blue: 0.80).opacity(0.92 * fade), location: 0.45),
+                                 .init(color: pale.opacity(0.9 * fade), location: 1)]),
+                center: base, startRadius: 0, endRadius: p.size * 1.1))
+        }
+    }
+
+    /// a sakura petal `size` long around (0, 0): narrow at its base (below), two rounded lobes with a notch at its tip
+    private static func petal(size s: Double) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: 0.5 * s))
+        p.addCurve(to: CGPoint(x: -0.17 * s, y: -0.47 * s), control1: CGPoint(x: -0.44 * s, y: 0.12 * s), control2: CGPoint(x: -0.40 * s, y: -0.42 * s))
+        p.addQuadCurve(to: CGPoint(x: 0, y: -0.34 * s), control: CGPoint(x: -0.06 * s, y: -0.50 * s))
+        p.addQuadCurve(to: CGPoint(x: 0.17 * s, y: -0.47 * s), control: CGPoint(x: 0.06 * s, y: -0.50 * s))
+        p.addCurve(to: CGPoint(x: 0, y: 0.5 * s), control1: CGPoint(x: 0.40 * s, y: -0.42 * s), control2: CGPoint(x: 0.44 * s, y: 0.12 * s))
+        p.closeSubpath()
+        return p
     }
 
     private func draw(_ context: inout GraphicsContext, t: Double) {
