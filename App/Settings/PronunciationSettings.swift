@@ -77,9 +77,7 @@ struct PronunciationView: View {
                     Button(editing ? "Save" : "Add", systemImage: editing ? "checkmark" : "plus", action: add)
                         .disabled(!canAdd)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(.primary)
+                .buttonStyle(CapsuleButton())
                 .settingsRow()
             } footer: {
                 Text("Tap the stressed vowel. For example, \u{201C}аутсорсерів\u{201D} said as \u{201C}аутсо\u{301}рсерів\u{201D}.")
@@ -190,5 +188,22 @@ private struct StressPicker: View {
                 }
             }
         }
+    }
+}
+
+/// Listen / Add: a soft capsule that reads in light and dark alike (the system's bordered style tinted .primary went
+/// black on black in dark mode, its text lost); greyed while it can't be used.
+private struct CapsuleButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.medium))
+            .foregroundStyle(enabled ? Color.primary : Color.secondary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Color.primary.opacity(configuration.isPressed ? 0.16 : 0.08), in: .capsule)
+            .opacity(enabled ? 1 : 0.6)
+            .contentShape(.capsule)
     }
 }
