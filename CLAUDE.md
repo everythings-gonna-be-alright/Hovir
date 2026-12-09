@@ -130,7 +130,8 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - Other apps' music: the app's mic session mixes with it, but activating it with AirPods playing still stopped the
   music, so the app doesn't warm it while another app plays (`DictationService.prewarm`). The keyboard records in
   WebKit's own audio session, which doesn't mix and which nothing the keyboard sets reaches: its mic pauses music, and
-  the music isn't resumed (tried: mixWithOthers on the keyboard's session, handing the audio back from it, closing
+  the music isn't resumed (tried: mixWithOthers on the keyboard's session, set or active (active, iOS muted the page's first mic; music
+  stopped all the same), handing the audio back from it, closing
   the page's mic at once, keeping the page after a hide). The page asks for "play-and-record" at the press, not at
   load: at load the press is ~70 ms, but music stops as the keyboard appears (`App/Debug/WebMicColdBench.swift`).
   With AirPods every fresh WebKit mic is ~0.8 s (their switch to headset mode). Debug: `Documents/audio-session.log`
