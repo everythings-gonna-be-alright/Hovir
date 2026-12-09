@@ -13,7 +13,6 @@ struct HovirApp: App {
         AppLanguage.apply()  // Russian phone: Ukrainian, before the first string is read
         MemoryRelief.start()  // memory short, or in the background: the speech model, voices and tinylid let go
         #if DEBUG
-        AudioSessionLog.start()  // what stops other apps' music: Documents/audio-session.log
         // HOVIR_TOUR: show the welcome tour again from its first page (as Settings › Welcome Tour does)
         if ProcessInfo.processInfo.environment["HOVIR_TOUR"] != nil {
             UserDefaults.standard.set(false, forKey: "onboarded")
@@ -337,10 +336,7 @@ struct RootView: View {
             guard ProcessInfo.processInfo.environment["HOVIR_WEBMIC_BENCH"] != nil else { return }
             try? await Task.sleep(for: .seconds(1))
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-            switch ProcessInfo.processInfo.environment["HOVIR_WEBMIC_BENCH"] {
-            case "cold": WebMicColdBench.start(in: window)
-            default: WebMicBench.start(in: window)
-            }
+            if ProcessInfo.processInfo.environment["HOVIR_WEBMIC_BENCH"] == "cold" { WebMicColdBench.start(in: window) } else { WebMicBench.start(in: window) }
         }
         // the keyboard's mic timing log (App Group) copied to Documents, where devicectl can read it
         .task {

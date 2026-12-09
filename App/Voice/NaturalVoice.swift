@@ -752,9 +752,6 @@ final class NaturalVoice: NSObject, ObservableObject {
         if restart, DictationService.shared.state == .off, !DictationService.shared.micSessionActive {
             try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
             try? session.setActive(true)
-            #if DEBUG
-            AudioSessionLog.note("natural voice: active")
-            #endif
         }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }

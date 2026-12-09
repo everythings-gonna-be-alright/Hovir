@@ -50,9 +50,6 @@ final class BackgroundPlayback {
             let session = AVAudioSession.sharedInstance()
             try? session.setCategory(.playback, mode: .spokenAudio)
             try? session.setActive(true)
-            #if DEBUG
-            AudioSessionLog.note("background playback: active")
-            #endif
             if silence == nil {
                 // zeros, at the mixer's own format: inaudible, but the app counts as playing
                 let node = AVAudioSourceNode { _, _, _, buffers in

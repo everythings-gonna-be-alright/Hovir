@@ -127,16 +127,6 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   Check with a UI test that taps the system globe (simctl can't; `kbflip` only switches between Hovir keyboards).
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
-- Other apps' music: the app's mic session mixes with it, but activating it with AirPods playing still stopped the
-  music, so the app doesn't warm it while another app plays (`DictationService.prewarm`). The keyboard records in
-  WebKit's own audio session, which doesn't mix and which nothing the keyboard sets reaches: its mic pauses music, and
-  the music isn't resumed (tried: mixWithOthers on the keyboard's session, set or active (active, iOS muted the page's first mic; music
-  stopped all the same), handing the audio back from it, closing
-  the page's mic at once, keeping the page after a hide). The page asks for "play-and-record" as it loads (the owner's
-  choice): the first press opens the mic in ~70 ms (~250 at the press, ~430 with "auto"), but music in other apps
-  stops as the keyboard appears, not at the press (`App/Debug/WebMicColdBench.swift`).
-  With AirPods every fresh WebKit mic is ~0.8 s (their switch to headset mode). Debug: `Documents/audio-session.log`
-  (`AudioSessionLog`: route changes, interruptions, whether another app plays).
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the
   background. Don't keep sessions open "for the keyboard".
 - Natural voice runs on the CPU (GPU work is refused in the background, and memory: the app is killed above

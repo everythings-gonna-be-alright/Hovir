@@ -177,17 +177,8 @@ final class DictationService: ObservableObject {
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
         }
         if !sessionWarm {
-            #if DEBUG
-            AudioSessionLog.note("mic session: activating")
-            #endif
             try? session.setPreferredInput(session.availableInputs?.first { $0.portType == .builtInMic })
-            #if DEBUG
-            AudioSessionLog.note("mic session: built-in mic preferred")
-            #endif
             try session.setActive(true)
-            #if DEBUG
-            AudioSessionLog.note("mic session: active")
-            #endif
             sessionWarm = true
         }
         DispatchQueue.main.async { self.micSessionActive = true }
@@ -201,15 +192,6 @@ final class DictationService: ObservableObject {
 
     func prewarm() {
         guard state == .off, !opening, !Self.playbackHold, AVAudioApplication.shared.recordPermission == .granted else { return }
-        // another app playing (music in AirPods): activating the record session stopped it as the app opened, though
-        // the session mixes with others (iPhone 16 Pro, AirPods: "other playing" 1 → 0 at setActive). Then the session
-        // waits for the press, as in the keyboard
-        guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else {
-            #if DEBUG
-            AudioSessionLog.note("mic session: not warmed, another app is playing")
-            #endif
-            return
-        }
         let audio = self.audio
         audioQueue.async {
             guard (try? self.activateSession()) != nil else { return }
@@ -252,9 +234,6 @@ final class DictationService: ObservableObject {
             if self.sessionWarm {
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 self.sessionWarm = false
-                #if DEBUG
-                AudioSessionLog.note("mic session: let go")
-                #endif
             }
             DispatchQueue.main.async { self.micSessionActive = false }
         }
