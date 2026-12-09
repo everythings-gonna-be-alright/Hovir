@@ -75,9 +75,10 @@ struct NetworkPolicyTests {
             "CFStreamCreate": [],
             "getaddrinfo": [],
             "contentsOf: URL(string: \"http": [],
-            // the article reader (blocks every load), the keyboard's engine (its own bundle scheme), a Debug bench
+            // the article reader (blocks every load), the keyboard's engine (its own bundle scheme), Debug benches
+            // (an inline page each)
             "WKWebView(": ["App/Listen/ArticleExtractor.swift", "Keyboard/WebEngine.swift", "App/Debug/WebMicBench.swift",
-                          "App/Dictation/LanguageID.swift"],
+                          "App/Debug/WebMicColdBench.swift", "App/Dictation/LanguageID.swift"],
         ]
         var found: [String] = []
         for dir in ["App", "Shared", "Keyboard", "Share", "Widgets", "Intents", "LiveActivity"] {

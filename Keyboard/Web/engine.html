@@ -304,9 +304,12 @@ const engine = {
     };
     audio = { ctx, node };
   },
-  // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it)
+  // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it). Asked for
+  // by name at the press: the first press after the keyboard appears opens the mic in ~250 ms, with "auto" ~430
+  // (iPhone 16 Pro, App/Debug/WebMicColdBench.swift, HOVIR_WEBMIC_BENCH=cold). Never as the page loads (~70 ms):
+  // iOS then takes the audio as the keyboard appears, stopping music in other apps, which don't resume after it.
   recordingSession() {
-    if (navigator.audioSession && navigator.audioSession.type !== "auto") navigator.audioSession.type = "auto";
+    if (navigator.audioSession && navigator.audioSession.type !== "play-and-record") navigator.audioSession.type = "play-and-record";
   },
   openMic() {
     engine.recordingSession();
