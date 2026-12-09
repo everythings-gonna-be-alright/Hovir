@@ -615,6 +615,21 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
     }
 }
 
+/// A picker's option that is a colour: a dot of that colour beside its name, in the menu and on the row. (A menu
+/// tints symbols like its text, so the dot is an image that keeps its own colour.)
+struct SettingsColorOption: View {
+    let title: String
+    let color: UIColor
+
+    var body: some View {
+        Label {
+            Text(title.localized)
+        } icon: {
+            Image(uiImage: (UIImage(systemName: "circle.fill") ?? UIImage()).withTintColor(color, renderingMode: .alwaysOriginal))
+        }
+    }
+}
+
 /// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one. `symbol`: its glyph too,
 /// in `color` on the chosen one and grey on the others (choices that differ in kind, each worth a picture).
 /// `speed` and `drawback`: two lines in place of `detail`, each with its small sign (how fast, what it costs), for

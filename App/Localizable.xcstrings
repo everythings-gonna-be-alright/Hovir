@@ -35971,53 +35971,6 @@
         }
       }
     },
-    "Music pauses, mic indicator on": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Музика на паузі, індикатор мікрофона"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Música en pausa, indicador del micrófono"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Musica in pausa, indicatore del microfono"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Música pausada, indicador do microfone"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Música em pausa, indicador do microfone"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Musique en pause, indicateur du micro"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Musik pausiert, Mikrofonanzeige an"
-          }
-        }
-      }
-    },
     "Initialization in Hovir, music plays": {
       "extractionState": "manual",
       "localizations": {
@@ -36065,49 +36018,49 @@
         }
       }
     },
-    "Open Hovir first": {
+    "Hovir must be in the background": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спершу відкрийте Hovir"
+            "value": "Hovir має бути у фоні"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Hovir primero"
+            "value": "Hovir debe estar en segundo plano"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri prima Hovir"
+            "value": "Hovir deve essere in background"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra o Hovir primeiro"
+            "value": "O Hovir precisa estar em segundo plano"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra primeiro o Hovir"
+            "value": "O Hovir tem de estar em segundo plano"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez d’abord Hovir"
+            "value": "Hovir doit être en arrière-plan"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zuerst Hovir öffnen"
+            "value": "Hovir muss im Hintergrund laufen"
           }
         }
       }

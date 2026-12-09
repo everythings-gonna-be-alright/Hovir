@@ -667,8 +667,8 @@ enum KeyboardMic: String, CaseIterable {
     var drawback: String {
         switch self {
         case .standard: "Music pauses".localized
-        case .instant: "Music pauses, mic indicator on".localized
-        case .withMusic: "Open Hovir first".localized
+        case .instant: "Music pauses".localized
+        case .withMusic: "Hovir must be in the background".localized
         }
     }
 

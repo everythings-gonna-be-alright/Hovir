@@ -787,8 +787,9 @@ private struct KeyboardSettings: View {
                 SettingsSection {
                     SettingsPicker("Mic Key Color", symbol: "paintpalette.fill", color: SettingsTint.grey,
                                    selection: Binding(get: { micGrey }, set: { micGrey = $0; Bridge.keyboardMicGrey = $0 })) {
-                        Text("Blue").tag(false)
-                        Text("Grey").tag(true)
+                        // the key's own colours (Keyboard's Color.mic, .micGreyTint)
+                        SettingsColorOption(title: "Blue", color: .systemBlue).tag(false)
+                        SettingsColorOption(title: "Grey", color: .systemGray).tag(true)
                     }
                     SettingsDivider()
                     SettingsToggle("Key Haptics", symbol: "hand.tap.fill", color: SettingsTint.grey,
