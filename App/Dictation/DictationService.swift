@@ -77,8 +77,9 @@ final class DictationService: ObservableObject {
     /// in the background an idle session ends after backgroundGrace (tick).
     private var keepSession = true
     private var heartbeat: Timer?
-    /// seconds an idle session stays open in the background after its last dictation (a quick follow-up)
-    private static let backgroundGrace: TimeInterval = 5
+    /// Settings › Keyboard › Keep Music Playing: minutes an idle session stays open in the background for the
+    /// keyboard (0: off, 5 s for a quick follow-up). See KeyboardSession.
+    private(set) var keyboardMinutes = Bridge.keyboardSessionMinutes
     private var lastActivity = Date()
     private let darwin = DarwinObserver()
 
@@ -190,8 +191,25 @@ final class DictationService: ObservableObject {
     /// Main thread.
     nonisolated(unsafe) static var playbackHold = false
 
+    /// Keep Music Playing: the session open (idle: the mic running, nothing recorded) whenever the app is in front,
+    /// so it's there for the keyboard after the app is left. Main thread.
+    func holdForKeyboard() {
+        keyboardMinutes = Bridge.keyboardSessionMinutes
+        guard keyboardMinutes > 0, state == .off, !opening, !starting, !Self.playbackHold,
+              UIApplication.shared.applicationState == .active,
+              AVAudioApplication.shared.recordPermission == .granted else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HOVIR_SESSION_TEST"] != nil { return }
+        #endif
+        startSession(listen: false, keep: true)
+    }
+
     func prewarm() {
         guard state == .off, !opening, !Self.playbackHold, AVAudioApplication.shared.recordPermission == .granted else { return }
+        #if DEBUG
+        // SessionMusicTest opens the session itself, its own ways
+        if ProcessInfo.processInfo.environment["HOVIR_SESSION_TEST"] != nil { return }
+        #endif
         let audio = self.audio
         audioQueue.async {
             guard (try? self.activateSession()) != nil else { return }
@@ -700,7 +718,7 @@ final class DictationService: ObservableObject {
             pressedAt = Date()
             nextFromApp = true
             startSession(listen: true, keep: false)
-            keepSession = false
+            keepSession = keyboardMinutes > 0  // Keep Music Playing: the session stays for the keyboard
         case .idle:
             nextFromApp = true
             startListening()
@@ -946,8 +964,8 @@ final class DictationService: ObservableObject {
     private func tick() {
         // Not left open in the background: an open session shows Hovir in the Dynamic Island (its Live Activity) the
         // whole time. The keyboard records on its own now (WebKit), and the Action Button opens a session per use.
-        if state == .idle, UIApplication.shared.applicationState != .active,
-           Date().timeIntervalSince(lastActivity) > Self.backgroundGrace {
+        if state == .idle, KeyboardSession.ends(idleFor: Date().timeIntervalSince(lastActivity), minutes: keyboardMinutes,
+                                                inFront: UIApplication.shared.applicationState == .active) {
             endSession("idle in the background")
             return
         }

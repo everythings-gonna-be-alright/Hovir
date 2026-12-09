@@ -740,6 +740,8 @@ private struct KeyboardSettings: View {
     @State private var confirmForget = false
     @State private var keyHaptics = Bridge.keyboardHaptics
     @State private var micGrey = Bridge.keyboardMicGrey
+    @State private var mic = Bridge.keyboardMic
+    @State private var stayReady = Bridge.keyboardStayReady
 
     var body: some View {
         SettingsPage("Keyboard", area: .amber,
@@ -749,6 +751,37 @@ private struct KeyboardSettings: View {
                 SettingsPicker("Layout", symbol: "keyboard.badge.ellipsis", color: SettingsTint.amber,
                                selection: Binding(get: { layout }, set: { layout = $0; Bridge.keyboardLayout = $0 })) {
                     ForEach(KeyboardLayout.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+            }
+
+            // how the keyboard's mic starts (KeyboardMic): every choice shown with what it costs, one tap to pick;
+            // With Music: how long the app's session stays for the keyboard, and what iOS shows meanwhile
+            SettingsSection("Recording Mode") {
+                ForEach(KeyboardMic.allCases, id: \.self) { mode in
+                    if mode != KeyboardMic.allCases.first { SettingsDivider() }
+                    SettingsChoice(title: mode.name, detail: mode.detail, symbol: mode.symbol, color: SettingsTint.amber,
+                                   selected: mic == mode) {
+                        withAnimation(.smooth(duration: 0.25)) { mic = mode }
+                        Bridge.keyboardMic = mode
+                        DictationService.shared.holdForKeyboard()
+                    }
+                }
+                if mic == .withMusic {
+                    SettingsDivider()
+                    SettingsPicker("Stay Ready", detail: "After you leave Hovir", symbol: "timer", color: SettingsTint.grey,
+                                   selection: Binding(get: { stayReady }, set: {
+                                       stayReady = $0
+                                       Bridge.keyboardStayReady = $0
+                                       DictationService.shared.holdForKeyboard()
+                                   })) {
+                        ForEach(KeyboardSession.durations, id: \.self) { m in
+                            Text(Duration.seconds(m * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))).tag(m)
+                        }
+                    }
+                }
+            } footer: {
+                if mic == .withMusic {
+                    Text("While Hovir is ready, iOS shows its Live Activity and the microphone indicator.")
                 }
             }
 

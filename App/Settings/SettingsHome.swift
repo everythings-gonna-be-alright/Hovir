@@ -615,23 +615,31 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
     }
 }
 
-/// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one.
+/// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one. `symbol`: its glyph too,
+/// in `color` on the chosen one and grey on the others (choices that differ in kind, each worth a picture).
 struct SettingsChoice: View {
     let title: String
     var detail: String? = nil
+    var symbol: String? = nil
+    var color: Color = SettingsTint.blue
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title.localized).foregroundStyle(.primary)
-                    if let detail { Text(detail.localized).font(.footnote).foregroundStyle(.secondary) }
+                if let symbol {
+                    SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: selected ? color : SettingsTint.grey)
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title.localized).foregroundStyle(.primary)
+                        if let detail { Text(detail.localized).font(.footnote).foregroundStyle(.secondary) }
+                    }
                 }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
             .settingsRow()

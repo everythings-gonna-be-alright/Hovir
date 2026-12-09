@@ -82,7 +82,7 @@ Set as environment variables (simulator: `SIMCTL_CHILD_NAME=value xcrun simctl l
 | `HOVIR_KB_PREVIEW=1 HOVIR_KB_STATE=recording` / `=finishing` | the keyboard drawn recording (a voice-like level) / finishing a message, in the preview field (a file in the App Group; launch the preview once without it to clear) |
 | `HOVIR_KB_PREVIEW=1 HOVIR_KEYS=classic` / `=glass` | the keyboards' keys flat (the default) / Liquid Glass, a style not offered in Settings (it stays set) |
 | `HOVIR_TAB=…`, `HOVIR_DEMO_HISTORY`, `HOVIR_DEMO_FEED`, `HOVIR_HISTORY_SELECT`, `HOVIR_LIGHT_LIVE=0.6`, `HOVIR_FAKE_TOGGLE`, `HOVIR_KB_PREVIEW` | screenshots: tab, demo content, states |
-| `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmark, telemetry A/B, the main screen's blue drift off (to measure its cost) |
+| `HOVIR_TEST_WAV`, `HOVIR_TTS_TEST`, `HOVIR_TTS_MAXLEN`, `HOVIR_MEMLOG`, `HOVIR_WEBMIC_BENCH` (`=cold`: a fresh page's first press), `HOVIR_SESSION_TEST=1`, `HOVIR_ORT_TELEMETRY_AB`, `HOVIR_SHADES=0` | diagnostics: audio through the recognizer, voice tests, memory log, keyboard mic benchmarks, whether the app's mic session leaves another app's music playing (`Documents/session-music.log`), telemetry A/B, the main screen's blue drift off (to measure its cost) |
 
 Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to its Documents on launch
 (`xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier com.mju5bgnrys.hovir --source Documents/kb-timing.log …`).
@@ -128,7 +128,20 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the
-  background. Don't keep sessions open "for the keyboard".
+  background. Don't keep sessions open "for the keyboard", except where the user chose it: Recording Mode › With Music.
+- The keyboard's mic and other apps' music (Settings › Keyboard › Recording Mode, `KeyboardMic` / `KeyboardSession`).
+  WebKit records in its own audio session: it stops other apps' music when it takes the mic, doesn't resume it, and
+  with AirPods moves them to headset mode (BluetoothHFP), 2-3 s at the press while music plays. Nothing the keyboard
+  sets on its own session reaches it (tried on an iPhone 16 Pro with AirPods, each without effect: mixWithOthers set
+  or active, `.bluetoothHighQualityRecording`, handing the audio back with notifyOthersOnDeactivation, closing the
+  page's mic at once, keeping the page after a hide, the iPhone's mic by deviceId: 3-5 s). So the modes: Standard
+  asks for the page's recording session ("play-and-record") as the keyboard appears only when nothing else plays
+  (first press ~70 ms; ~250 at the press, ~430 with "auto": `App/Debug/WebMicColdBench.swift`), so music plays on
+  until the press; Instant always at load (music stops as the keyboard appears); With Music dictates through the
+  app's session, which mixes with music (`App/Debug/SessionMusicTest.swift`: kept playing in every round), opened
+  whenever the app is in front and kept `Bridge.keyboardStayReady` minutes in the background after the last
+  dictation (`DictationService.holdForKeyboard`, `tick`). The keyboard's log (`kb-timing.log`) has each dictation's
+  route and each second's peak.
 - Natural voice runs on the CPU (GPU work is refused in the background, and memory: the app is killed above
   ~1.6 GB). Long text is chunked (`Supertonic` chunks of ≤ 500 characters).
 - Memory: on iOS's memory warning and on going to the background, `MemoryRelief` lets go of what isn't in use

@@ -45,6 +45,8 @@ final class BackgroundPlayback {
     func begin(_ controls: Controls) {
         self.controls = controls
         DictationService.playbackHold = true
+        // a session kept open for the keyboard (Keep Music Playing) gives way: reading owns the audio session
+        if DictationService.shared.state == .idle { DictationService.shared.endSession("reading aloud") }
         Speaker.shared.useAppAudioSession(true)
         if !active {
             let session = AVAudioSession.sharedInstance()

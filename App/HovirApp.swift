@@ -338,6 +338,12 @@ struct RootView: View {
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             if ProcessInfo.processInfo.environment["HOVIR_WEBMIC_BENCH"] == "cold" { WebMicColdBench.start(in: window) } else { WebMicBench.start(in: window) }
         }
+        // HOVIR_SESSION_TEST=1: which way of opening the app's mic session leaves another app's music playing
+        .task {
+            guard ProcessInfo.processInfo.environment["HOVIR_SESSION_TEST"] != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            SessionMusicTest.start()
+        }
         // the keyboard's mic timing log (App Group) copied to Documents, where devicectl can read it
         .task {
             if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
@@ -355,6 +361,7 @@ struct RootView: View {
             if scenePhase != .active { BackgroundPlayback.shared.leavingForeground() }
             guard scenePhase == .active else { return }
             service.prewarm()
+            service.holdForKeyboard()  // Keep Music Playing: the session open for the keyboard
             service.reloadLangs()
             NaturalVoice.shared.preload()
             HistoryStore.shared.importFromKeyboard()

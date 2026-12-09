@@ -588,6 +588,24 @@ extension Bridge {
         }
     }
 
+    private static var keyboardMicURL: URL { dir.appendingPathComponent("keyboard-mic.txt") }
+    private static var keyboardStayReadyURL: URL { dir.appendingPathComponent("keyboard-stay-ready.txt") }
+
+    /// Settings › Keyboard › Microphone: how the keyboard's mic starts (KeyboardMic).
+    static var keyboardMic: KeyboardMic {
+        get { KeyboardMic(rawValue: (try? String(contentsOf: keyboardMicURL, encoding: .utf8)) ?? "") ?? .standard }
+        set { try? newValue.rawValue.write(to: keyboardMicURL, atomically: true, encoding: .utf8) }
+    }
+
+    /// With Music: minutes the app's mic session stays open in the background after the last dictation.
+    static var keyboardStayReady: Int {
+        get { KeyboardSession.valid((try? String(contentsOf: keyboardStayReadyURL, encoding: .utf8)).flatMap { Int($0) } ?? 0) }
+        set { try? String(KeyboardSession.valid(newValue)).write(to: keyboardStayReadyURL, atomically: true, encoding: .utf8) }
+    }
+
+    /// minutes the app keeps its session for the keyboard (0: it doesn't)
+    static var keyboardSessionMinutes: Int { KeyboardSession.minutes(mic: keyboardMic, stayReady: keyboardStayReady) }
+
     private static var keyboardFieldURL: URL { dir.appendingPathComponent("keyboard-field.txt") }
 
     /// The kind of field the keyboard's mic was last tapped in (InputField's raw value; "": it didn't say), written
@@ -611,4 +629,67 @@ extension String {
     /// This English interface string in the user's language (the target's Localizable string catalog), for text
     /// built in code; SwiftUI literals (Text("…"), Button("…")) are looked up by themselves.
     var localized: String { NSLocalizedString(self, comment: "") }
+}
+
+/// Settings › Keyboard › Microphone: how the keyboard's mic starts.
+/// - standard: the keyboard records by itself (WebKit). Its recording session is asked for as the keyboard appears
+///   when nothing else plays (the first press ~70 ms), at the press when another app plays (its music goes on until
+///   then; the press takes 2-3 s with AirPods, iOS stopping the music and handing the mic over).
+/// - instant: asked for as the keyboard appears whatever plays: the press ~70 ms, but music stops as the keyboard
+///   appears.
+/// - withMusic: the keyboard dictates through the app's mic session, which mixes with music (WebKit's can't be made
+///   to, nor the music resumed after: measured with AirPods, App/Debug/SessionMusicTest.swift). The app opens its
+///   session whenever it's in front and keeps it in the background for keyboardStayReady minutes after the last
+///   dictation; its Live Activity and iOS's mic indicator show meanwhile. Without an open session, as standard.
+enum KeyboardMic: String, CaseIterable {
+    case standard, instant, withMusic
+
+    var name: String {
+        switch self {
+        case .standard: "Standard".localized
+        case .instant: "Instant".localized
+        case .withMusic: "With Music".localized
+        }
+    }
+
+    /// the choice's line under its name: what it costs
+    var detail: String {
+        switch self {
+        case .standard: "Music pauses when you dictate".localized
+        case .instant: "Fastest start, music pauses sooner".localized
+        case .withMusic: "Music keeps playing, open Hovir first".localized
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .standard: "mic.fill"
+        case .instant: "bolt.fill"
+        case .withMusic: "music.note"
+        }
+    }
+}
+
+enum KeyboardSession {
+    /// minutes offered for With Music
+    static let durations = [5, 15, 60]
+
+    static func valid(_ minutes: Int) -> Int { durations.contains(minutes) ? minutes : 15 }
+
+    /// minutes the app keeps its session open for the keyboard (0: it doesn't)
+    static func minutes(mic: KeyboardMic, stayReady: Int) -> Int { mic == .withMusic ? valid(stayReady) : 0 }
+
+    /// seconds an idle session stays open in the background after its last dictation (not kept: a quick follow-up)
+    static func backgroundGrace(minutes: Int) -> TimeInterval { minutes > 0 ? TimeInterval(minutes * 60) : 5 }
+
+    /// whether an idle session ends now
+    static func ends(idleFor: TimeInterval, minutes: Int, inFront: Bool) -> Bool {
+        !inFront && idleFor > backgroundGrace(minutes: minutes)
+    }
+
+    /// whether the keyboard's page asks for its recording session as it loads (else at the press)
+    static func preparesAtLoad(mic: KeyboardMic, appSessionOpen: Bool, otherAudioPlaying: Bool) -> Bool {
+        if appSessionOpen { return false }  // the press goes to the app; WebKit's session would cut in on it
+        return mic == .instant || !otherAudioPlaying
+    }
 }
