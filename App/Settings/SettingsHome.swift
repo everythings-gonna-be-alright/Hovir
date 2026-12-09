@@ -482,10 +482,17 @@ struct SettingsRowLabel: View {
     var color: Color = SettingsTint.blue
     var titleColor: Color = .primary
     var beta = false
+    /// a language's tag in the glyph's place (`SettingsBadge`; empty: `symbol` drawn in the tag's shape)
+    var badge: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
-            SettingsGlyph(symbol: symbol, color: color)
+            if let badge {
+                // 4 pt wider than a glyph: the text keeps its line with the rows around
+                SettingsBadge(text: badge.isEmpty ? nil : badge, symbol: symbol, tinted: true).padding(.trailing, -4)
+            } else {
+                SettingsGlyph(symbol: symbol, color: color)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title.localized).foregroundStyle(titleColor)
@@ -500,6 +507,29 @@ struct SettingsRowLabel: View {
             }
             .multilineTextAlignment(.leading)
         }
+    }
+}
+
+/// A language's tag: its short code in a small capsule ("UA"), or a symbol in the same shape (the globe: several
+/// languages). `tinted`: in the app's blue, where the tag is the row's value at a glance; else quiet, a label.
+struct SettingsBadge: View {
+    var text: String?
+    var symbol = "globe"
+    var tinted = false
+
+    var body: some View {
+        Group {
+            if let text {
+                Text(verbatim: text).font(.caption.weight(.bold)).monospaced()
+            } else {
+                Image(systemName: symbol).font(.system(size: 13, weight: .bold))
+            }
+        }
+        .foregroundStyle(tinted ? Color.brand : Color.primary)
+        .contentTransition(.opacity)
+        .frame(width: 34, height: 24)
+        .background((tinted ? Color.brand.opacity(0.14) : Color.primary.opacity(0.08)), in: .capsule)
+        .accessibilityHidden(true)
     }
 }
 
@@ -592,16 +622,19 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
     @Binding var selection: Selection
     @ViewBuilder var options: Options
 
-    init(_ title: String, detail: String? = nil, symbol: String, color: Color = SettingsTint.blue,
+    /// a language's tag in the glyph's place (`SettingsRowLabel.badge`)
+    var badge: String?
+
+    init(_ title: String, detail: String? = nil, symbol: String, color: Color = SettingsTint.blue, badge: String? = nil,
          selection: Binding<Selection>, @ViewBuilder options: () -> Options) {
-        self.title = title; self.detail = detail; self.symbol = symbol; self.color = color
+        self.title = title; self.detail = detail; self.symbol = symbol; self.color = color; self.badge = badge
         _selection = selection
         self.options = options()
     }
 
     var body: some View {
         HStack(spacing: Space.s) {
-            SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color)
+            SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color, badge: badge)
             Spacer(minLength: Space.s)
             Picker(selection: $selection) { options } label: { Text(title.localized) }
                 .pickerStyle(.menu)

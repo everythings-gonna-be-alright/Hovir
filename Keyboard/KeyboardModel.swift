@@ -408,7 +408,7 @@ final class KeyboardModel: ObservableObject {
     }
 
     /// Always on for the gestures (trackpad, swipes): they have no sound to confirm them.
-    /// this keyboard's own language (Settings › Available Keyboards, or a tap on the Voice Only keyboard's tag);
+    /// this keyboard's own language (Settings › Keyboard › Language per Keyboard, or a tap on the Voice Only keyboard's tag);
     /// nil: Multilang. Published: the tag redraws
     @Published var fixedLanguage: String? = keyboardFixedLanguage
 
