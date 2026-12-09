@@ -767,17 +767,16 @@ private struct KeyboardSettings: View {
                     }
                 }
                 if mic == .withMusic {
-                    SettingsDivider()
-                    SettingsPicker("Stay Ready", detail: "After you leave Hovir", symbol: "timer", color: SettingsTint.grey,
-                                   selection: Binding(get: { stayReady }, set: {
-                                       stayReady = $0
-                                       Bridge.keyboardStayReady = $0
-                                       DictationService.shared.holdForKeyboard()
-                                   })) {
-                        ForEach(KeyboardSession.durations, id: \.self) { m in
-                            Text(Duration.seconds(m * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))).tag(m)
-                        }
+                    // With Music's own setting: how long the app's session stays after the app is left
+                    SettingsSegments(title: "Stay ready after leaving Hovir", values: KeyboardSession.durations,
+                                     selection: Binding(get: { stayReady }, set: {
+                                         stayReady = $0
+                                         Bridge.keyboardStayReady = $0
+                                         DictationService.shared.holdForKeyboard()
+                                     })) { m in
+                        Duration.seconds(m * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
                     }
+                    .transition(.opacity)
                 }
             }
 

@@ -615,6 +615,30 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
     }
 }
 
+/// A chosen row's own setting, right under it and in line with its text: no glyph and no line between, so it reads
+/// as part of the row above. A short label and its few values side by side, one tap each.
+struct SettingsSegments<Selection: Hashable>: View {
+    let title: String
+    let values: [Selection]
+    @Binding var selection: Selection
+    let label: (Selection) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.localized).font(.footnote).foregroundStyle(.secondary)
+            Picker(title.localized, selection: $selection) {
+                ForEach(values, id: \.self) { Text(label($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .padding(.leading, SettingsRowLabel.textInset)
+        .padding(.trailing, 16)
+        .padding(.top, 2)
+        .padding(.bottom, 14)
+    }
+}
+
 /// A picker's option that is a colour: a dot of that colour beside its name, in the menu and on the row. (A menu
 /// tints symbols like its text, so the dot is an image that keeps its own colour.)
 struct SettingsColorOption: View {
