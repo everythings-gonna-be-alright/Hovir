@@ -35830,284 +35830,284 @@
         }
       }
     },
-    "Mic starts when you press. Usually at once, sometimes about 1 s, with music up to 3 s.": {
+    "Mic starts at the press, sometimes in 1 s": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Мікрофон вмикається після натискання. Зазвичай одразу, іноді близько 1 с, з музикою до 3 с."
+            "value": "Старт після натискання, іноді до 1 с"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El micrófono se activa al pulsar. Normalmente al instante, a veces en 1 s aprox., con música hasta 3 s."
+            "value": "Empieza al pulsar, a veces en 1 s"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il microfono si attiva al tocco. Di solito subito, a volte in circa 1 s, con musica fino a 3 s."
+            "value": "Parte al tocco, a volte in 1 s"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O microfone liga ao tocar. Normalmente na hora, às vezes em cerca de 1 s, com música até 3 s."
+            "value": "Começa ao tocar, às vezes em 1 s"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O microfone liga ao tocar. Normalmente de imediato, por vezes em cerca de 1 s, com música até 3 s."
+            "value": "Começa ao tocar, por vezes em 1 s"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le micro s’active à l’appui. En général aussitôt, parfois en 1 s environ, avec musique jusqu’à 3 s."
+            "value": "Démarre à l’appui, parfois en 1 s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Mikrofon startet beim Tippen. Meist sofort, manchmal nach etwa 1 s, mit Musik nach bis zu 3 s."
+            "value": "Start beim Tippen, manchmal nach 1 s"
           }
         }
       }
     },
-    "Music pauses and doesn't resume on its own.": {
+    "Music pauses, doesn't resume": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Музика зупиняється й сама не відновлюється."
+            "value": "Музика зупиняється, сама не відновиться"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La música se pausa y no se reanuda sola."
+            "value": "La música se pausa y no se reanuda"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La musica va in pausa e non riprende da sola."
+            "value": "La musica va in pausa e non riprende"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A música pausa e não retoma sozinha."
+            "value": "A música pausa e não retoma"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A música pausa e não retoma sozinha."
+            "value": "A música pausa e não retoma"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La musique se met en pause et ne reprend pas seule."
+            "value": "La musique se met en pause, sans reprise"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Musik pausiert und läuft nicht von selbst weiter."
+            "value": "Musik pausiert, läuft nicht weiter"
           }
         }
       }
     },
-    "Mic starts with the keyboard, as it opens, not at the press. Recording begins at once.": {
+    "Mic starts with the keyboard, no wait": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Мікрофон вмикається разом із клавіатурою, щойно вона відкриється, а не після натискання. Запис починається одразу."
+            "value": "Старт разом із клавіатурою, без очікування"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El micrófono se activa con el teclado, al abrirse, no al pulsar. La grabación empieza al instante."
+            "value": "Empieza con el teclado, sin espera"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il microfono si attiva con la tastiera, appena si apre, non al tocco. La registrazione parte subito."
+            "value": "Parte con la tastiera, senza attesa"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O microfone liga com o teclado, assim que ele abre, não ao tocar. A gravação começa na hora."
+            "value": "Começa com o teclado, sem espera"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O microfone liga com o teclado, assim que este abre, não ao tocar. A gravação começa de imediato."
+            "value": "Começa com o teclado, sem espera"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le micro s’active avec le clavier, dès son ouverture, et non à l’appui. L’enregistrement démarre aussitôt."
+            "value": "Démarre avec le clavier, sans attente"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Mikrofon startet mit der Tastatur, sobald sie erscheint, nicht erst beim Tippen. Die Aufnahme beginnt sofort."
+            "value": "Start mit der Tastatur, ohne Warten"
           }
         }
       }
     },
-    "While the keyboard is open, music is paused and the mic indicator is on.": {
+    "Music pauses, mic indicator stays on": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поки клавіатура відкрита, музика на паузі, а індикатор мікрофона світиться."
+            "value": "Музика на паузі, індикатор мікрофона світиться"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con el teclado abierto, la música queda en pausa y el indicador del micrófono, encendido."
+            "value": "Música en pausa, indicador del micrófono encendido"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con la tastiera aperta la musica è in pausa e l’indicatore del microfono è acceso."
+            "value": "Musica in pausa, indicatore del microfono acceso"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Com o teclado aberto, a música fica pausada e o indicador do microfone, aceso."
+            "value": "Música pausada, indicador do microfone aceso"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Com o teclado aberto, a música fica em pausa e o indicador do microfone, aceso."
+            "value": "Música em pausa, indicador do microfone aceso"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clavier ouvert, la musique est en pause et l’indicateur du micro est allumé."
+            "value": "Musique en pause, indicateur du micro allumé"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei offener Tastatur ist die Musik pausiert und die Mikrofonanzeige an."
+            "value": "Musik pausiert, Mikrofonanzeige bleibt an"
           }
         }
       }
     },
-    "The Hovir app records for the keyboard. Starts in about 0.1 s, music keeps playing.": {
+    "Hovir app records, music keeps playing": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для клавіатури записує застосунок Hovir. Старт приблизно за 0,1 с, музика грає далі."
+            "value": "Записує застосунок Hovir, музика грає далі"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La app Hovir graba para el teclado. Empieza en unos 0,1 s y la música sigue."
+            "value": "Graba la app Hovir, la música sigue"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Hovir registra per la tastiera. Parte in circa 0,1 s e la musica continua."
+            "value": "Registra l’app Hovir, la musica continua"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Hovir grava para o teclado. Começa em cerca de 0,1 s e a música continua."
+            "value": "O app Hovir grava, a música continua"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A app Hovir grava para o teclado. Começa em cerca de 0,1 s e a música continua."
+            "value": "A app Hovir grava, a música continua"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Hovir enregistre pour le clavier. Démarre en 0,1 s environ, la musique continue."
+            "value": "L’app Hovir enregistre, la musique continue"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Hovir-App nimmt für die Tastatur auf. Start in etwa 0,1 s, die Musik läuft weiter."
+            "value": "Die Hovir-App nimmt auf, Musik läuft weiter"
           }
         }
       }
     },
-    "Open Hovir first. Its Live Activity and the mic indicator show while it's ready.": {
+    "Open Hovir first, mic indicator stays on": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спершу відкрийте Hovir. Поки він напоготові, видно його Live Activity та індикатор мікрофона."
+            "value": "Спершу відкрийте Hovir, індикатор мікрофона світиться"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Hovir primero. Mientras está listo, se ven su actividad en directo y el indicador del micrófono."
+            "value": "Abre Hovir primero; indicador del micrófono encendido"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri prima Hovir. Finché è pronto si vedono la sua attività in tempo reale e l’indicatore del microfono."
+            "value": "Apri prima Hovir; indicatore del microfono acceso"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra o Hovir primeiro. Enquanto ele está pronto, aparecem a Atividade ao Vivo e o indicador do microfone."
+            "value": "Abra o Hovir primeiro; indicador do microfone aceso"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra primeiro o Hovir. Enquanto está pronto, aparecem a Atividade em Direto e o indicador do microfone."
+            "value": "Abra primeiro o Hovir; indicador do microfone aceso"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez d’abord Hovir. Tant qu’il est prêt, son activité en direct et l’indicateur du micro s’affichent."
+            "value": "Ouvrez d’abord Hovir ; indicateur du micro allumé"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zuerst Hovir öffnen. Solange Hovir bereit ist, erscheinen seine Live-Aktivität und die Mikrofonanzeige."
+            "value": "Zuerst Hovir öffnen; Mikrofonanzeige bleibt an"
           }
         }
       }
