@@ -111,7 +111,7 @@ enum Bridge {
     static var typingLanguagesAll: [String] { offeredLanguages.map(\.code).filter { !$0.isEmpty } }
 
     /// (a keyboard set to Multilang; one set to a language keeps it). Only those chosen in
-    /// Settings › Keyboard › Languages; never none.
+    /// Settings › Keyboard › Multilang Languages; never none.
     static var typingLanguages: [String] {
         let all = offeredLanguages.map(\.code).filter { !$0.isEmpty }
         let chosen = keyboardLanguages ?? Set(defaultKeyboardLanguages(preferred: Locale.preferredLanguages, offered: all))

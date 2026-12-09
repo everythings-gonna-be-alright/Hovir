@@ -38,7 +38,7 @@ final class SpeechModelStore: ObservableObject {
                 try await Task.detached { try Gunzip.file(tmp, to: part) }.value
                 // the multilingual keyboard doesn't get all the new languages (too many at once): the iPhone's own
                 // joins it (with English) if this download brought it; the others are switched on in Settings ›
-                // Keyboard › Languages. Pinned before the model lands; a set chosen by hand stays as it is.
+                // Keyboard › Multilang Languages. Pinned before the model lands; a set chosen by hand stays as it is.
                 Bridge.keyboardLanguages = Bridge.keyboardLanguagesAfterDownload(
                     chosen: Bridge.keyboardLanguages, preferred: Locale.preferredLanguages,
                     offered: Bridge.typingLanguagesAll, downloaded: m.languages)

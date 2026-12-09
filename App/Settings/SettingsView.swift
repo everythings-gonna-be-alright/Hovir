@@ -742,6 +742,12 @@ private struct KeyboardSettings: View {
     @State private var micGrey = Bridge.keyboardMicGrey
     @State private var mic = Bridge.keyboardMic
     @State private var stayReady = Bridge.keyboardStayReady
+    /// each keyboard's language, or Multilang
+    @State private var primary = Bridge.keyboardLanguage(slot: "primary")
+    @State private var secondary = Bridge.keyboardLanguage(slot: "secondary")
+
+    /// a keyboard set to Multilang: only then is there a list of languages to choose
+    private var multilang: Bool { primary == Bridge.multiSlot || secondary == Bridge.multiSlot }
 
     var body: some View {
         SettingsPage("Keyboard", area: .amber,
@@ -780,8 +786,24 @@ private struct KeyboardSettings: View {
                 }
             }
 
-            if layout == .full {
+            // the two keyboards iOS lists for Hovir, each a language chosen here or Multilang; add whichever you
+            // like in iOS Settings › Keyboards and switch with the globe
+            SettingsSection("Language per Keyboard") {
+                SlotKeyboardRow(name: "Hovir Primary", slot: "primary", lang: $primary)
+                SettingsDivider()
+                SlotKeyboardRow(name: "Hovir Secondary", slot: "secondary", lang: $secondary)
+            } footer: {
+                Text("Add them in iOS Settings › General › Keyboard.")
+            }
+
+            // Multilang's languages, right under the choice that needs them, and only while a keyboard is Multilang
+            // (the full keyboard: its space bar switches between them)
+            if layout == .full && multilang {
                 KeyboardLanguagesSection()
+                    .transition(.opacity)
+            }
+
+            if layout == .full {
 
                 SettingsSection {
                     SettingsPicker("Mic Key Color", symbol: "paintpalette.fill", color: SettingsTint.grey,
@@ -821,21 +843,11 @@ private struct KeyboardSettings: View {
                     }
                 }
             }
-
-            // the two keyboards iOS lists for Hovir, each a language chosen here or Multilang; add whichever you
-            // like in iOS Settings › Keyboards and switch with the globe
-            SettingsSection("Language per Keyboard") {
-                SlotKeyboardRow(name: "Hovir Primary", slot: "primary")
-                SettingsDivider()
-                SlotKeyboardRow(name: "Hovir Secondary", slot: "secondary")
-            } footer: {
-                Text("Add them in iOS Settings › General › Keyboard.")
-            }
         }
     }
 }
 
-/// Settings › Keyboard › Languages: which languages a keyboard set to Multilang switches between (a swipe of the space bar),
+/// Settings › Keyboard › Multilang Languages: which languages a keyboard set to Multilang switches between (a swipe of the space bar),
 /// from Ukrainian, English and the downloaded ones. At least one stays on; a language still to download links
 /// to Dictation's More Languages.
 private struct KeyboardLanguagesSection: View {
@@ -855,7 +867,7 @@ private struct KeyboardLanguagesSection: View {
     var body: some View {
         let on = available.filter(chosen.contains)
         let shown = showAll ? available : Array(available.prefix(3))
-        SettingsSection("Languages") {
+        SettingsSection("Multilang Languages") {
             // three (the ones on first), the rest behind Show More
             ForEach(shown, id: \.self) { code in
                 if code != shown.first { SettingsDivider(inset: 16) }
@@ -1022,7 +1034,7 @@ struct AcknowledgementsView: View {
 private struct SlotKeyboardRow: View {
     let name: String
     let slot: String
-    @State private var lang = ""
+    @Binding var lang: String
 
     private var multi: Bool { lang == Bridge.multiSlot }
 
@@ -1030,13 +1042,12 @@ private struct SlotKeyboardRow: View {
         SettingsPicker(name, detail: multi ? "Several languages" : "One language",
                        symbol: "globe", badge: multi || lang.isEmpty ? "" : Bridge.shortName(lang),
                        selection: Binding(get: { lang }, set: { v in
-                           withAnimation(.smooth(duration: 0.2)) { lang = v }
+                           withAnimation(.smooth(duration: 0.25)) { lang = v }
                            Bridge.setKeyboardLanguage(v, slot: slot)
                        })) {
             ForEach(Bridge.typingLanguagesAll, id: \.self) { Text(verbatim: Bridge.languageName($0)).tag($0) }
-            // or Multilang: the languages above, swiped on the space bar
+            // or Multilang: the languages listed under this section, swiped on the space bar
             Text("Multilang").tag(Bridge.multiSlot)
         }
-        .onAppear { lang = Bridge.keyboardLanguage(slot: slot) }
     }
 }
