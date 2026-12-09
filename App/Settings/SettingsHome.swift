@@ -636,10 +636,13 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
         HStack(spacing: Space.s) {
             SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: color, badge: badge)
             Spacer(minLength: Space.s)
+            // the menu at its own width, the label the rest: measured once, at the width it's drawn at (a menu
+            // sized by the HStack's rounds left the row taller than its text, a gap under it)
             Picker(selection: $selection) { options } label: { Text(title.localized) }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .tint(.secondary)
+                .fixedSize()
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
