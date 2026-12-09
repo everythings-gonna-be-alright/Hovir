@@ -755,7 +755,7 @@ private struct KeyboardSettings: View {
             }
 
             // how the keyboard's mic starts (KeyboardMic): every choice shown with what it costs, one tap to pick;
-            // With Music: how long the app's session stays for the keyboard, and what iOS shows meanwhile
+            // Through App: how long the app's session stays for the keyboard, and what iOS shows meanwhile
             SettingsSection("Recording Mode") {
                 ForEach(KeyboardMic.allCases, id: \.self) { mode in
                     if mode != KeyboardMic.allCases.first { SettingsDivider() }
@@ -767,7 +767,7 @@ private struct KeyboardSettings: View {
                     }
                 }
                 if mic == .withMusic {
-                    // With Music's own setting: how long the app's session stays after the app is left
+                    // Through App's own setting: how long the app's session stays after the app is left
                     SettingsSegments(title: "Stay ready after leaving Hovir", values: KeyboardSession.durations,
                                      selection: Binding(get: { stayReady }, set: {
                                          stayReady = $0

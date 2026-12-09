@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Hovir
 
-/// Settings › Keyboard › Microphone: Standard, Instant, With Music.
+/// Settings › Keyboard › Recording Mode: Standard, Instant, Through App.
 struct KeyboardSessionTests {
     @Test func onlyWithMusicKeepsTheAppsSession() {
         #expect(KeyboardSession.minutes(mic: .standard, stayReady: 60) == 0)

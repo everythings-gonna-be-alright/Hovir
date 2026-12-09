@@ -221,7 +221,7 @@ final class KeyboardModel: ObservableObject {
         shared = s
         settlePending()
         #if DEBUG
-        // Recording Mode › With Music: how long the app took to start listening after the press (kb-timing.log)
+        // Recording Mode › Through App: how long the app took to start listening after the press (kb-timing.log)
         if appAskedAt > 0, s.alive, s.state == "listening" {
             let ms = (CACurrentMediaTime() - appAskedAt) * 1000
             appAskedAt = 0

@@ -597,7 +597,7 @@ extension Bridge {
         set { try? newValue.rawValue.write(to: keyboardMicURL, atomically: true, encoding: .utf8) }
     }
 
-    /// With Music: minutes the app's mic session stays open in the background after the last dictation.
+    /// Through App: minutes the app's mic session stays open in the background after the last dictation.
     static var keyboardStayReady: Int {
         get { KeyboardSession.valid((try? String(contentsOf: keyboardStayReadyURL, encoding: .utf8)).flatMap { Int($0) } ?? 0) }
         set { try? String(KeyboardSession.valid(newValue)).write(to: keyboardStayReadyURL, atomically: true, encoding: .utf8) }
@@ -648,7 +648,7 @@ enum KeyboardMic: String, CaseIterable {
         switch self {
         case .standard: "Standard".localized
         case .instant: "Instant".localized
-        case .withMusic: "With Music".localized
+        case .withMusic: "Through App".localized
         }
     }
 
@@ -682,7 +682,7 @@ enum KeyboardMic: String, CaseIterable {
 }
 
 enum KeyboardSession {
-    /// minutes offered for With Music
+    /// minutes offered for Through App
     static let durations = [5, 15, 60]
 
     static func valid(_ minutes: Int) -> Int { durations.contains(minutes) ? minutes : 15 }

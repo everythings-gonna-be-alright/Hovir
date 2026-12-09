@@ -128,7 +128,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - The keyboard extension can't record: its mic and tinyasr run in WebKit's process (`Keyboard/Web/engine.html`,
   WebAssembly). Keep WebKit's audio suspended while idle, or iOS shows Hovir as playing audio.
 - An open app mic session shows a Live Activity; `DictationService` ends idle sessions 5 s after going to the
-  background. Don't keep sessions open "for the keyboard", except where the user chose it: Recording Mode › With Music.
+  background. Don't keep sessions open "for the keyboard", except where the user chose it: Recording Mode › Through App.
 - The keyboard's mic and other apps' music (Settings › Keyboard › Recording Mode, `KeyboardMic` / `KeyboardSession`).
   WebKit records in its own audio session: it stops other apps' music when it takes the mic, doesn't resume it, and
   with AirPods moves them to headset mode (BluetoothHFP), 2-3 s at the press while music plays. Nothing the keyboard
@@ -140,7 +140,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   until the press; Instant opens the mic itself as the keyboard appears and keeps it while it's up
   (`KeyboardSession.keepsMicOpen`, the page's `engine.keepOpen`: no "Starting…", nothing recorded until the press;
   music stops and iOS's mic indicator shows as the keyboard appears, the one case WebKit's audio isn't suspended
-  while idle); With Music dictates through the
+  while idle); Through App dictates through the
   app's session, which mixes with music (`App/Debug/SessionMusicTest.swift`: kept playing in every round), opened
   whenever the app is in front and kept `Bridge.keyboardStayReady` minutes in the background after the last
   dictation (`DictationService.holdForKeyboard`, `tick`). The keyboard's log (`kb-timing.log`) has each dictation's
