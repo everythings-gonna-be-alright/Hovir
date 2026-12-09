@@ -635,8 +635,8 @@ extension String {
 /// - standard: the keyboard records by itself (WebKit). Its recording session is asked for as the keyboard appears
 ///   when nothing else plays (the first press ~70 ms), at the press when another app plays (its music goes on until
 ///   then; the press takes 2-3 s with AirPods, iOS stopping the music and handing the mic over).
-/// - instant: asked for as the keyboard appears whatever plays: the press ~70 ms, but music stops as the keyboard
-///   appears.
+/// - instant: the mic itself opened as the keyboard appears and kept open while it's up (nothing recorded until the
+///   press): the press starts at once (~0.02 s), but music stops and iOS's mic indicator shows as the keyboard appears.
 /// - withMusic: the keyboard dictates through the app's mic session, which mixes with music (WebKit's can't be made
 ///   to, nor the music resumed after: measured with AirPods, App/Debug/SessionMusicTest.swift). The app opens its
 ///   session whenever it's in front and keeps it in the background for keyboardStayReady minutes after the last
@@ -652,12 +652,23 @@ enum KeyboardMic: String, CaseIterable {
         }
     }
 
-    /// the choice's line under its name: what it costs
-    var detail: String {
+    /// when the mic starts and how fast, in plain words. Measured on an iPhone 16 Pro (kb-timing.log): Standard's
+    /// first press after the keyboard appears 0.07 s, a later fresh mic ~0.2 s, with AirPods ~0.8 s, with music in
+    /// AirPods 0.85-2.8 s; a mic already open (Instant) ~0.02 s
+    var speed: String {
         switch self {
-        case .standard: "Music pauses when you dictate".localized
-        case .instant: "Fastest start, music pauses sooner".localized
-        case .withMusic: "Music keeps playing, open Hovir first".localized
+        case .standard: "Mic starts when you press. Usually at once, sometimes about 1 s, with music up to 3 s.".localized
+        case .instant: "Mic starts with the keyboard, as it opens, not at the press. Recording begins at once.".localized
+        case .withMusic: "The Hovir app records for the keyboard. Starts in about 0.1 s, music keeps playing.".localized
+        }
+    }
+
+    /// what it costs
+    var drawback: String {
+        switch self {
+        case .standard: "Music pauses and doesn't resume on its own.".localized
+        case .instant: "While the keyboard is open, music is paused and the mic indicator is on.".localized
+        case .withMusic: "Open Hovir first. Its Live Activity and the mic indicator show while it's ready.".localized
         }
     }
 
@@ -691,5 +702,12 @@ enum KeyboardSession {
     static func preparesAtLoad(mic: KeyboardMic, appSessionOpen: Bool, otherAudioPlaying: Bool) -> Bool {
         if appSessionOpen { return false }  // the press goes to the app; WebKit's session would cut in on it
         return mic == .instant || !otherAudioPlaying
+    }
+
+    /// whether the keyboard's page opens the mic as the keyboard appears and keeps it open while it's up (nothing is
+    /// recorded until the press: the press then starts in ~0.02 s, with no "Starting…"; iOS's mic indicator shows
+    /// the whole time)
+    static func keepsMicOpen(mic: KeyboardMic, appSessionOpen: Bool) -> Bool {
+        mic == .instant && !appSessionOpen
     }
 }

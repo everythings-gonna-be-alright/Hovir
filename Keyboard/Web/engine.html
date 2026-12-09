@@ -355,15 +355,22 @@ const engine = {
       // (a video: resume() hung, and the first press waited 3 s for it). A fresh one now, while nothing waits on it
       if (audio && audio.ctx.state === "suspended" && !mic && !held && !opening && !starting) engine.resetAudio();
       await engine.ensureAudio();
-      engine.rest();
+      // Instant (Settings › Keyboard › Recording Mode): the mic opened now and kept while the keyboard is up, so a
+      // press starts at once (a held stream: ~0.02 s) with no "Starting…". Nothing is recorded until the press
+      // (buffers are dropped while no dictation runs); iOS shows its mic indicator the whole time.
+      if (engine.keepOpen) engine.prewarm(); else engine.rest();
     } catch (e) {}
   },
+  keepOpen: false,
   // nothing is dictating or about to: suspend the context, so iOS shows no audio activity
   rest() {
     if (!mic && !held && !opening && !starting && audio && audio.ctx.state === "running") audio.ctx.suspend();
   },
-  // the keyboard went away: let the context sleep
-  sleep() { engine.rest(); },
+  // the keyboard went away: let the context sleep (Instant's kept mic closed first)
+  sleep() {
+    if (engine.keepOpen && held && !mic) { clearTimeout(held.timer); held.stream.getTracks().forEach(t => t.stop()); held = null; }
+    engine.rest();
+  },
   // finger down on the mic: start opening it and waking the context now (released without dictating: both go
   // back to rest after a couple of seconds)
   prewarm() {
@@ -453,7 +460,8 @@ const engine = {
   // the mic kept open a few seconds after a stop (or a touch without a press), then closed
   hold(stream, ms = 2000) {
     if (held) { clearTimeout(held.timer); if (held.stream !== stream) held.stream.getTracks().forEach(t => t.stop()); }
-    held = { stream, timer: setTimeout(() => {
+    // Instant: kept until the keyboard goes, no timer
+    held = { stream, timer: engine.keepOpen ? null : setTimeout(() => {
       if (held) { held.stream.getTracks().forEach(t => t.stop()); held = null; }
       engine.rest();
     }, ms) };

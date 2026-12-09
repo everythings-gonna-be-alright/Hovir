@@ -178,7 +178,11 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             let mic = Bridge.keyboardMic
             let appOpen = Bridge.load().alive
             let playing = AVAudioSession.sharedInstance().isOtherAudioPlaying
-            if KeyboardSession.preparesAtLoad(mic: mic, appSessionOpen: appOpen, otherAudioPlaying: playing) {
+            if KeyboardSession.keepsMicOpen(mic: mic, appSessionOpen: appOpen) {
+                // Instant: the mic opens with the keyboard (engine.wake) and stays open while it's up
+                webView.evaluateJavaScript("engine.keepOpen = true; engine.recordingSession()")
+                debugLog("instant: the mic opens with the keyboard")
+            } else if KeyboardSession.preparesAtLoad(mic: mic, appSessionOpen: appOpen, otherAudioPlaying: playing) {
                 webView.evaluateJavaScript("engine.recordingSession()")
             } else {
                 debugLog("recording session waits for the press (mic \(mic.rawValue), app session \(appOpen ? 1 : 0), other audio \(playing ? 1 : 0))")

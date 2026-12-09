@@ -759,8 +759,8 @@ private struct KeyboardSettings: View {
             SettingsSection("Recording Mode") {
                 ForEach(KeyboardMic.allCases, id: \.self) { mode in
                     if mode != KeyboardMic.allCases.first { SettingsDivider() }
-                    SettingsChoice(title: mode.name, detail: mode.detail, symbol: mode.symbol, color: SettingsTint.amber,
-                                   selected: mic == mode) {
+                    SettingsChoice(title: mode.name, symbol: mode.symbol, color: SettingsTint.amber,
+                                   speed: mode.speed, drawback: mode.drawback, selected: mic == mode) {
                         withAnimation(.smooth(duration: 0.25)) { mic = mode }
                         Bridge.keyboardMic = mode
                         DictationService.shared.holdForKeyboard()
@@ -778,10 +778,6 @@ private struct KeyboardSettings: View {
                             Text(Duration.seconds(m * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))).tag(m)
                         }
                     }
-                }
-            } footer: {
-                if mic == .withMusic {
-                    Text("While Hovir is ready, iOS shows its Live Activity and the microphone indicator.")
                 }
             }
 

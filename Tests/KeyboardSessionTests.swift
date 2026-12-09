@@ -45,4 +45,12 @@ struct KeyboardSessionTests {
         #expect(KeyboardSession.preparesAtLoad(mic: .withMusic, appSessionOpen: false, otherAudioPlaying: false))
         #expect(!KeyboardSession.preparesAtLoad(mic: .withMusic, appSessionOpen: false, otherAudioPlaying: true))
     }
+
+    @Test func onlyInstantOpensTheMicWithTheKeyboard() {
+        #expect(KeyboardSession.keepsMicOpen(mic: .instant, appSessionOpen: false))
+        #expect(!KeyboardSession.keepsMicOpen(mic: .standard, appSessionOpen: false))
+        #expect(!KeyboardSession.keepsMicOpen(mic: .withMusic, appSessionOpen: false))
+        // the app's session is open: the press goes to it, the keyboard's own mic stays closed
+        #expect(!KeyboardSession.keepsMicOpen(mic: .instant, appSessionOpen: true))
+    }
 }

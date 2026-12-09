@@ -137,7 +137,10 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
   page's mic at once, keeping the page after a hide, the iPhone's mic by deviceId: 3-5 s). So the modes: Standard
   asks for the page's recording session ("play-and-record") as the keyboard appears only when nothing else plays
   (first press ~70 ms; ~250 at the press, ~430 with "auto": `App/Debug/WebMicColdBench.swift`), so music plays on
-  until the press; Instant always at load (music stops as the keyboard appears); With Music dictates through the
+  until the press; Instant opens the mic itself as the keyboard appears and keeps it while it's up
+  (`KeyboardSession.keepsMicOpen`, the page's `engine.keepOpen`: no "Starting…", nothing recorded until the press;
+  music stops and iOS's mic indicator shows as the keyboard appears, the one case WebKit's audio isn't suspended
+  while idle); With Music dictates through the
   app's session, which mixes with music (`App/Debug/SessionMusicTest.swift`: kept playing in every round), opened
   whenever the app is in front and kept `Bridge.keyboardStayReady` minutes in the background after the last
   dictation (`DictationService.holdForKeyboard`, `tick`). The keyboard's log (`kb-timing.log`) has each dictation's

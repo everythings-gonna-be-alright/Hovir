@@ -220,6 +220,18 @@ final class KeyboardModel: ObservableObject {
         let s = Bridge.load()
         shared = s
         settlePending()
+        #if DEBUG
+        // Recording Mode › With Music: how long the app took to start listening after the press (kb-timing.log)
+        if appAskedAt > 0, s.alive, s.state == "listening" {
+            let ms = (CACurrentMediaTime() - appAskedAt) * 1000
+            appAskedAt = 0
+            if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Bridge.appGroup) {
+                let url = dir.appendingPathComponent("kb-timing.log")
+                let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+                try? (old + "\(Date()) app session: start→listening \(Int(ms)) ms\n").write(to: url, atomically: true, encoding: .utf8)
+            }
+        }
+        #endif
         if s.utterance != utterance {
             utterance = s.utterance
             inserted = 0
@@ -294,6 +306,7 @@ final class KeyboardModel: ObservableObject {
         if shared.alive && shared.state == "idle" {
             showPending()
             startedInApp = true
+            appAskedAt = CACurrentMediaTime()
             Bridge.post(.start)
             return
         }
@@ -826,6 +839,8 @@ final class KeyboardModel: ObservableObject {
     /// the message before the recording that just started, and where that recording runs
     private var previousSession = ("", false)
     private var startedInApp = false
+    /// when the app's session was asked to listen (DEBUG timing)
+    private var appAskedAt: CFTimeInterval = 0
     /// the recording a hold started was cancelled for the redo menu: whatever it still delivers isn't typed
     private var discarding = false
     /// Apple Intelligence is rewriting the held message (the mic key shows it).

@@ -617,26 +617,30 @@ struct SettingsPicker<Selection: Hashable, Options: View>: View {
 
 /// One of a card's choices (only one is chosen): its name, a blue tick on the chosen one. `symbol`: its glyph too,
 /// in `color` on the chosen one and grey on the others (choices that differ in kind, each worth a picture).
+/// `speed` and `drawback`: two lines in place of `detail`, each with its small sign (how fast, what it costs), for
+/// choices that trade one for the other.
 struct SettingsChoice: View {
     let title: String
     var detail: String? = nil
     var symbol: String? = nil
     var color: Color = SettingsTint.blue
+    var speed: String? = nil
+    var drawback: String? = nil
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                if let symbol {
-                    SettingsRowLabel(title: title, detail: detail, symbol: symbol, color: selected ? color : SettingsTint.grey)
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title.localized).foregroundStyle(.primary)
-                        if let detail { Text(detail.localized).font(.footnote).foregroundStyle(.secondary) }
-                    }
+            HStack(spacing: 14) {
+                if let symbol { SettingsGlyph(symbol: symbol, color: selected ? color : SettingsTint.grey) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title.localized).foregroundStyle(.primary)
+                    if let detail { Text(detail.localized).font(.footnote).foregroundStyle(.secondary) }
+                    if let speed { note(speed, sign: "timer") }
+                    if let drawback { note(drawback, sign: "minus.circle") }
                 }
-                Spacer()
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
                 if selected {
                     Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
                         .transition(.scale.combined(with: .opacity))
@@ -646,6 +650,15 @@ struct SettingsChoice: View {
         }
         .buttonStyle(SettingsRowPress())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func note(_ text: String, sign: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: sign).font(.caption2.weight(.semibold)).frame(width: 13)
+            Text(text.localized).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
     }
 }
 
