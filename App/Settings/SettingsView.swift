@@ -22,6 +22,7 @@ struct SettingsView: View {
     @State private var debugHistory = false
     @State private var debugMemos = false
     @State private var debugPronunciation = false
+    @State private var debugLearned = false
     #endif
 
     var body: some View {
@@ -99,7 +100,7 @@ struct SettingsView: View {
             // the page's title says whose settings these are (App Review 5.2.5); the tab stays "Settings"
             .settingsTitle("Hovir Settings", inIntro: false)
             #if DEBUG
-            // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos|pronunciation: open that page (simulator screenshots; with HOVIR_TAB=settings)
+            // HOVIR_SETTINGS=translation|keyboard|voice|dictation|history|memos|pronunciation|learned: open that page (simulator screenshots; with HOVIR_TAB=settings)
             .navigationDestination(isPresented: $debugTranslation) { TranslationSettings() }
             .navigationDestination(isPresented: $debugKeyboard) { KeyboardSettings() }
             .navigationDestination(isPresented: $debugVoice) { VoiceSettings() }
@@ -107,6 +108,7 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $debugHistory) { HistorySettings() }
             .navigationDestination(isPresented: $debugMemos) { VoiceMemoSettings() }
             .navigationDestination(isPresented: $debugPronunciation) { PronunciationView() }
+            .navigationDestination(isPresented: $debugLearned) { LearnedWordsView() }
             .onAppear {
                 switch ProcessInfo.processInfo.environment["HOVIR_SETTINGS"] {
                 case "translation": debugTranslation = true
@@ -116,6 +118,7 @@ struct SettingsView: View {
                 case "history": debugHistory = true
                 case "memos": debugMemos = true
                 case "pronunciation": debugPronunciation = true
+                case "learned": debugLearned = true
                 default: break
                 }
             }
@@ -736,8 +739,8 @@ private struct KeyboardSettings: View {
     @State private var layout = Bridge.keyboardLayout
     @State private var autocorrect = Bridge.keyboardAutocorrect
     @State private var predictions = Bridge.keyboardPredictions
-    @State private var forgotten = false
-    @State private var confirmForget = false
+    /// how many suggestions the keyboard learned (Learned Words' count)
+    @State private var learnedCount = 0
     @State private var keyHaptics = Bridge.keyboardHaptics
     @State private var micGrey = Bridge.keyboardMicGrey
     @State private var mic = Bridge.keyboardMic
@@ -823,27 +826,21 @@ private struct KeyboardSettings: View {
                     SettingsToggle("Predictive Text", detail: "Suggests the next word", symbol: "text.word.spacing", color: SettingsTint.grey,
                                    isOn: Binding(get: { predictions }, set: { predictions = $0; Bridge.keyboardPredictions = $0 }))
                 }
-                // apart from the switches: an action, red, asked first
+                // what it learned from the user's typing: to look through, remove one, or forget all
                 if predictions {
                     SettingsCard {
-                        SettingsAction(forgotten ? "Learned Words Forgotten" : "Forget Learned Words",
-                                       symbol: "eraser.fill", destructive: true) {
-                            confirmForget = true
+                        NavigationLink { LearnedWordsView() } label: {
+                            SettingsRow(title: "Learned Words", detail: "Suggested from your typing", symbol: "character.book.closed.fill",
+                                        color: SettingsTint.grey) {
+                                Text(learnedCount == 0 ? "" : "\(learnedCount)")
+                            }
                         }
-                        .disabled(forgotten)
-                        .opacity(forgotten ? 0.5 : 1)
-                    }
-                    .confirmationDialog("Forget learned words?", isPresented: $confirmForget, titleVisibility: .visible) {
-                        Button("Forget", role: .destructive) {
-                            NextWordMemory(url: Bridge.nextWordMemoryURL).clear()
-                            forgotten = true
-                        }
-                    } message: {
-                        Text("The keyboard forgets the words it learned from your typing. Its built-in suggestions stay.")
+                        .buttonStyle(SettingsRowPress())
                     }
                 }
             }
         }
+        .onAppear { learnedCount = NextWordMemory(url: Bridge.nextWordMemoryURL).learned().count }
     }
 }
 

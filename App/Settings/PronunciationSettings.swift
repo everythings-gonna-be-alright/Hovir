@@ -30,15 +30,24 @@ struct PronunciationView: View {
     }
 
     var body: some View {
+        // a listed reading opened to change: the page scrolls up to the fields
+        ScrollViewReader { proxy in
         SettingsPage("Pronunciation", area: .violet,
                      intro: .init(symbol: "character.bubble.fill",
                                   text: "Your own readings for words the Ukrainian voice says wrong.")) {
             SettingsSection {
                 TextField("Word", text: $word)
+                    .id("editor")
                     .focused($focus, equals: .word)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.next)
+                    // the reading starts as the word itself, so its vowels are there to stress at once; once
+                    // written differently, it's left alone
+                    .onChange(of: word) { old, new in
+                        let was = old.trimmingCharacters(in: .whitespaces)
+                        if sayAs.isEmpty || sayAs == was { sayAs = new.trimmingCharacters(in: .whitespaces) }
+                    }
                     .onSubmit {
                         if sayAs.isEmpty { sayAs = word.trimmingCharacters(in: .whitespaces) }
                         focus = .sayAs
@@ -64,7 +73,8 @@ struct PronunciationView: View {
                     Button("Listen", systemImage: "play.fill") { listen(reading) }
                         .disabled(sayAs.trimmingCharacters(in: .whitespaces).isEmpty)
                     Spacer()
-                    Button("Add", systemImage: "plus", action: add)
+                    // a word already listed (opened to change, or typed again): its reading is replaced
+                    Button(editing ? "Save" : "Add", systemImage: editing ? "checkmark" : "plus", action: add)
                         .disabled(!canAdd)
                 }
                 .buttonStyle(.bordered)
@@ -87,6 +97,15 @@ struct PronunciationView: View {
                                 .labelStyle(.iconOnly)
                                 .foregroundStyle(Color.brand)
                                 .buttonStyle(.borderless)
+                            // back into the fields above, its stressed vowel picked: change it and Save
+                            Button("Edit", systemImage: "pencil") {
+                                edit(r)
+                                withAnimation(.smooth) { proxy.scrollTo("editor", anchor: .top) }
+                            }
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(Color.brand)
+                                .buttonStyle(.borderless)
+                                .padding(.leading, 4)
                             Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = r }
                                 .labelStyle(.iconOnly)
                                 .foregroundStyle(SettingsTint.red)
@@ -107,6 +126,20 @@ struct PronunciationView: View {
         } message: {
             Text("You can add it again at any time.")
         }
+        }
+    }
+
+    /// the word in the fields is one already listed
+    private var editing: Bool {
+        let w = word.trimmingCharacters(in: .whitespaces)
+        return !w.isEmpty && list.contains { $0.from.caseInsensitiveCompare(w) == .orderedSame }
+    }
+
+    private func edit(_ r: WordReplacement) {
+        word = r.from
+        sayAs = Pronunciations.plain(r.to)
+        stress = Pronunciations.stressIndex(r.to)
+        focus = nil
     }
 
     private func listen(_ text: String) {

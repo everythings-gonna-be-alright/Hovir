@@ -183,7 +183,7 @@ Logs: the keyboard writes `kb-timing.log` to the App Group; the app copies it to
 - Next-word suggestions (the full keyboard's strip when no word is being typed): `Shared/NextWord.swift` reads
   `Resources/NextWord/<lang>.ngram` (memory-mapped, from the app's bundle: one copy for both keyboards) and
   `NextWordMemory` (what this user types after which words, `Bridge.nextWordMemoryURL` in the App Group; Settings ›
-  Keyboard › Forget Learned Words). Never in password, email, URL or number fields. The tokenizer, contexts and
+  Keyboard › Learned Words lists them, removes one or forgets all). Never in password, email, URL or number fields. The tokenizer, contexts and
   keys must match `Tools/predict/build.py` (`NextWordTests` reads a model it built). Rebuild the models after
   changing either: `python3 -I Tools/predict/build.py <tatoeba dir> Resources/NextWord`.
 - Languages: Ukrainian + English come with the app (tinyasr's en-ru-uk model). Spanish / Italian / Portuguese

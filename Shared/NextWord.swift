@@ -196,6 +196,33 @@ final class NextWordMemory {
         unsaved = 0
     }
 
+    /// A word the keyboard suggests from the user's typing: `word` after `context` (one word, or "<s>": a sentence's
+    /// start), typed there `count` times.
+    struct Learned: Hashable, Identifiable {
+        let context: String
+        let word: String
+        let count: Int
+        var id: String { context + "\u{1}" + word }
+        var startsSentence: Bool { context == "<s>" }
+    }
+
+    /// What's suggested from the user's typing (Settings › Keyboard › Learned Words): each word after the one word
+    /// before it (every word is learned after the two words before it too: listed once), most used first.
+    func learned() -> [Learned] {
+        counts.filter { !$0.key.contains(" ") }
+            .flatMap { c, words in words.filter { $0.value >= Self.minCount }.map { Learned(context: c, word: $0.key, count: $0.value) } }
+            .sorted { ($0.count, $1.word, $1.context) > ($1.count, $0.word, $0.context) }
+    }
+
+    /// No longer suggests `word` after `context` (and after any two words ending with it); saved at once.
+    func forget(_ word: String, after context: String) {
+        for c in counts.keys where c == context || c.hasSuffix(" " + context) {
+            counts[c]?[word] = nil
+            if counts[c]?.isEmpty == true { counts[c] = nil; order.removeAll { $0 == c } }
+        }
+        save()
+    }
+
     /// Forget everything (Settings: reset).
     func clear() {
         counts = [:]

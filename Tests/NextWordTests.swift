@@ -91,6 +91,30 @@ struct NextWordTests {
         #expect(m.next(after: ["x"]).isEmpty)
     }
 
+    /// Settings › Keyboard › Learned Words: what's suggested from the user's typing, each word after the word before
+    /// it (the two-word contexts would list it twice), most used first.
+    @Test func learnedListsWhatIsSuggested() {
+        let (m, _) = memory()
+        for _ in 0..<3 { m.learn("кави", after: ["я", "хочу"]) }
+        for _ in 0..<2 { m.learn("Hovir", after: []) }
+        m.learn("чаю", after: ["хочу"])                       // once: not suggested, not listed
+        #expect(m.learned() == [
+            NextWordMemory.Learned(context: "хочу", word: "кави", count: 3),
+            NextWordMemory.Learned(context: "<s>", word: "Hovir", count: 2),
+        ])
+        #expect(m.learned()[1].startsSentence)
+    }
+
+    /// Removing one: no longer suggested after that word, whatever came before it, and gone from the file.
+    @Test func forgettingOneWord() {
+        let (m, url) = memory()
+        for _ in 0..<2 { m.learn("кави", after: ["я", "хочу"]); m.learn("чаю", after: ["я", "хочу"]) }
+        m.forget("кави", after: "хочу")
+        #expect(m.next(after: ["я", "хочу"]) == ["чаю"])
+        #expect(m.next(after: ["ми", "хочу"]) == ["чаю"])
+        #expect(NextWordMemory(url: url).learned().map(\.word) == ["чаю"])
+    }
+
     @Test func clearForgets() {
         let (m, url) = memory()
         for _ in 0..<2 { m.learn("кави", after: ["хочу"]) }
