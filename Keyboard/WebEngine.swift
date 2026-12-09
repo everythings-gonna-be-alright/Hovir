@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import WebKit
 
@@ -153,6 +154,13 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             let model = Self.model(for: Bridge.recognizerLangs(Bridge.keyboardDictationLang.isEmpty ? Bridge.langs : Bridge.keyboardDictationLang, translating: false))
             if model.isInstalled { webView.evaluateJavaScript("engine.setModel(\(Self.js(model.fileName)))") }
             webView.evaluateJavaScript("engine.load()")
+            // the mic's kind of session ready now (the first press ~70 ms, not ~250), unless another app is playing:
+            // that would stop its music as the keyboard appears. Then it's set at the press (engine.html, openMic)
+            if AVAudioSession.sharedInstance().isOtherAudioPlaying {
+                debugLog("other audio playing: the recording session waits for the press")
+            } else {
+                webView.evaluateJavaScript("engine.recordingSession()")
+            }
             if wakeWhenReady { wakeWhenReady = false; wake() }
             if let langs = startWhenReady { startWhenReady = nil; start(langs: langs) }
         case "ready":

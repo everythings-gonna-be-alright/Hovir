@@ -298,17 +298,24 @@ const engine = {
       const db = 20 * Math.log10(Math.max(Math.sqrt(s / x.length), 1e-6));
       const level = Math.max(0, Math.min(1, (db + 55) / 45));
       mic.stats.n++; if (db > mic.stats.peak) mic.stats.peak = db;
+      // each second's peak, for the log: where a dictation went quiet (the mic still "live", its sound gone)
+      if (db > mic.stats.sec) mic.stats.sec = db;
+      if (performance.now() - mic.stats.t >= 1000) { mic.stats.secs.push(Math.round(mic.stats.sec)); mic.stats.sec = -120; mic.stats.t = performance.now(); }
       native({ type: "level", v: level });  // same scale as the app's meter
       if (rec && recLength < REC_MAX) { rec.push(x.slice()); recLength += x.length; }  // a copy: x goes to the worker
       worker.postMessage({ type: "audio", x }, [x.buffer]);
     };
+    // the context interrupted or suspended by iOS under a dictation (another app's audio, a route change)
+    ctx.onstatechange = () => { if (mic) native({ type: "log", text: "context " + ctx.state + " while dictating" }); };
     audio = { ctx, node };
   },
   // recording needs a record-capable session ("ambient" is playback only: getUserMedia fails under it). Set as the
   // page loads, before the context is made: iOS then has the session's kind ready, and the first press after the
   // keyboard appears opens the mic in ~70 ms, not ~430 ("auto", switched to recording at the press). Measured on an
   // iPhone 16 Pro with App/Debug/WebMicColdBench.swift (HOVIR_WEBMIC_BENCH=cold): set at the press ~250 ms, after
-  // the context ~180 ms. Later presses (~210 ms) are the same either way.
+  // the context ~180 ms. Later presses (~210 ms) are the same either way. But set while another app plays (music),
+  // iOS stops that music as the keyboard appears: the keyboard asks for it at load only when nothing plays
+  // (WebEngine, "page"); otherwise at the press (openMic), and the music plays on until then.
   recordingSession() {
     if (navigator.audioSession && navigator.audioSession.type !== "play-and-record") navigator.audioSession.type = "play-and-record";
   },
@@ -424,7 +431,7 @@ const engine = {
     const source = audio.ctx.createMediaStreamSource(stream);
     source.connect(audio.node);
     const tResume = performance.now();
-    mic = { stream, source, stats: { n: 0, peak: -120 } };
+    mic = { stream, source, stats: { n: 0, peak: -120, sec: -120, secs: [], t: performance.now() } };
     engine.watchSound(mic);
     // listening needs a running context: one suspended meanwhile all the same is woken (a suspended one gets no buffers)
     if (audio.ctx.state !== "running") {
@@ -487,7 +494,7 @@ const engine = {
     // (the log: the first dictation of a keyboard appearance ~0.13 s, every later one ~0.82 s). Pressed again
     // within that time, the same stream goes on at once; otherwise it closes (and the context rests) as before.
     const stream = mic.stream;
-    native({ type: "log", text: `mic: ${mic.stats.n} buffers, peak ${mic.stats.peak.toFixed(0)} dB (silence below -55), track ${engine.trackState(stream)}, context ${audio ? audio.ctx.state : "none"}` });
+    native({ type: "log", text: `mic: ${mic.stats.n} buffers, peak ${mic.stats.peak.toFixed(0)} dB (silence below -55), track ${engine.trackState(stream)}, context ${audio ? audio.ctx.state : "none"}; each second ${mic.stats.secs.join(" ")}` });
     for (const t of stream.getAudioTracks()) { t.onmute = null; t.onended = null; }
     mic = null;
     engine.hold(stream, 6000);
@@ -506,6 +513,5 @@ const engine = {
     native({ type: "audio", pcm: btoa(s), rate: 16000 });
   },
 };
-engine.recordingSession();
 native({ type: "page" });
 </script>
