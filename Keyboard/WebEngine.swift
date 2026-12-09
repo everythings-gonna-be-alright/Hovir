@@ -105,6 +105,25 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         #endif
     }
 
+    /// Which mic and output iOS gave the page's recording, for the log. With AirPods and music playing the press takes
+    /// 2-3 s: iOS stops the music and moves the AirPods to headset mode (BluetoothHFP, 24 kHz), and WebKit's session
+    /// can't be told otherwise from here. Tried on this process's own session, each without effect on WebKit's:
+    /// mixWithOthers, AirPods' high-quality recording (iOS 26's .bluetoothHighQualityRecording: the route stayed HFP,
+    /// "HQ off", 2.1 s), handing the audio back after the stop.
+    private func logRoute(_ what: String) {
+        let s = AVAudioSession.sharedInstance()
+        func ports(_ p: [AVAudioSessionPortDescription]) -> String {
+            p.map { port in
+                var t = "\(port.portType.rawValue):\(port.portName)"
+                if #available(iOS 26.0, *), let hq = port.bluetoothMicrophoneExtension?.highQualityRecording {
+                    t += hq.isEnabled ? " HQ on" : (hq.isSupported ? " HQ off" : " no HQ")
+                }
+                return t
+            }.joined(separator: ",")
+        }
+        debugLog("\(what): in [\(ports(s.currentRoute.inputs))] out [\(ports(s.currentRoute.outputs))] \(Int(s.sampleRate)) Hz, other audio \(s.isOtherAudioPlaying ? 1 : 0)")
+    }
+
     /// The keyboard went: the page goes, and its WebKit process with it (KeyboardModel.dropWeb).
     func tearDown() {
         onState = nil; onPartial = nil; onCommit = nil; onLevel = nil; onStopped = nil; onLanguage = nil
@@ -181,6 +200,7 @@ final class WebEngine: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             #endif
         case "listening":
             state = .listening
+            logRoute("listening")
             debugLog(String(format: "native: start→listening %.0f ms", (CACurrentMediaTime() - askedAt) * 1000))
         case "partial": onPartial?(m["words"] as? [String] ?? [])
         case "commit": onCommit?(m["words"] as? [String] ?? [])
