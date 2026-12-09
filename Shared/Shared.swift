@@ -657,18 +657,18 @@ enum KeyboardMic: String, CaseIterable {
     /// AirPods 0.85-2.8 s; a mic already open (Instant) ~0.02 s
     var speed: String {
         switch self {
-        case .standard: "Mic starts at the press, sometimes in 1 s".localized
-        case .instant: "Mic starts with the keyboard, no wait".localized
-        case .withMusic: "Hovir app records, music keeps playing".localized
+        case .standard: "Initialization at the press, up to 1 s".localized
+        case .instant: "Initialization with the keyboard".localized
+        case .withMusic: "Initialization in Hovir, music plays".localized
         }
     }
 
     /// what it costs
     var drawback: String {
         switch self {
-        case .standard: "Music pauses, doesn't resume".localized
-        case .instant: "Music pauses, mic indicator stays on".localized
-        case .withMusic: "Open Hovir first, mic indicator stays on".localized
+        case .standard: "Music pauses".localized
+        case .instant: "Music pauses, mic indicator on".localized
+        case .withMusic: "Open Hovir first".localized
         }
     }
 

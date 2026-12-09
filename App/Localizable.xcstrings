@@ -35830,284 +35830,284 @@
         }
       }
     },
-    "Mic starts at the press, sometimes in 1 s": {
+    "Initialization at the press, up to 1 s": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Старт після натискання, іноді до 1 с"
+            "value": "Ініціалізація після натискання, до 1 с"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Empieza al pulsar, a veces en 1 s"
+            "value": "Inicialización al pulsar, hasta 1 s"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parte al tocco, a volte in 1 s"
+            "value": "Inizializzazione al tocco, fino a 1 s"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Começa ao tocar, às vezes em 1 s"
+            "value": "Inicialização ao tocar, até 1 s"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Começa ao tocar, por vezes em 1 s"
+            "value": "Inicialização ao tocar, até 1 s"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarre à l’appui, parfois en 1 s"
+            "value": "Initialisation à l’appui, jusqu’à 1 s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start beim Tippen, manchmal nach 1 s"
+            "value": "Initialisierung beim Tippen, bis zu 1 s"
           }
         }
       }
     },
-    "Music pauses, doesn't resume": {
+    "Music pauses": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Музика зупиняється, сама не відновиться"
+            "value": "Музика зупиняється"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La música se pausa y no se reanuda"
+            "value": "La música se pausa"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La musica va in pausa e non riprende"
+            "value": "La musica va in pausa"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A música pausa e não retoma"
+            "value": "A música pausa"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A música pausa e não retoma"
+            "value": "A música pausa"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La musique se met en pause, sans reprise"
+            "value": "La musique se met en pause"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Musik pausiert, läuft nicht weiter"
+            "value": "Musik pausiert"
           }
         }
       }
     },
-    "Mic starts with the keyboard, no wait": {
+    "Initialization with the keyboard": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Старт разом із клавіатурою, без очікування"
+            "value": "Ініціалізація разом із клавіатурою"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Empieza con el teclado, sin espera"
+            "value": "Inicialización con el teclado"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parte con la tastiera, senza attesa"
+            "value": "Inizializzazione con la tastiera"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Começa com o teclado, sem espera"
+            "value": "Inicialização com o teclado"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Começa com o teclado, sem espera"
+            "value": "Inicialização com o teclado"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarre avec le clavier, sans attente"
+            "value": "Initialisation avec le clavier"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start mit der Tastatur, ohne Warten"
+            "value": "Initialisierung mit der Tastatur"
           }
         }
       }
     },
-    "Music pauses, mic indicator stays on": {
+    "Music pauses, mic indicator on": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Музика на паузі, індикатор мікрофона світиться"
+            "value": "Музика на паузі, індикатор мікрофона"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Música en pausa, indicador del micrófono encendido"
+            "value": "Música en pausa, indicador del micrófono"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Musica in pausa, indicatore del microfono acceso"
+            "value": "Musica in pausa, indicatore del microfono"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Música pausada, indicador do microfone aceso"
+            "value": "Música pausada, indicador do microfone"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Música em pausa, indicador do microfone aceso"
+            "value": "Música em pausa, indicador do microfone"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Musique en pause, indicateur du micro allumé"
+            "value": "Musique en pause, indicateur du micro"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Musik pausiert, Mikrofonanzeige bleibt an"
+            "value": "Musik pausiert, Mikrofonanzeige an"
           }
         }
       }
     },
-    "Hovir app records, music keeps playing": {
+    "Initialization in Hovir, music plays": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Записує застосунок Hovir, музика грає далі"
+            "value": "Ініціалізація в Hovir, музика грає"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Graba la app Hovir, la música sigue"
+            "value": "Inicialización en Hovir, la música sigue"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registra l’app Hovir, la musica continua"
+            "value": "Inizializzazione in Hovir, la musica continua"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O app Hovir grava, a música continua"
+            "value": "Inicialização no Hovir, a música continua"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A app Hovir grava, a música continua"
+            "value": "Inicialização no Hovir, a música continua"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’app Hovir enregistre, la musique continue"
+            "value": "Initialisation dans Hovir, la musique continue"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Hovir-App nimmt auf, Musik läuft weiter"
+            "value": "Initialisierung in Hovir, Musik läuft weiter"
           }
         }
       }
     },
-    "Open Hovir first, mic indicator stays on": {
+    "Open Hovir first": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спершу відкрийте Hovir, індикатор мікрофона світиться"
+            "value": "Спершу відкрийте Hovir"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Hovir primero; indicador del micrófono encendido"
+            "value": "Abre Hovir primero"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri prima Hovir; indicatore del microfono acceso"
+            "value": "Apri prima Hovir"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra o Hovir primeiro; indicador do microfone aceso"
+            "value": "Abra o Hovir primeiro"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abra primeiro o Hovir; indicador do microfone aceso"
+            "value": "Abra primeiro o Hovir"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez d’abord Hovir ; indicateur du micro allumé"
+            "value": "Ouvrez d’abord Hovir"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zuerst Hovir öffnen; Mikrofonanzeige bleibt an"
+            "value": "Zuerst Hovir öffnen"
           }
         }
       }
